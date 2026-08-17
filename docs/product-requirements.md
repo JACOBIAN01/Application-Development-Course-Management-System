@@ -1,0 +1,695 @@
+# Application Development Course Dashboard — Product Requirements
+
+## 1. Product Overview
+
+The Application Development Course Dashboard is an internal academic portal for managing student projects, problem statements, GitHub repositories, project progress, commit history, and viva evaluation.
+
+The platform is used by:
+
+- Students
+- Teachers / Faculty
+- Course Administrators
+
+The product should feel professional, academic, technical, trustworthy, and production-ready.
+
+---
+
+## 2. Users & Roles
+
+### Student
+
+Students can:
+
+- View their course dashboard
+- View their four projects
+- Select problem statements
+- Submit GitHub repositories
+- View project status
+- View captured commits
+- View the official project timeline
+- View commit/code changes
+- View viva marks
+
+Students cannot:
+
+- Modify or delete captured commits
+- Modify historical commit information
+- Create fake timeline entries
+- Modify viva marks
+- Access another student's projects
+- Modify project ownership
+
+### Teacher / Faculty
+
+Teachers can:
+
+- View student projects
+- View selected problem statements
+- View submitted GitHub repositories
+- View project timelines
+- View captured commits
+- Inspect code changes
+- Evaluate student progress
+
+### Administrator
+
+Administrators can:
+
+- View students
+- View projects
+- View repositories
+- View commits
+- View project timelines
+- View project progress
+- Configure GitHub synchronization frequency
+
+---
+
+## 3. Project Model
+
+Each student has exactly four project slots:
+
+1. Major Project
+2. Minor Project 1
+3. Minor Project 2
+4. Minor Project 3
+
+Each project has its own project dashboard.
+
+---
+
+## 4. Student Workflow
+
+```text
+Login
+  ↓
+Course Dashboard
+  ↓
+Select Project
+  ↓
+Select Problem Statement
+  ↓
+Submit GitHub Repository
+  ↓
+GitHub Commits Synchronized
+  ↓
+Official Project Timeline
+  ↓
+Viva Evaluation
+  ↓
+View Viva Marks
+````
+
+---
+
+## 5. Problem Statements
+
+Problem statements are sourced from Google Sheets.
+
+Students can:
+
+* View available problem statements
+* Select one problem statement for a project
+* View the selected problem statement on the project dashboard
+
+A project can have only one selected problem statement.
+
+Problem statement selection must be enforced by the backend.
+
+---
+
+## 6. Project Status
+
+Projects should use simple statuses:
+
+* Not Started
+* Problem Selected
+* Repository Submitted
+* In Progress
+* Completed
+
+Status should be based on the project's actual state and should not require complex scoring logic.
+
+---
+
+## 7. Project Dashboard
+
+Each project dashboard should display:
+
+* Project type
+* Project title
+* Selected problem statement
+* Project status
+* GitHub repository
+* Last synchronization time
+* Commit count
+* Official project timeline
+
+The problem statement section should display the relevant description and requirements.
+
+---
+
+## 8. GitHub Repository
+
+Students can submit a GitHub repository for each project.
+
+The system must:
+
+* Validate the repository URL
+* Store the repository information
+* Display the submitted repository
+* Retrieve repository commits
+
+The application does not need to become a full GitHub clone.
+
+---
+
+## 9. GitHub Integration
+
+GitHub is used to track project development progress.
+
+The system periodically retrieves commits from the submitted repository.
+
+Supported synchronization frequencies:
+
+* Once per week
+* Twice per week
+* Three times per week
+
+The synchronization frequency should be configurable by an administrator.
+
+---
+
+## 10. Commit Synchronization
+
+The synchronization process should:
+
+1. Identify the submitted repository.
+2. Retrieve commits from GitHub.
+3. Identify already stored commits.
+4. Store only new commits.
+5. Store required code/change information.
+6. Update the synchronization timestamp.
+
+Duplicate commits must not be stored.
+
+Commit SHA/hash should be used as the unique identifier wherever appropriate.
+
+---
+
+## 11. Commit Information
+
+A captured commit may contain:
+
+* Commit SHA
+* Repository ID
+* Student ID
+* Project ID
+* Commit message
+* Author
+* Commit date
+* GitHub URL
+* Files changed
+* Additions
+* Deletions
+* Synchronization timestamp
+* Relevant code snapshot/snippet where required
+
+Only information required by the application should be stored.
+
+---
+
+## 12. Official Project Timeline
+
+The platform's captured commit timeline is the official source of truth for project evaluation.
+
+The timeline should show the historical development of the project.
+
+Example:
+
+```text
+Week 1
+  Initial project setup
+
+Week 2
+  Added authentication
+
+Week 3
+  Added project dashboard
+```
+
+Teachers should be able to understand project development without manually reconstructing history from GitHub.
+
+---
+
+## 13. Timeline Integrity
+
+Once a commit has been captured by the platform, it becomes historical evaluation evidence.
+
+Students cannot:
+
+* Edit captured commits
+* Delete captured commits
+* Change commit dates
+* Change commit messages
+* Modify commit metadata
+* Create fake timeline entries
+
+Captured historical records should remain available even if the original GitHub commit is later changed or removed.
+
+---
+
+## 14. Viva
+
+Each student has:
+
+* Viva 1
+* Viva 2
+
+Teachers enter viva marks through Google Sheets.
+
+The portal retrieves and displays the latest marks.
+
+Students cannot modify viva marks.
+
+If marks have not been published, display:
+
+```text
+Not Evaluated
+```
+
+---
+
+## 15. Google Sheets Integration
+
+Google Sheets is used for:
+
+* Problem statements
+* Viva marks
+
+The frontend must never access Google Sheets credentials directly.
+
+Google Sheets integration must be handled by the backend.
+
+---
+
+## 16. Database
+
+MongoDB stores application-owned persistent data such as:
+
+* Users
+* Projects
+* Selected problem statements
+* GitHub repositories
+* Captured commits
+* Project status
+* Synchronization metadata
+* Application settings
+
+Potential collections:
+
+```text
+users
+projects
+commits
+settings
+```
+
+External data should not be unnecessarily duplicated.
+
+---
+
+## 17. Student Dashboard
+
+The dashboard should provide an academic overview containing:
+
+* Student information
+* Four projects
+* Project statuses
+* Commit counts
+* Last synchronization time
+* Viva marks
+
+Students should immediately understand:
+
+* What projects they have
+* Which problem statement they selected
+* Their project status
+* Their submitted repository
+* Their recorded progress
+* Their official timeline
+* Their viva marks
+
+---
+
+## 18. Teacher Evaluation
+
+Teachers should be able to follow:
+
+```text
+Student
+  ↓
+Project
+  ↓
+Problem Statement
+  ↓
+GitHub Repository
+  ↓
+Official Timeline
+  ↓
+Commit History
+  ↓
+Code Changes
+```
+
+The system should make project progress easy to evaluate.
+
+---
+
+## 19. Administrator
+
+Administrators should be able to:
+
+* View students
+* View projects
+* View repositories
+* View commits
+* View timelines
+* View project progress
+* Configure GitHub synchronization frequency
+
+The admin interface should remain simple and focused on course management.
+
+---
+
+## 20. Technology Stack
+
+### Frontend
+
+* React
+* Tailwind CSS
+
+### Backend
+
+* Node.js
+* Express.js
+
+### Database
+
+* MongoDB
+
+### External Integrations
+
+* GitHub API
+* Google Sheets API
+
+---
+
+## 21. Architecture
+
+Target architecture:
+
+```text
+React + Tailwind
+       ↓
+Express API
+       ↓
+ ┌─────┴─────────────┐
+ ↓                   ↓
+MongoDB          Google Sheets
+       ↓
+   GitHub API
+```
+
+The system should remain simple and maintainable.
+
+The product does not require:
+
+* Microservices
+* GraphQL
+* Kafka
+* Redis
+* CQRS
+* Event buses
+* WebSockets
+* Complex workflow engines
+* Unnecessary abstractions
+
+---
+
+## 22. UI/UX Requirements
+
+The product should feel:
+
+* Academic
+* Professional
+* Technical
+* Trustworthy
+* Mature
+
+Avoid:
+
+* AI-dashboard aesthetics
+* Excessive gradients
+* Glassmorphism
+* Neon effects
+* Excessive animations
+* Gaming-style interfaces
+* Generic SaaS templates
+* Overly decorative interfaces
+
+Prefer:
+
+* Clean layouts
+* Clear hierarchy
+* Subtle borders
+* Small-radius cards
+* Minimal shadows
+* Consistent spacing
+* Professional typography
+
+---
+
+## 23. Brand Colors
+
+Primary:
+
+```text
+#174473
+```
+
+Accent:
+
+```text
+#2B78BC
+```
+
+Background:
+
+```text
+#FFFFFF
+```
+
+Supporting colors:
+
+```text
+#EAF2F8
+#F5F9FC
+#D9E2EC
+#172B4D
+#5B6B7A
+```
+
+Use restrained semantic colors for success, warning, and error states.
+
+---
+
+## 24. Responsive Design
+
+The application should work on:
+
+* Desktop
+* Laptop
+* Tablet
+
+Desktop usability is the primary priority.
+
+---
+
+## 25. Loading & Error States
+
+The application should provide clear loading states for operations such as:
+
+* Loading projects
+* Loading problem statements
+* Synchronizing repositories
+* Loading commits
+* Loading viva marks
+
+User-friendly error states should be provided for:
+
+* GitHub repository errors
+* GitHub API failures
+* Google Sheets failures
+* Database failures
+* Missing commits
+* Unpublished viva marks
+
+Technical errors should not be exposed directly to users.
+
+---
+
+## 26. Security Requirements
+
+The system must:
+
+* Protect Google credentials
+* Protect MongoDB credentials
+* Protect GitHub secrets
+* Validate API input
+* Validate repository URLs
+* Enforce backend authorization
+* Prevent unauthorized project access
+* Prevent modification of historical commits
+* Prevent modification of viva marks
+* Prevent modification of project ownership
+
+Secrets must never be committed to source control.
+
+Environment variables should be used for sensitive configuration.
+
+---
+
+## 27. Core Business Rules
+
+1. Each student has exactly four project slots.
+2. Each project has one selected problem statement.
+3. Problem statement selection is controlled by the backend.
+4. Each project can have a submitted GitHub repository.
+5. GitHub commits are periodically synchronized.
+6. Duplicate commits must not be stored.
+7. Captured commits form the official project timeline.
+8. Students cannot modify historical commit records.
+9. Students cannot create fake timeline entries.
+10. Students cannot modify viva marks.
+11. Students cannot access another student's project.
+12. Google Sheets credentials must never be exposed to the frontend.
+13. Historical captured commits must remain available.
+14. Project progress should remain simple and understandable.
+
+---
+
+## 28. Functional Requirements
+
+The platform must support:
+
+### Student
+
+* Dashboard
+* Four projects
+* Problem statement selection
+* GitHub repository submission
+* Project status
+* Commit history
+* Official timeline
+* Code/change information
+* Viva marks
+
+### Teacher
+
+* Student/project inspection
+* Problem statement inspection
+* Repository inspection
+* Timeline inspection
+* Commit inspection
+* Code/change inspection
+
+### Administrator
+
+* Student management/viewing
+* Project management/viewing
+* Repository viewing
+* Commit viewing
+* Timeline viewing
+* Progress viewing
+* Synchronization configuration
+
+### Integrations
+
+* Google Sheets problem statements
+* Google Sheets viva marks
+* GitHub repositories
+* GitHub commits
+* MongoDB application data
+
+---
+
+## 29. Non-Functional Requirements
+
+The application should be:
+
+* Correct
+* Simple
+* Maintainable
+* Secure
+* Reliable
+* Responsive
+* Understandable
+* Easy to debug
+* Professional
+
+Avoid unnecessary complexity.
+
+---
+
+## 30. Acceptance Criteria
+
+### Student
+
+A student can:
+
+* Access the dashboard
+* View all four projects
+* Select a problem statement
+* Submit a GitHub repository
+* View project status
+* View synchronized commits
+* View the official timeline
+* View code/change information
+* View published viva marks
+
+### Teacher
+
+A teacher can:
+
+* Open a student's project
+* View the selected problem statement
+* View the repository
+* View the official timeline
+* Inspect commits
+* Inspect code changes
+* Understand project progress
+
+### Administrator
+
+An administrator can:
+
+* View students
+* View projects
+* View repositories
+* View commits
+* View timelines
+* View project progress
+* Configure synchronization frequency
+
+### Security
+
+Students cannot:
+
+* Access another student's project
+* Modify project ownership
+* Modify historical commits
+* Delete captured commits
+* Create fake timeline entries
+* Modify viva marks
+
