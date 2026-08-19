@@ -84,7 +84,7 @@ Retrieval endpoint for viva marks, "Not Evaluated" fallback, display on project
 dashboard. Read-only for students.
 
 ## Phase 13 — Teacher Views
-**Status:** Not Started
+**Status:** Done
 
 Read-only teacher-facing views: student → project → problem statement → repo →
 timeline → commits → code changes.
