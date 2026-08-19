@@ -3,6 +3,7 @@ const AppError = require("../utils/AppError");
 
 const SHEET_NAME = "Problem Statements";
 const DATA_RANGE = `'${SHEET_NAME}'!A2:E`;
+const SPREADSHEET_ID = process.env.GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID;
 
 const COLUMN = { PS_NUMBER: 0, TITLE: 1, DESCRIPTION: 2, STATUS: 3, URN: 4 };
 const CHOSEN = "Chosen";
@@ -28,7 +29,7 @@ function toProblemStatement(row, index) {
 async function readAll() {
   let rows;
   try {
-    rows = await readRange(DATA_RANGE);
+    rows = await readRange(SPREADSHEET_ID, DATA_RANGE);
   } catch (error) {
     throw new AppError("Unable to load problem statements right now. Please try again.", 502);
   }
@@ -54,9 +55,11 @@ async function findBySheetId(sheetId) {
 // here must not fail their request.
 async function markChosen(problemStatement, studentIdentifier) {
   try {
-    await updateRange(`'${SHEET_NAME}'!D${problemStatement.rowNumber}:E${problemStatement.rowNumber}`, [
-      [CHOSEN, studentIdentifier],
-    ]);
+    await updateRange(
+      SPREADSHEET_ID,
+      `'${SHEET_NAME}'!D${problemStatement.rowNumber}:E${problemStatement.rowNumber}`,
+      [[CHOSEN, studentIdentifier]]
+    );
   } catch (error) {
     console.error("Failed to write problem statement selection back to Google Sheets:", error.message);
   }

@@ -17,19 +17,16 @@ function getSheetsClient() {
   return sheetsClient;
 }
 
-async function readRange(range) {
+async function readRange(spreadsheetId, range) {
   const sheets = getSheetsClient();
-  const response = await sheets.spreadsheets.values.get({
-    spreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID,
-    range,
-  });
+  const response = await sheets.spreadsheets.values.get({ spreadsheetId, range });
   return response.data.values || [];
 }
 
-async function updateRange(range, values) {
+async function updateRange(spreadsheetId, range, values) {
   const sheets = getSheetsClient();
   await sheets.spreadsheets.values.update({
-    spreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID,
+    spreadsheetId,
     range,
     valueInputOption: "RAW",
     requestBody: { values },
