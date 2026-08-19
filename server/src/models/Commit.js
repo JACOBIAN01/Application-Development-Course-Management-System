@@ -1,5 +1,20 @@
 const mongoose = require("mongoose");
 
+// One file's diff within a commit. Patches are fetched and cached lazily
+// (see commitSyncService.hydrateCommitDetail) - not every commit is ever
+// inspected in detail, so fetching this for all of them at sync time would
+// waste API calls and storage.
+const fileChangeSchema = new mongoose.Schema(
+  {
+    filename: { type: String, required: true },
+    status: { type: String, default: null },
+    additions: { type: Number, default: 0 },
+    deletions: { type: Number, default: 0 },
+    patch: { type: String, default: null },
+  },
+  { _id: false }
+);
+
 const commitSchema = new mongoose.Schema(
   {
     project: {
@@ -24,7 +39,11 @@ const commitSchema = new mongoose.Schema(
     additions: { type: Number, default: 0 },
     deletions: { type: Number, default: 0 },
     syncedAt: { type: Date, required: true, default: Date.now },
-    codeSnippet: { type: String, default: null },
+    files: { type: [fileChangeSchema], default: [] },
+    // Set once the per-file diffs have been successfully fetched and
+    // cached. Null means "not yet hydrated" - a failed fetch leaves this
+    // null so a later request can retry, rather than being stuck forever.
+    detailFetchedAt: { type: Date, default: null },
   },
   // Captured commits are immutable historical evaluation evidence, so there
   // is no updatedAt — records are only ever created, never modified.
