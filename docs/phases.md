@@ -78,7 +78,7 @@ Per-commit detail: message, author, date, files changed, additions/deletions,
 GitHub link, relevant code snippet.
 
 ## Phase 12 — Viva Marks (Google Sheets)
-**Status:** Not Started
+**Status:** Done
 
 Retrieval endpoint for viva marks, "Not Evaluated" fallback, display on project
 dashboard. Read-only for students.
