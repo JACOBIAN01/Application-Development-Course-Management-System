@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listProblemStatements, selectProblemStatement } from "../api/problemStatements";
+import Modal from "./Modal";
 
 function ProblemStatementModal({ project, onClose, onSelected }) {
   const [problemStatements, setProblemStatements] = useState(null);
@@ -26,57 +27,55 @@ function ProblemStatementModal({ project, onClose, onSelected }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 px-4">
-      <div className="max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-md border border-surface-border bg-white p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-ink">Select a Problem Statement</h2>
-            <p className="mt-1 text-sm text-ink-muted">for {project.type}</p>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-md px-2 py-1 text-sm text-ink-muted hover:text-ink"
-          >
-            Close
-          </button>
+    <Modal onClose={onClose} ariaLabel="Select a Problem Statement" maxWidthClassName="max-w-2xl">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-base font-semibold text-ink">Select a Problem Statement</h2>
+          <p className="mt-1 text-sm text-ink-muted">for {project.type}</p>
         </div>
-
-        {selectError && <p className="mt-4 text-sm text-danger">{selectError}</p>}
-
-        {loadError && <p className="mt-4 text-sm text-danger">Unable to load problem statements. Please try again.</p>}
-
-        {!loadError && !problemStatements && (
-          <p className="mt-4 text-sm text-ink-muted">Loading problem statements...</p>
-        )}
-
-        {problemStatements && problemStatements.length === 0 && (
-          <p className="mt-4 text-sm text-ink-muted">No problem statements are currently available.</p>
-        )}
-
-        {problemStatements && problemStatements.length > 0 && (
-          <ul className="mt-4 space-y-3">
-            {problemStatements.map((ps) => (
-              <li key={ps.sheetId} className="rounded-md border border-surface-border p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-ink">{ps.title}</h3>
-                    <p className="mt-1 text-sm text-ink-muted">{ps.description}</p>
-                  </div>
-                  <button
-                    onClick={() => handleSelect(ps.sheetId)}
-                    disabled={selectingId !== null}
-                    className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
-                  >
-                    {selectingId === ps.sheetId ? "Selecting..." : "Select"}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="rounded-md px-2 py-1 text-sm text-ink-muted hover:text-ink"
+        >
+          Close
+        </button>
       </div>
-    </div>
+
+      {selectError && <p className="mt-4 text-sm text-danger">{selectError}</p>}
+
+      {loadError && <p className="mt-4 text-sm text-danger">Unable to load problem statements. Please try again.</p>}
+
+      {!loadError && !problemStatements && (
+        <p className="mt-4 text-sm text-ink-muted">Loading problem statements...</p>
+      )}
+
+      {problemStatements && problemStatements.length === 0 && (
+        <p className="mt-4 text-sm text-ink-muted">No problem statements are currently available.</p>
+      )}
+
+      {problemStatements && problemStatements.length > 0 && (
+        <ul className="mt-4 space-y-3">
+          {problemStatements.map((ps) => (
+            <li key={ps.sheetId} className="rounded-md border border-surface-border p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-ink">{ps.title}</h3>
+                  <p className="mt-1 text-sm text-ink-muted">{ps.description}</p>
+                </div>
+                <button
+                  onClick={() => handleSelect(ps.sheetId)}
+                  disabled={selectingId !== null}
+                  className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                >
+                  {selectingId === ps.sheetId ? "Selecting..." : "Select"}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
   );
 }
 
