@@ -24,12 +24,22 @@ function StudentListPage() {
               {user?.name} · {user?.email}
             </p>
           </div>
-          <button
-            onClick={logout}
-            className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
-          >
-            Log Out
-          </button>
+          <div className="flex items-center gap-3">
+            {user?.role === "admin" && (
+              <Link
+                to="/admin/settings"
+                className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
+              >
+                Sync Settings
+              </Link>
+            )}
+            <button
+              onClick={logout}
+              className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
+            >
+              Log Out
+            </button>
+          </div>
         </div>
       </header>
 
