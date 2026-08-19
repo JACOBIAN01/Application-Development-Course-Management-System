@@ -4,6 +4,7 @@ import { listProjects } from "../api/projects";
 import ProjectCard from "../components/ProjectCard";
 import ProblemStatementModal from "../components/ProblemStatementModal";
 import RepositoryModal from "../components/RepositoryModal";
+import VivaMarksCard from "../components/VivaMarksCard";
 
 function DashboardPage() {
   const { user, logout } = useAuth();
@@ -73,6 +74,10 @@ function DashboardPage() {
             ))}
           </div>
         )}
+
+        <div className="mt-8 max-w-sm">
+          <VivaMarksCard />
+        </div>
       </main>
 
       {selectingProject && (
