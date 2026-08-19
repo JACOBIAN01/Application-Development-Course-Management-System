@@ -47,7 +47,7 @@ Login UI, authenticated routing, student dashboard shell showing the four
 projects and their statuses. Wires up Phases 3–5 visually.
 
 ## Phase 7 — Problem Statements (Google Sheets)
-**Status:** Not Started
+**Status:** Done
 
 Backend service to fetch problem statements from Google Sheets, endpoint to
 select one per project (backend-enforced), frontend selection UI.
