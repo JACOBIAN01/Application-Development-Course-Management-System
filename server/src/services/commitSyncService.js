@@ -1,0 +1,102 @@
+const Commit = require("../models/Commit");
+const githubService = require("./githubService");
+
+function isValidCommitEntry(entry) {
+  return Boolean(
+    entry &&
+      typeof entry.sha === "string" &&
+      entry.commit &&
+      typeof entry.commit.message === "string" &&
+      entry.commit.author &&
+      typeof entry.commit.author.name === "string" &&
+      typeof entry.commit.author.date === "string" &&
+      typeof entry.html_url === "string"
+  );
+}
+
+async function insertNewCommits(docs) {
+  if (docs.length === 0) {
+    return;
+  }
+
+  try {
+    await Commit.insertMany(docs, { ordered: false });
+  } catch (error) {
+    // ordered:false keeps inserting past individual failures, then throws a
+    // summary. If every failure is a duplicate key (project+sha already
+    // captured), the sync is still a success - only genuinely new commits
+    // needed to land, and they did.
+    const writeErrors = error.writeErrors || [];
+    const allDuplicates = writeErrors.length > 0 && writeErrors.every((e) => e.code === 11000);
+    if (!allDuplicates) {
+      throw error;
+    }
+  }
+}
+
+// Safe to re-run at any time: `since` narrows what GitHub returns, and the
+// existing-SHA check plus the DB's own unique index both guard against
+// ever creating a duplicate commit record.
+async function syncProjectCommits(project) {
+  const { owner, name } = project.repository;
+
+  try {
+    const rawCommits = await githubService.listCommitsSince(owner, name, project.lastSyncedAt);
+    const validCommits = rawCommits.filter(isValidCommitEntry);
+
+    const shas = validCommits.map((c) => c.sha);
+    const existing = await Commit.find({ project: project._id, sha: { $in: shas } }).select("sha");
+    const existingShas = new Set(existing.map((c) => c.sha));
+    const newCommits = validCommits.filter((c) => !existingShas.has(c.sha));
+
+    const docs = [];
+    for (const entry of newCommits) {
+      let additions = 0;
+      let deletions = 0;
+      let filesChanged = 0;
+
+      try {
+        const detail = await githubService.getCommitDetail(owner, name, entry.sha);
+        additions = detail.stats?.additions || 0;
+        deletions = detail.stats?.deletions || 0;
+        filesChanged = Array.isArray(detail.files) ? detail.files.length : 0;
+      } catch (error) {
+        // Keep the commit with lightweight data rather than dropping it
+        // entirely just because the detail call failed for this one SHA.
+        console.error(`Failed to fetch detail for commit ${entry.sha}:`, error.message);
+      }
+
+      docs.push({
+        project: project._id,
+        student: project.student,
+        sha: entry.sha,
+        message: entry.commit.message,
+        author: {
+          name: entry.commit.author.name,
+          email: entry.commit.author.email || null,
+        },
+        committedAt: new Date(entry.commit.author.date),
+        url: entry.html_url,
+        filesChanged,
+        additions,
+        deletions,
+      });
+    }
+
+    await insertNewCommits(docs);
+
+    project.lastSyncedAt = new Date();
+    project.lastSyncStatus = "ok";
+    project.lastSyncError = null;
+    await project.save();
+
+    return { synced: docs.length };
+  } catch (error) {
+    project.lastSyncStatus = "error";
+    project.lastSyncError = error.message;
+    await project.save();
+    throw error;
+  }
+}
+
+module.exports = { syncProjectCommits };
