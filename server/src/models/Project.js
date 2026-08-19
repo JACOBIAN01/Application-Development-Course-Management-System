@@ -24,6 +24,7 @@ const projectSchema = new mongoose.Schema(
     problemStatement: {
       sheetId: { type: String, default: null },
       title: { type: String, default: null },
+      description: { type: String, default: null },
       selectedAt: { type: Date, default: null },
     },
     repository: {
@@ -39,5 +40,12 @@ const projectSchema = new mongoose.Schema(
 
 // A student has exactly one project per type (Major, Minor 1-3).
 projectSchema.index({ student: 1, type: 1 }, { unique: true });
+
+// A problem statement is exclusive to one project. Partial index so the
+// countless not-yet-selected projects (sheetId: null) don't collide.
+projectSchema.index(
+  { "problemStatement.sheetId": 1 },
+  { unique: true, partialFilterExpression: { "problemStatement.sheetId": { $type: "string" } } }
+);
 
 module.exports = mongoose.model("Project", projectSchema);
