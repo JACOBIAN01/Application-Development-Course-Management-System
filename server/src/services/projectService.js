@@ -3,6 +3,7 @@ const Commit = require("../models/Commit");
 const { PROJECT_TYPES, PROJECT_STATUSES } = require("../constants");
 const AppError = require("../utils/AppError");
 const problemStatementService = require("./problemStatementService");
+const githubService = require("./githubService");
 
 // A student always has exactly one project per type. Called after
 // registration, and defensively before listing projects, so a student
@@ -95,6 +96,23 @@ async function selectProblemStatement(project, sheetId, student) {
   return recalculateStatus(project);
 }
 
+// One-time submission, same reasoning as selectProblemStatement: changing
+// a repository after commits have started syncing against it isn't a
+// documented requirement, so it's kept simple rather than assumed.
+async function submitRepository(project, url) {
+  if (project.repository?.submittedAt) {
+    throw new AppError("A repository has already been submitted for this project.", 409);
+  }
+
+  const { owner, name, url: canonicalUrl } = githubService.parseRepositoryUrl(url);
+  await githubService.verifyRepository(owner, name);
+
+  project.repository = { url: canonicalUrl, owner, name, submittedAt: new Date() };
+  await project.save();
+
+  return recalculateStatus(project);
+}
+
 async function listStudentProjects(studentId) {
   await ensureStudentProjects(studentId);
 
@@ -111,5 +129,6 @@ module.exports = {
   deriveStatus,
   recalculateStatus,
   selectProblemStatement,
+  submitRepository,
   listStudentProjects,
 };

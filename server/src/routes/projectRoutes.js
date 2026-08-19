@@ -16,5 +16,12 @@ router.post(
   requireProjectOwner,
   projectController.selectProblemStatement
 );
+router.post(
+  "/:projectId/repository",
+  requireAuth,
+  loadProject,
+  requireProjectOwner,
+  projectController.submitRepository
+);
 
 module.exports = router;

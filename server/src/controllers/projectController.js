@@ -59,4 +59,18 @@ async function selectProblemStatement(req, res, next) {
   }
 }
 
-module.exports = { listMyProjects, getProject, selectProblemStatement, toPublicProject };
+async function submitRepository(req, res, next) {
+  try {
+    const { url } = req.body;
+    if (!url || typeof url !== "string") {
+      throw new AppError("A repository URL is required.", 400);
+    }
+
+    const { project, commitCount } = await projectService.submitRepository(req.project, url);
+    res.json({ project: toPublicProject(project, commitCount) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { listMyProjects, getProject, selectProblemStatement, submitRepository, toPublicProject };
