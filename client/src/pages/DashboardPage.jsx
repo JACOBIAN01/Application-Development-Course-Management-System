@@ -2,17 +2,24 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { listProjects } from "../api/projects";
 import ProjectCard from "../components/ProjectCard";
+import ProblemStatementModal from "../components/ProblemStatementModal";
 
 function DashboardPage() {
   const { user, logout } = useAuth();
   const [projects, setProjects] = useState(null);
   const [error, setError] = useState(null);
+  const [selectingProject, setSelectingProject] = useState(null);
 
   useEffect(() => {
     listProjects()
       .then((data) => setProjects(data.projects))
       .catch((err) => setError(err.message));
   }, []);
+
+  function handleSelected(updatedProject) {
+    setProjects((prev) => prev.map((p) => (p.id === updatedProject.id ? updatedProject : p)));
+    setSelectingProject(null);
+  }
 
   return (
     <div className="min-h-screen bg-surface-subtle">
@@ -46,11 +53,19 @@ function DashboardPage() {
         {projects && (
           <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
+              <ProjectCard key={project.id} project={project} onSelectProblemStatement={setSelectingProject} />
             ))}
           </div>
         )}
       </main>
+
+      {selectingProject && (
+        <ProblemStatementModal
+          project={selectingProject}
+          onClose={() => setSelectingProject(null)}
+          onSelected={handleSelected}
+        />
+      )}
     </div>
   );
 }

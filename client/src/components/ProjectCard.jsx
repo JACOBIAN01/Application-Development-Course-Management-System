@@ -1,6 +1,6 @@
 import StatusBadge from "./StatusBadge";
 
-function ProjectCard({ project }) {
+function ProjectCard({ project, onSelectProblemStatement }) {
   return (
     <div className="rounded-md border border-surface-border bg-white p-5">
       <div className="flex items-start justify-between gap-3">
@@ -8,9 +8,16 @@ function ProjectCard({ project }) {
         <StatusBadge status={project.status} />
       </div>
 
-      <p className="mt-2 text-sm text-ink-muted">
-        {project.problemStatement?.title || "No problem statement selected yet"}
-      </p>
+      {project.problemStatement ? (
+        <p className="mt-2 text-sm text-ink-muted">{project.problemStatement.title}</p>
+      ) : (
+        <button
+          onClick={() => onSelectProblemStatement(project)}
+          className="mt-2 text-sm font-medium text-accent hover:underline"
+        >
+          Select Problem Statement
+        </button>
+      )}
 
       <dl className="mt-4 grid grid-cols-2 gap-3 text-xs text-ink-muted">
         <div>
