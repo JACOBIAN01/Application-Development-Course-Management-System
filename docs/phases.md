@@ -72,7 +72,7 @@ Derive and display the immutable project timeline from captured commits —
 backend aggregation + frontend timeline view.
 
 ## Phase 11 — Commit & Code Change Detail Views
-**Status:** Not Started
+**Status:** Done
 
 Per-commit detail: message, author, date, files changed, additions/deletions,
 GitHub link, relevant code snippet.
