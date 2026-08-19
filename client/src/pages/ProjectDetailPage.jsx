@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { getProject, getProjectTimeline } from "../api/projects";
 import StatusBadge from "../components/StatusBadge";
 import Timeline from "../components/Timeline";
@@ -7,6 +7,7 @@ import CommitDetailModal from "../components/CommitDetailModal";
 
 function ProjectDetailPage() {
   const { projectId } = useParams();
+  const navigate = useNavigate();
   const [project, setProject] = useState(null);
   const [projectError, setProjectError] = useState(null);
   const [weeks, setWeeks] = useState(null);
@@ -27,9 +28,12 @@ function ProjectDetailPage() {
     <div className="min-h-screen bg-surface-subtle">
       <header className="border-b border-surface-border bg-white">
         <div className="mx-auto max-w-5xl px-6 py-4">
-          <Link to="/" className="text-sm font-medium text-accent hover:underline">
-            ← Back to Dashboard
-          </Link>
+          <button
+            onClick={() => navigate(-1)}
+            className="text-sm font-medium text-accent hover:underline"
+          >
+            ← Back
+          </button>
         </div>
       </header>
 
@@ -55,13 +59,7 @@ function ProjectDetailPage() {
                   <p className="mt-1 text-sm text-ink-muted">{project.problemStatement.description}</p>
                 </>
               ) : (
-                <p className="mt-2 text-sm text-ink-muted">
-                  No problem statement selected yet. Select one from the{" "}
-                  <Link to="/" className="text-accent hover:underline">
-                    dashboard
-                  </Link>
-                  .
-                </p>
+                <p className="mt-2 text-sm text-ink-muted">No problem statement selected yet.</p>
               )}
             </section>
 
@@ -88,13 +86,7 @@ function ProjectDetailPage() {
                   </p>
                 </>
               ) : (
-                <p className="mt-2 text-sm text-ink-muted">
-                  No repository submitted yet. Submit one from the{" "}
-                  <Link to="/" className="text-accent hover:underline">
-                    dashboard
-                  </Link>
-                  .
-                </p>
+                <p className="mt-2 text-sm text-ink-muted">No repository submitted yet.</p>
               )}
             </section>
 
