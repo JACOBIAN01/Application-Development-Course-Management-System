@@ -5,6 +5,7 @@ const authRoutes = require("./routes/authRoutes");
 const projectRoutes = require("./routes/projectRoutes");
 const problemStatementRoutes = require("./routes/problemStatementRoutes");
 const vivaRoutes = require("./routes/vivaRoutes");
+const studentRoutes = require("./routes/studentRoutes");
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/problem-statements", problemStatementRoutes);
 app.use("/api/viva", vivaRoutes);
+app.use("/api/students", studentRoutes);
 
 app.use((err, req, res, next) => {
   const statusCode = err.statusCode || 500;
