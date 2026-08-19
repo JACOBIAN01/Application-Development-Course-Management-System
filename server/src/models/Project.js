@@ -34,6 +34,8 @@ const projectSchema = new mongoose.Schema(
       submittedAt: { type: Date, default: null },
     },
     lastSyncedAt: { type: Date, default: null },
+    lastSyncStatus: { type: String, enum: ["ok", "error"], default: null },
+    lastSyncError: { type: String, default: null },
   },
   { timestamps: true }
 );
