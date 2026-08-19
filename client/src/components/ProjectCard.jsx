@@ -11,13 +11,15 @@ function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) 
 
       {project.problemStatement ? (
         <p className="mt-2 text-sm text-ink-muted">{project.problemStatement.title}</p>
-      ) : (
+      ) : onSelectProblemStatement ? (
         <button
           onClick={() => onSelectProblemStatement(project)}
           className="mt-2 block text-sm font-medium text-accent hover:underline"
         >
           Select Problem Statement
         </button>
+      ) : (
+        <p className="mt-2 text-sm text-ink-muted">No problem statement selected yet</p>
       )}
 
       {project.repository ? (
@@ -29,13 +31,15 @@ function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) 
         >
           {project.repository.url.replace("https://github.com/", "")}
         </a>
-      ) : (
+      ) : onSubmitRepository ? (
         <button
           onClick={() => onSubmitRepository(project)}
           className="mt-1 block text-sm font-medium text-accent hover:underline"
         >
           Submit Repository
         </button>
+      ) : (
+        <p className="mt-1 text-sm text-ink-muted">No repository submitted yet</p>
       )}
 
       <dl className="mt-4 grid grid-cols-2 gap-3 text-xs text-ink-muted">
