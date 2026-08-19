@@ -1,0 +1,235 @@
+# API Reference
+
+Base path: `/api`. All responses are JSON. Errors are always
+`{ "error": "<message>" }` with an appropriate HTTP status code — see
+`server/src/utils/AppError.js` and the central handler in
+`server/src/app.js`. A 500 always returns the generic message "Something
+went wrong. Please try again." regardless of the underlying cause.
+
+Authentication is a JWT in an httpOnly `token` cookie, set on
+register/login and cleared on logout. Every protected endpoint below
+requires this cookie (sent automatically by the browser); there is no
+separate `Authorization` header scheme for the frontend.
+
+Roles: `student`, `teacher`, `admin`.
+
+---
+
+## Auth — `/api/auth`
+
+### `POST /api/auth/register`
+Public. Creates a **student** account (teacher/admin accounts are not
+self-service) and its four project slots, sets the auth cookie.
+
+Body: `{ name, email, password, urn }` — all required; `password` must be
+≥ 8 characters. 409 if the email or URN is already taken.
+
+Response `201`: `{ user: { id, name, email, urn, role } }`
+
+### `POST /api/auth/login`
+Public. Body: `{ email, password }`. 401 on invalid credentials (same
+message for "no such user" and "wrong password" — doesn't reveal which).
+
+Response `200`: `{ user: { id, name, email, urn, role } }`
+
+### `POST /api/auth/logout`
+Public (no-op if not authenticated). Clears the auth cookie.
+
+Response `204`, no body.
+
+### `POST /api/auth/reset-password`
+Public. Body: `{ email, newPassword }` (`newPassword` ≥ 8 characters). 404
+if no account matches the email.
+
+⚠️ **Known, accepted risk (interim, until Phase 18):** this endpoint resets
+a password from the email alone, with **no proof of account ownership**.
+Anyone who knows a student's email can take over their account today. This
+was an explicit, informed decision (not an oversight) pending a real
+identity-verified flow (emailed reset link) — see Phase 18 in
+`docs/phases.md` and the comment on `authService.resetPassword`.
+
+Response `204`, no body.
+
+### `GET /api/auth/me`
+Requires auth. Returns the current session's user.
+
+Response `200`: `{ user: { id, name, email, urn, role } }`
+
+---
+
+## Projects — `/api/projects`
+
+A "project" always belongs to exactly one student and is one of the four
+fixed types. See `docs/data-model.md` for the full shape; the API-facing
+`project` object below is the same shape everywhere it appears
+(`projectController.toPublicProject`):
+
+```json
+{
+  "id": "...",
+  "type": "Major Project",
+  "status": "In Progress",
+  "problemStatement": { "title": "...", "description": "...", "selectedAt": "..." } | null,
+  "repository": { "url": "...", "submittedAt": "..." } | null,
+  "lastSyncedAt": "...",
+  "lastSyncStatus": "ok" | "error" | null,
+  "lastSyncError": "..." | null,
+  "commitCount": 0
+}
+```
+
+### `GET /api/projects`
+Requires auth, **student** role. Returns the authenticated student's own 4
+projects (auto-provisions any missing slots first).
+
+Response `200`: `{ projects: [project, ...] }`
+
+### `GET /api/projects/:projectId`
+Requires auth. The owning student, or any teacher/admin, may view. 403 for
+any other student. 404 if `:projectId` is invalid or doesn't exist.
+
+Recalculates and persists `status` before responding (see
+`docs/data-model.md` → status derivation).
+
+Response `200`: `{ project }`
+
+### `POST /api/projects/:projectId/problem-statement`
+Requires auth, must be the **owning student** (403 otherwise, including for
+teachers/admins — this is a mutating action). Body: `{ sheetId }`.
+
+One-time action: 409 if this project already has a problem statement, or if
+the requested `sheetId` was already chosen by another student (checked
+against Google Sheets, then re-checked via the database's partial unique
+index as the real concurrency guard — two students can race past the first
+check, but only one `save()` wins).
+
+Response `200`: `{ project }`
+
+### `POST /api/projects/:projectId/repository`
+Requires auth, must be the **owning student**. Body: `{ url }` — must match
+`https://github.com/{owner}/{repo}`; the repository is verified to actually
+exist via the GitHub API before it's stored (400 for a malformed URL, 404 if
+GitHub reports the repo doesn't exist/isn't public).
+
+One-time action: 409 if a repository was already submitted for this project.
+
+Response `200`: `{ project }`
+
+### `GET /api/projects/:projectId/timeline`
+Requires auth, owning student or teacher/admin. Purely derived from captured
+commits, grouped into weeks relative to the project's first commit (see
+`docs/architecture.md` → week-bucketing).
+
+Response `200`:
+```json
+{
+  "weeks": [
+    {
+      "weekNumber": 1,
+      "startDate": "...",
+      "endDate": "...",
+      "commitCount": 3,
+      "commits": [
+        { "sha": "...", "message": "...", "author": "...", "committedAt": "...",
+          "url": "...", "additions": 0, "deletions": 0, "filesChanged": 0 }
+      ]
+    }
+  ]
+}
+```
+`weeks: []` if no commits have been synced yet.
+
+### `GET /api/projects/:projectId/commits/:sha`
+Requires auth, owning student or teacher/admin. 404 if no commit with that
+SHA exists for this project. On first request for a given commit, lazily
+fetches and permanently caches the per-file diff from GitHub
+(`hydrateCommitDetail`) — capped at 30 files and ~20,000 characters of patch
+text per file; a fetch failure is swallowed and simply leaves `files: []`
+for this request (the commit's core data is still returned; a later request
+can retry the diff fetch).
+
+Response `200`:
+```json
+{
+  "commit": {
+    "sha": "...", "message": "...", "author": "...", "committedAt": "...",
+    "url": "...", "additions": 0, "deletions": 0, "filesChanged": 0,
+    "files": [ { "filename": "...", "status": "...", "additions": 0, "deletions": 0, "patch": "..." } ]
+  }
+}
+```
+
+---
+
+## Problem Statements — `/api/problem-statements`
+
+### `GET /api/problem-statements`
+Requires auth, **student** role. Reads live from the configured Google
+Sheet, filtered to statements not yet chosen by anyone. 502 if the sheet is
+unreachable/misconfigured.
+
+Response `200`: `{ problemStatements: [{ sheetId, title, description }] }`
+
+---
+
+## Viva Marks — `/api/viva`
+
+### `GET /api/viva/me`
+Requires auth, **student** role. Looks up the caller's own `urn` in the Viva
+Marks sheet. A student with no `urn`, or one not yet listed in the sheet,
+simply gets nulls — not an error. Marks are read-only; there is no endpoint
+for a student to write viva marks.
+
+Response `200`: `{ viva: { viva1: number | null, viva2: number | null } }`
+
+---
+
+## Students (teacher/admin read-only views) — `/api/students`
+
+### `GET /api/students`
+Requires auth, **teacher or admin** role. Lists every student account.
+
+Response `200`: `{ students: [{ id, name, email, urn }] }`
+
+### `GET /api/students/:studentId/projects`
+Requires auth, **teacher or admin** role. Same `project` shape as
+`GET /api/projects`, but for the given student, read-only (no
+problem-statement-selection or repository-submission endpoints exist for
+this path — mutation always goes through the owning student's own routes
+above). 404 if `:studentId` isn't a real student account.
+
+Response `200`: `{ student: { id, name, email, urn }, projects: [project, ...] }`
+
+---
+
+## Settings — `/api/settings`
+
+Admin-only configuration for the GitHub commit sync frequency (Phase 14).
+The sync scheduler re-reads this on every hourly sweep, so a change takes
+effect without a server restart.
+
+### `GET /api/settings`
+Requires auth, **admin** role only (403 for teachers).
+
+Response `200`:
+```json
+{
+  "settings": { "syncFrequency": "once_per_week" },
+  "availableFrequencies": ["once_per_week", "twice_per_week", "three_times_per_week"]
+}
+```
+
+### `PUT /api/settings`
+Requires auth, **admin** role only. Body: `{ syncFrequency }` — must be one
+of the three enum values (400 otherwise).
+
+Response `200`: `{ settings: { syncFrequency } }`
+
+---
+
+## Health
+
+### `GET /api/health`
+Public. Liveness check, no auth.
+
+Response `200`: `{ status: "ok" }`

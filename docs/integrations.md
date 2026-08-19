@@ -1,0 +1,190 @@
+# External Integrations
+
+Two external services: **GitHub** (repository/commit data) and **Google
+Sheets** (problem statements, viva marks). Both are accessed exclusively
+from backend services — the frontend never holds credentials for either.
+
+```text
+Application Logic (services/controllers)
+       ↓
+Integration Service (githubService.js / googleSheetsClient.js)
+       ↓
+External API
+```
+
+## GitHub
+
+**Service:** `server/src/services/githubService.js`
+**Config:** `GITHUB_TOKEN` (PAT), `GITHUB_API_URL` (optional override,
+defaults to `https://api.github.com`)
+
+### Functions
+
+- **`parseRepositoryUrl(url)`** — validates `https://github.com/{owner}/{repo}`
+  (optionally with a trailing `.git`/slash), returns `{ owner, name, url }`
+  with a canonicalized URL. Throws a 400 `AppError` for anything else. A
+  syntactically valid URL is not assumed to be a real repository — see
+  `verifyRepository` below.
+- **`verifyRepository(owner, name)`** — calls `GET /repos/{owner}/{name}`.
+  404 → "Repository not found"; any other non-OK response → 502. Called
+  once, at repository-submission time
+  (`projectService.submitRepository`), not on every sync.
+- **`listCommitsSince(owner, name, since)`** — calls
+  `GET /repos/{owner}/{name}/commits`, paginated via the response `Link`
+  header (`rel="next"`), newest-first from GitHub but consumed in full.
+  When `since` is provided (the project's `lastSyncedAt`), only commits
+  after that date are requested — this is what makes repeated syncs cheap.
+  A 409 response (empty repository, no commits yet) is treated as "no
+  commits" rather than an error.
+- **`getCommitDetail(owner, name, sha)`** — calls
+  `GET /repos/{owner}/{name}/commits/{sha}` for per-commit stats and file
+  diffs, which the list endpoint doesn't include. Used twice: once
+  opportunistically per new commit during sync (to populate
+  `additions`/`deletions`/`filesChanged` immediately), and again lazily on
+  first commit-detail view to fetch and cache the actual file patches
+  (`commitSyncService.hydrateCommitDetail`).
+
+All three network calls go through a shared `githubRequest(path)` helper
+with an 8-second timeout (`AbortSignal.timeout`) and a bearer token header;
+a network failure (timeout, DNS, connection refused) is converted to a 502
+`AppError` rather than propagating a raw fetch error.
+
+### Synchronization
+
+**Service:** `server/src/services/commitSyncService.js`,
+**Scheduler:** `server/src/services/syncScheduler.js`
+
+```text
+syncScheduler wakes up hourly
+       ↓
+runSyncSweep(): find projects with a submitted repository where
+lastSyncedAt is null or older than the configured frequency
+       ↓
+per due project → syncProjectCommits(project)
+       ↓
+listCommitsSince(owner, name, project.lastSyncedAt)
+       ↓
+drop entries already stored (existing-SHA check)
+       ↓
+insertMany(new commits, { ordered: false })
+       ↓
+update project.lastSyncedAt / lastSyncStatus / lastSyncError
+```
+
+- **Idempotent by design:** re-running a sync for a project that has
+  nothing new simply inserts zero documents. Two safety nets against
+  duplicates: an application-level "do we already have this SHA" filter,
+  and the MongoDB compound unique index `(project, sha)` on `Commit` — the
+  index is the authoritative guarantee if two syncs ever raced.
+- **Partial-failure handling:** `insertMany` with `ordered: false` continues
+  past individual document failures and throws a summary error at the end.
+  If every failure in that summary is a duplicate-key error (code `11000`),
+  the sync is still reported as fully successful — only genuinely new
+  commits needed to land, and they did. Any other kind of failure still
+  throws.
+- **Isolation:** one project's GitHub failure (rate limit, deleted repo,
+  network error) is caught per-project inside the sweep loop and logged; it
+  never stops the rest of the sweep or crashes the app. The failing
+  project's `lastSyncStatus` is set to `"error"` with `lastSyncError`
+  holding a message, surfaced to the owning student and to teachers/admins
+  viewing that project.
+- **Sync frequency** is one of `once_per_week` / `twice_per_week` /
+  `three_times_per_week`, stored in the `Settings` singleton and configurable
+  by admins only (`PUT /api/settings`, Phase 14). The scheduler reads it
+  fresh on every hourly check, so a change takes effect on the next check —
+  no restart needed, and students cannot influence it from the frontend.
+- **Rate limits:** not proactively tracked or backed off — the design
+  minimizes calls instead (incremental `since` fetching, hourly-at-most
+  sweeps, lazy per-file diff fetching) rather than adding retry/backoff
+  complexity for a case that hasn't been a problem in practice.
+
+### Historical integrity
+
+Once a `Commit` document is written, no code path ever updates `message`,
+`author`, `committedAt`, or `sha` — the schema itself has no `updatedAt`
+(`timestamps: { createdAt: true, updatedAt: false }`). The only field ever
+written after creation is `files`/`detailFetchedAt`, and only once, the
+first time a commit's detail is viewed — this is additive hydration of
+already-true data, not a correction, and is exactly why the diff is fetched
+lazily and cached forever rather than re-fetched: it must remain available
+even if the source GitHub repository is later force-pushed, made private,
+or deleted.
+
+## Google Sheets
+
+**Low-level client:** `server/src/services/googleSheetsClient.js`
+**Config:** `GOOGLE_SHEETS_CLIENT_EMAIL`, `GOOGLE_SHEETS_PRIVATE_KEY` (a
+service account), plus one spreadsheet ID per sheet:
+`GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID`, `GOOGLE_SHEETS_VIVA_MARKS_ID`.
+
+`getSheetsClient()` builds a single cached `google.auth.JWT` client
+(googleapis v10 object-form constructor: `new google.auth.JWT({ email, key,
+scopes })`) with the `spreadsheets` scope, reused across calls. Two generic
+functions sit on top, both taking `spreadsheetId` explicitly (there are two
+separate sheets, so nothing is hardcoded to one ID):
+
+- **`readRange(spreadsheetId, range)`** → `spreadsheets.values.get`, returns
+  `values` (empty array if the range is empty).
+- **`updateRange(spreadsheetId, range, values)`** → `spreadsheets.values.update`
+  with `valueInputOption: "RAW"`.
+
+### Problem Statements
+
+**Service:** `server/src/services/problemStatementService.js`
+**Sheet:** `'Problem Statements'!A2:E` — columns: PS number, title,
+description, status (`Chosen` / `Not Chosen`), URN of the student who chose
+it.
+
+- **`listAvailable()`** — reads all rows, filters out malformed rows (no
+  PS number or title), returns only rows not yet `Chosen`. Backs
+  `GET /api/problem-statements`.
+- **`findBySheetId(sheetId)`** — 404 `AppError` if not found. Used when a
+  student selects a problem statement, to fetch the authoritative
+  title/description to snapshot onto their `Project`.
+- **`markChosen(problemStatement, studentIdentifier)`** — writes `Chosen`
+  and the student's email back into that row's status/URN columns. This is
+  a **best-effort mirror**: by the time this runs, the student's selection
+  is already the authoritative record in MongoDB (protected by the
+  partial-unique-index concurrency guard — see `docs/data-model.md`), so a
+  Sheets write failure here is logged and swallowed rather than failing the
+  student's request.
+- **Exclusivity decision:** problem statements are exclusive (one student
+  per statement) and the choice is written back to the Sheet — this was an
+  explicit product decision (not assumed) made via `AskUserQuestion` during
+  Phase 7.
+
+### Viva Marks
+
+**Service:** `server/src/services/vivaService.js`
+**Sheet:** `'Viva Marks'!A2:D` — columns: URN, name, viva1, viva2. A
+**separate spreadsheet** from Problem Statements, keyed by student URN
+(there's no email column to join on in this sheet).
+
+- **`getVivaMarks(urn)`** — a student with no `urn` set, or one not found
+  in the sheet, simply returns `{ viva1: null, viva2: null }` — this is not
+  an error condition; "Not Evaluated" is a **display** concern handled by
+  the frontend (`formatMark` in `VivaMarksCard.jsx`), not something the
+  backend needs to represent specially.
+- Marks are **read-only** through the application — there is no endpoint,
+  for any role, that writes to the Viva Marks sheet. Students cannot modify
+  their own marks by any path.
+- **URN as the join key** was a deliberate decision (via `AskUserQuestion`
+  in Phase 12): the viva sheet has no email column, so a `urn` field was
+  added to `User`, required at student registration, to bridge identity
+  between the app's accounts and this sheet's rows.
+
+### Failure handling (both sheets)
+
+Any Sheets API failure while reading is converted to a 502 `AppError`
+("Unable to load ... right now. Please try again.") rather than exposing a
+raw Google API error. A Sheets *write* failure (the problem-statement
+mark-chosen mirror) is caught, logged, and does not fail the caller's
+request, since the write-back is a mirror of an already-persisted decision,
+not the source of truth for it.
+
+## Credentials
+
+All of the above — `GITHUB_TOKEN`, `GOOGLE_SHEETS_CLIENT_EMAIL`,
+`GOOGLE_SHEETS_PRIVATE_KEY` — live only in `server/.env` (gitignored, never
+committed) with empty placeholders in `server/.env.example`. Neither value
+is ever sent to the frontend, logged, or returned in an API response.

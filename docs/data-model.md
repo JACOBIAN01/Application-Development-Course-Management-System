@@ -1,0 +1,142 @@
+# Data Model
+
+All models are registered in `server/src/models/index.js` (a barrel file
+required by `connectDB()`), which matters because Mongoose builds indexes in
+the background — see the "Index initialization" note at the end of this
+document.
+
+```text
+User
+  ↓ (student ref)
+Project ── (problemStatement snapshot, from Google Sheets)
+  ↓ (project ref)
+Commit
+```
+
+`Settings` is a standalone singleton, unrelated to the above.
+
+## User
+
+`server/src/models/User.js`
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | String | required, trimmed |
+| `email` | String | required, unique, lowercase, trimmed |
+| `passwordHash` | String | required; bcrypt, 10 salt rounds |
+| `role` | String enum | `student` \| `teacher` \| `admin`, required |
+| `urn` | String | trimmed; required for students at the registration boundary (not schema-wide, since teacher/admin accounts have none) |
+
+**Indexes:** `email` unique (schema-level `unique: true`); `urn` unique but
+**sparse** — only enforced among documents where `urn` is actually set, so
+teacher/admin accounts (no `urn`) never collide with each other or with a
+future student.
+
+`urn` exists solely to match a student to their row in the Viva Marks Google
+Sheet (Phase 12) — the sheet has no email column to join on, only URN.
+
+## Project
+
+`server/src/models/Project.js`
+
+| Field | Type | Notes |
+|---|---|---|
+| `student` | ObjectId ref `User` | required |
+| `type` | String enum | `Major Project` \| `Minor Project 1` \| `Minor Project 2` \| `Minor Project 3` |
+| `status` | String enum | `Not Started` \| `Problem Selected` \| `Repository Submitted` \| `In Progress` \| `Completed`; default `Not Started` |
+| `problemStatement.sheetId` | String \| null | row identifier in the Problem Statements sheet |
+| `problemStatement.title` | String \| null | snapshot at selection time |
+| `problemStatement.description` | String \| null | snapshot at selection time |
+| `problemStatement.selectedAt` | Date \| null | |
+| `repository.url` | String \| null | canonical `https://github.com/{owner}/{name}` |
+| `repository.owner` | String \| null | |
+| `repository.name` | String \| null | |
+| `repository.submittedAt` | Date \| null | |
+| `lastSyncedAt` | Date \| null | last successful/attempted GitHub sync |
+| `lastSyncStatus` | String enum \| null | `ok` \| `error` |
+| `lastSyncError` | String \| null | message from the last failed sync |
+
+Every student always has exactly four `Project` documents, one per `type`
+(`projectService.ensureStudentProjects`, called at registration and
+defensively before every project list read). There is no schema-level "must
+have 4" constraint — it's maintained by application logic.
+
+**Problem statement and repository data are snapshotted, not referenced
+live.** Google Sheets is the source of truth for problem statement text, but
+the dashboard reads the local snapshot so it never depends on a live Sheets
+call for a page load.
+
+**Indexes:**
+- `(student, type)` unique — a student has exactly one project per type.
+- `problemStatement.sheetId` unique, **partial** (`$type: "string"` filter)
+  — a problem statement is exclusive to one project, but the partial filter
+  lets the many not-yet-selected projects (`sheetId: null`) coexist without
+  colliding on the index.
+
+**Status derivation:** `status` is never set directly by a single action.
+`projectService.deriveStatus` recomputes it from actual state (has a
+problem statement? has a repository? has commits?) every time the project is
+read or mutated, except that `Completed` is treated as a terminal
+administrative state and never downgraded once set (there's no documented
+automatic trigger for `Completed`).
+
+## Commit
+
+`server/src/models/Commit.js`
+
+| Field | Type | Notes |
+|---|---|---|
+| `project` | ObjectId ref `Project` | required |
+| `student` | ObjectId ref `User` | required; denormalized from `project.student` so a commit is traceable to a student without a join — also what makes a future cross-student aggregation (Phase 17) possible without restructuring |
+| `sha` | String | required |
+| `message` | String | required |
+| `author.name` | String | required |
+| `author.email` | String \| null | |
+| `committedAt` | Date | required |
+| `url` | String | required; GitHub HTML URL |
+| `filesChanged` | Number | default 0 |
+| `additions` | Number | default 0 |
+| `deletions` | Number | default 0 |
+| `syncedAt` | Date | required, defaults to now — when *this app* captured the commit |
+| `files` | Array of file-change subdocuments | default `[]`; lazily populated, see below |
+| `detailFetchedAt` | Date \| null | null = diff not yet fetched; a failed fetch leaves this null so a later request can retry |
+
+File-change subdocument (`_id: false`): `filename`, `status`, `additions`,
+`deletions`, `patch` (diff text, truncated to ~20,000 characters).
+
+**Indexes:** `(project, sha)` unique — prevents duplicate commits across
+repeated syncs; this is the authoritative uniqueness guarantee (the
+application also checks existing SHAs before inserting, but the index is
+what actually protects against a race).
+
+**Immutability:** `timestamps: { createdAt: true, updatedAt: false }` —
+captured commits are official historical evaluation evidence and are never
+updated once written, except to populate `files`/`detailFetchedAt` on first
+detail view (additive hydration of already-true historical data, not a
+correction). No route or service function edits `message`, `author`,
+`committedAt`, or `sha` after creation.
+
+## Settings
+
+`server/src/models/Settings.js`
+
+A singleton document (no explicit `_id` lookup key — the app always
+`findOne()`s and upserts against `{}`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `syncFrequency` | String enum | `once_per_week` \| `twice_per_week` \| `three_times_per_week`; default `once_per_week` |
+
+Read by `syncScheduler.getSyncIntervalMs()` on every hourly sweep; written
+only via the admin-only `PUT /api/settings` endpoint (Phase 14).
+
+## Index initialization
+
+Mongoose builds indexes **in the background** by default, so a write can
+race ahead of an index that hasn't finished building yet — this was found
+empirically in Phase 2 (a duplicate `(student, type)` project insert briefly
+succeeded when it shouldn't have). `server/src/config/db.js` fixes this by
+awaiting `Model.init()` for every model registered in
+`server/src/models/index.js` before the server starts listening, guaranteeing
+every uniqueness constraint above is active before the app serves its first
+request.
