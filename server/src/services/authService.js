@@ -8,10 +8,15 @@ const projectService = require("./projectService");
 const SALT_ROUNDS = 10;
 const TOKEN_EXPIRY = "7d";
 
-async function registerStudent({ name, email, password }) {
-  const existing = await User.findOne({ email });
+async function registerStudent({ name, email, password, urn }) {
+  const existing = await User.findOne({ $or: [{ email }, { urn }] });
   if (existing) {
-    throw new AppError("An account with this email already exists.", 409);
+    throw new AppError(
+      existing.email === email
+        ? "An account with this email already exists."
+        : "An account with this URN already exists.",
+      409
+    );
   }
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
@@ -19,6 +24,7 @@ async function registerStudent({ name, email, password }) {
   const user = await User.create({
     name,
     email,
+    urn,
     passwordHash,
     role: ROLES.STUDENT,
   });

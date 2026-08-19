@@ -7,6 +7,7 @@ function RegisterPage() {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [urn, setUrn] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -16,7 +17,7 @@ function RegisterPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await register(name, email, password);
+      await register(name, email, password, urn);
       navigate("/", { replace: true });
     } catch (err) {
       setError(err.message);
@@ -58,6 +59,21 @@ function RegisterPage() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="urn" className="block text-sm font-medium text-ink">
+              URN Number
+            </label>
+            <input
+              id="urn"
+              type="text"
+              autoComplete="off"
+              required
+              value={urn}
+              onChange={(event) => setUrn(event.target.value)}
               className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>

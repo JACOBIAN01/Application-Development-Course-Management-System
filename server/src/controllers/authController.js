@@ -19,13 +19,14 @@ function toPublicUser(user) {
     id: user._id,
     name: user.name,
     email: user.email,
+    urn: user.urn || null,
     role: user.role,
   };
 }
 
 async function register(req, res, next) {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, urn } = req.body;
 
     if (!name || !name.trim()) {
       throw new AppError("Name is required.", 400);
@@ -33,11 +34,14 @@ async function register(req, res, next) {
     if (!email || !EMAIL_REGEX.test(email)) {
       throw new AppError("A valid email is required.", 400);
     }
+    if (!urn || !urn.trim()) {
+      throw new AppError("URN Number is required.", 400);
+    }
     if (!password || password.length < MIN_PASSWORD_LENGTH) {
       throw new AppError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, 400);
     }
 
-    const user = await authService.registerStudent({ name, email, password });
+    const user = await authService.registerStudent({ name, email, password, urn: urn.trim() });
     const token = authService.generateToken(user);
     setAuthCookie(res, token);
 
