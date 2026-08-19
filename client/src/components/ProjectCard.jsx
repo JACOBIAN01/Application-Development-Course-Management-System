@@ -1,6 +1,6 @@
 import StatusBadge from "./StatusBadge";
 
-function ProjectCard({ project, onSelectProblemStatement }) {
+function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) {
   return (
     <div className="rounded-md border border-surface-border bg-white p-5">
       <div className="flex items-start justify-between gap-3">
@@ -13,9 +13,27 @@ function ProjectCard({ project, onSelectProblemStatement }) {
       ) : (
         <button
           onClick={() => onSelectProblemStatement(project)}
-          className="mt-2 text-sm font-medium text-accent hover:underline"
+          className="mt-2 block text-sm font-medium text-accent hover:underline"
         >
           Select Problem Statement
+        </button>
+      )}
+
+      {project.repository ? (
+        <a
+          href={project.repository.url}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-1 block truncate text-sm text-accent hover:underline"
+        >
+          {project.repository.url.replace("https://github.com/", "")}
+        </a>
+      ) : (
+        <button
+          onClick={() => onSubmitRepository(project)}
+          className="mt-1 block text-sm font-medium text-accent hover:underline"
+        >
+          Submit Repository
         </button>
       )}
 

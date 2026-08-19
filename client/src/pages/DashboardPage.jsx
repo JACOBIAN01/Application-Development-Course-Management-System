@@ -3,12 +3,14 @@ import { useAuth } from "../context/AuthContext";
 import { listProjects } from "../api/projects";
 import ProjectCard from "../components/ProjectCard";
 import ProblemStatementModal from "../components/ProblemStatementModal";
+import RepositoryModal from "../components/RepositoryModal";
 
 function DashboardPage() {
   const { user, logout } = useAuth();
   const [projects, setProjects] = useState(null);
   const [error, setError] = useState(null);
   const [selectingProject, setSelectingProject] = useState(null);
+  const [submittingRepoProject, setSubmittingRepoProject] = useState(null);
 
   useEffect(() => {
     listProjects()
@@ -16,9 +18,18 @@ function DashboardPage() {
       .catch((err) => setError(err.message));
   }, []);
 
-  function handleSelected(updatedProject) {
+  function updateProject(updatedProject) {
     setProjects((prev) => prev.map((p) => (p.id === updatedProject.id ? updatedProject : p)));
+  }
+
+  function handleSelected(updatedProject) {
+    updateProject(updatedProject);
     setSelectingProject(null);
+  }
+
+  function handleRepositorySubmitted(updatedProject) {
+    updateProject(updatedProject);
+    setSubmittingRepoProject(null);
   }
 
   return (
@@ -53,7 +64,12 @@ function DashboardPage() {
         {projects && (
           <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} onSelectProblemStatement={setSelectingProject} />
+              <ProjectCard
+                key={project.id}
+                project={project}
+                onSelectProblemStatement={setSelectingProject}
+                onSubmitRepository={setSubmittingRepoProject}
+              />
             ))}
           </div>
         )}
@@ -64,6 +80,14 @@ function DashboardPage() {
           project={selectingProject}
           onClose={() => setSelectingProject(null)}
           onSelected={handleSelected}
+        />
+      )}
+
+      {submittingRepoProject && (
+        <RepositoryModal
+          project={submittingRepoProject}
+          onClose={() => setSubmittingRepoProject(null)}
+          onSubmitted={handleRepositorySubmitted}
         />
       )}
     </div>
