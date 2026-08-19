@@ -90,7 +90,7 @@ Read-only teacher-facing views: student → project → problem statement → re
 timeline → commits → code changes.
 
 ## Phase 14 — Admin Views & Sync Configuration
-**Status:** Not Started
+**Status:** Done
 
 Admin oversight (students/projects/repos/commits/timelines/progress) plus the
 sync-frequency configuration UI/endpoint that Phase 9 depends on.
