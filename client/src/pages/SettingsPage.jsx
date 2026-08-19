@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { getSettings, updateSyncFrequency } from "../api/settings";
 import { useAuth } from "../context/AuthContext";
+import AppHeader from "../components/AppHeader";
 
 const FREQUENCY_LABELS = {
   once_per_week: "Once per week",
@@ -49,16 +50,13 @@ function SettingsPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle">
-      <header className="border-b border-surface-border bg-white">
-        <div className="mx-auto max-w-5xl px-6 py-4">
-          <button
-            onClick={() => navigate(-1)}
-            className="text-sm font-medium text-accent hover:underline"
-          >
+      <AppHeader
+        back={
+          <button onClick={() => navigate(-1)} className="text-sm font-medium text-accent hover:underline">
             ← Back
           </button>
-        </div>
-      </header>
+        }
+      />
 
       <main className="mx-auto max-w-2xl px-6 py-8">
         <h1 className="text-lg font-semibold text-ink">Sync Settings</h1>

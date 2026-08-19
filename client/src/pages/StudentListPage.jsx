@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { listStudents } from "../api/students";
+import AppHeader from "../components/AppHeader";
 
 function StudentListPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [students, setStudents] = useState(null);
   const [error, setError] = useState(null);
 
@@ -16,32 +17,18 @@ function StudentListPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle">
-      <header className="border-b border-surface-border bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <div>
-            <h1 className="text-base font-semibold text-primary">AD Portal</h1>
-            <p className="text-xs text-ink-muted">
-              {user?.name} · {user?.email}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {user?.role === "admin" && (
-              <Link
-                to="/admin/settings"
-                className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
-              >
-                Sync Settings
-              </Link>
-            )}
-            <button
-              onClick={logout}
+      <AppHeader
+        actions={
+          user?.role === "admin" && (
+            <Link
+              to="/admin/settings"
               className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
             >
-              Log Out
-            </button>
-          </div>
-        </div>
-      </header>
+              Sync Settings
+            </Link>
+          )
+        }
+      />
 
       <main className="mx-auto max-w-5xl px-6 py-8">
         <h2 className="text-lg font-semibold text-ink">Students</h2>

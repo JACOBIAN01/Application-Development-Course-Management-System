@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getStudentProjects } from "../api/students";
+import AppHeader from "../components/AppHeader";
 import ProjectCard from "../components/ProjectCard";
 
 function StudentProjectsPage() {
@@ -16,19 +17,19 @@ function StudentProjectsPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle">
-      <header className="border-b border-surface-border bg-white">
-        <div className="mx-auto max-w-5xl px-6 py-4">
+      <AppHeader
+        back={
           <Link to="/" className="text-sm font-medium text-accent hover:underline">
             ← Back to Students
           </Link>
-        </div>
-      </header>
+        }
+      />
 
       <main className="mx-auto max-w-5xl px-6 py-8">
         {error && (
           <p className="text-sm text-danger">Unable to load this student's projects. Please try again.</p>
         )}
-        {!error && !data && <p className="text-sm text-ink-muted">Loading...</p>}
+        {!error && !data && <p className="text-sm text-ink-muted">Loading student projects...</p>}
 
         {data && (
           <>

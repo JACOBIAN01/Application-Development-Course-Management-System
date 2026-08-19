@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getProject, getProjectTimeline } from "../api/projects";
+import AppHeader from "../components/AppHeader";
 import StatusBadge from "../components/StatusBadge";
 import Timeline from "../components/Timeline";
 import CommitDetailModal from "../components/CommitDetailModal";
@@ -26,16 +27,13 @@ function ProjectDetailPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle">
-      <header className="border-b border-surface-border bg-white">
-        <div className="mx-auto max-w-5xl px-6 py-4">
-          <button
-            onClick={() => navigate(-1)}
-            className="text-sm font-medium text-accent hover:underline"
-          >
+      <AppHeader
+        back={
+          <button onClick={() => navigate(-1)} className="text-sm font-medium text-accent hover:underline">
             ← Back
           </button>
-        </div>
-      </header>
+        }
+      />
 
       <main className="mx-auto max-w-5xl px-6 py-8">
         {projectError && (
