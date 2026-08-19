@@ -36,10 +36,10 @@ function DashboardPage() {
     <div className="min-h-screen bg-surface-subtle">
       <AppHeader />
 
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <h2 className="text-lg font-semibold text-ink">Your Projects</h2>
+      <main className="mx-auto max-w-5xl px-6 py-6">
+        <h2 className="text-xl font-semibold tracking-tight text-ink">Your Projects</h2>
         <p className="mt-1 text-sm text-ink-muted">
-          Track your problem statement, repository, and progress across all four projects.
+          Manage your project submissions, repositories, progress, and evaluation status.
         </p>
 
         {error && <p className="mt-6 text-sm text-danger">Unable to load your projects. Please try again.</p>}
@@ -47,7 +47,7 @@ function DashboardPage() {
         {!error && !projects && <p className="mt-6 text-sm text-ink-muted">Loading projects...</p>}
 
         {projects && (
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {projects.map((project) => (
               <ProjectCard
                 key={project.id}
@@ -59,7 +59,7 @@ function DashboardPage() {
           </div>
         )}
 
-        <div className="mt-8 max-w-sm">
+        <div className="mt-6 max-w-sm">
           <VivaMarksCard />
         </div>
       </main>

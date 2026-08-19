@@ -23,13 +23,13 @@ function StudentListPage() {
             <>
               <Link
                 to="/admin/analytics"
-                className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
+                className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
               >
                 Analytics
               </Link>
               <Link
                 to="/admin/settings"
-                className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
+                className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
               >
                 Sync Settings
               </Link>

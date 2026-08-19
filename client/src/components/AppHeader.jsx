@@ -9,18 +9,20 @@ function AppHeader({ back, actions }) {
         <div>
           {back || (
             <>
-              <h1 className="text-base font-semibold text-primary">AD Portal</h1>
-              <p className="text-xs text-ink-muted">
+              <h1 className="text-base font-semibold tracking-tight text-primary">
+                Application Development Course Portal
+              </h1>
+              <p className="mt-0.5 text-xs text-ink-muted">
                 {user?.name} · {user?.email}
               </p>
             </>
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {actions}
           <button
             onClick={logout}
-            className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
+            className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
           >
             Log Out
           </button>

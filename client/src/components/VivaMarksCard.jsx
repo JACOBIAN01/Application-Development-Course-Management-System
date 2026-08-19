@@ -16,7 +16,7 @@ function VivaMarksCard() {
   }, []);
 
   return (
-    <div className="rounded-md border border-surface-border bg-white p-5">
+    <div className="rounded border border-surface-border bg-white p-4">
       <h2 className="text-sm font-semibold text-ink">Viva Marks</h2>
 
       {error && <p className="mt-2 text-sm text-danger">Unable to load viva marks. Please try again.</p>}
@@ -25,11 +25,11 @@ function VivaMarksCard() {
       {viva && (
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
           <div>
-            <dt className="text-xs uppercase tracking-wide text-ink-muted">Viva 1</dt>
+            <dt className="text-xs text-ink-muted">Viva 1</dt>
             <dd className="mt-0.5 font-medium text-ink">{formatMark(viva.viva1)}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wide text-ink-muted">Viva 2</dt>
+            <dt className="text-xs text-ink-muted">Viva 2</dt>
             <dd className="mt-0.5 font-medium text-ink">{formatMark(viva.viva2)}</dd>
           </div>
         </dl>
