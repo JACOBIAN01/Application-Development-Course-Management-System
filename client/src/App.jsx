@@ -5,8 +5,9 @@ import RedirectIfAuthenticated from "./components/RedirectIfAuthenticated";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
-import DashboardPage from "./pages/DashboardPage";
+import HomePage from "./pages/HomePage";
 import ProjectDetailPage from "./pages/ProjectDetailPage";
+import StudentProjectsPage from "./pages/StudentProjectsPage";
 
 function App() {
   return (
@@ -40,7 +41,15 @@ function App() {
           path="/"
           element={
             <ProtectedRoute>
-              <DashboardPage />
+              <HomePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/students/:studentId/projects"
+          element={
+            <ProtectedRoute>
+              <StudentProjectsPage />
             </ProtectedRoute>
           }
         />
