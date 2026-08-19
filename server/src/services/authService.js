@@ -48,4 +48,18 @@ function generateToken(user) {
   });
 }
 
-module.exports = { registerStudent, authenticate, generateToken };
+// INTERIM, KNOWINGLY INSECURE: resets a password from email alone, with no
+// proof the caller owns the account. Accepted as a temporary stopgap until
+// a real identity-verified flow (e.g. emailed reset link) replaces it -
+// see Phase 18 in docs/phases.md. Do not extend this pattern elsewhere.
+async function resetPassword(email, newPassword) {
+  const user = await User.findOne({ email });
+  if (!user) {
+    throw new AppError("No account found with that email.", 404);
+  }
+
+  user.passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  await user.save();
+}
+
+module.exports = { registerStudent, authenticate, generateToken, resetPassword };
