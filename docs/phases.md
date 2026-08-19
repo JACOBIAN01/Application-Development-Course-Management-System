@@ -41,7 +41,7 @@ The 4-slot project model: CRUD/read endpoints, status derivation (Not Started �
 Problem Selected → Repository Submitted → In Progress → Completed).
 
 ## Phase 6 — Login + Dashboard Shell (Frontend)
-**Status:** Not Started
+**Status:** Done
 
 Login UI, authenticated routing, student dashboard shell showing the four
 projects and their statuses. Wires up Phases 3–5 visually.
