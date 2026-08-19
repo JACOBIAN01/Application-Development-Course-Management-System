@@ -96,7 +96,7 @@ Admin oversight (students/projects/repos/commits/timelines/progress) plus the
 sync-frequency configuration UI/endpoint that Phase 9 depends on.
 
 ## Phase 15 — Polish Pass
-**Status:** Not Started
+**Status:** Done
 
 Cross-cutting audit: loading/empty/error states, responsive behavior, UI/UX
 consistency against `.claude/rules/ui-ux.md` and `.claude/rules/frontend.md`.
