@@ -1,4 +1,5 @@
 const projectService = require("../services/projectService");
+const AppError = require("../utils/AppError");
 
 function toPublicProject(project, commitCount) {
   return {
@@ -6,7 +7,11 @@ function toPublicProject(project, commitCount) {
     type: project.type,
     status: project.status,
     problemStatement: project.problemStatement?.selectedAt
-      ? { title: project.problemStatement.title, selectedAt: project.problemStatement.selectedAt }
+      ? {
+          title: project.problemStatement.title,
+          description: project.problemStatement.description,
+          selectedAt: project.problemStatement.selectedAt,
+        }
       : null,
     repository: project.repository?.submittedAt
       ? { url: project.repository.url, submittedAt: project.repository.submittedAt }
@@ -36,4 +41,22 @@ async function getProject(req, res, next) {
   }
 }
 
-module.exports = { listMyProjects, getProject };
+async function selectProblemStatement(req, res, next) {
+  try {
+    const { sheetId } = req.body;
+    if (!sheetId || typeof sheetId !== "string") {
+      throw new AppError("A problem statement must be specified.", 400);
+    }
+
+    const { project, commitCount } = await projectService.selectProblemStatement(
+      req.project,
+      sheetId,
+      req.user
+    );
+    res.json({ project: toPublicProject(project, commitCount) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { listMyProjects, getProject, selectProblemStatement, toPublicProject };
