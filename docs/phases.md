@@ -8,34 +8,34 @@ Status legend: `Not Started` | `In Progress` | `Done`
 ---
 
 ## Phase 1 — Repo Scaffolding
-**Status:** In Progress
+**Status:** Done
 
 Set up `client/` (React + Tailwind) and `server/` (Express) directories, base
 `package.json` files with real dependencies, `.env.example`, corrected
 `.gitignore`, and a bare "hello world" server + React app running side by side.
-No business logic.
+No business logic .
 
 ## Phase 2 — Database Schemas
-**Status:** Not Started
+**Status:** Done
 
 Mongoose models for `User`, `Project`, `Commit`, `Settings` with the constraints
 from `.claude/rules/database.md` (4 project slots/student, one problem statement
 per project, commit SHA uniqueness). Connection setup only — no routes yet.
 
 ## Phase 3 — Authentication
-**Status:** Not Started
+**Status:** Done
 
 User identity: login, session/token issuance, password handling. Backend only.
 No role logic yet — just establishing who the request is from.
 
 ## Phase 4 — Authorization Middleware
-**Status:** Not Started
+**Status:** Done
 
 Role-based (student/teacher/admin) and ownership-based access control, applied
 as reusable middleware. No feature routes yet — just the enforcement layer.
 
 ## Phase 5 — Project Core (Backend)
-**Status:** Not Started
+**Status:** Done
 
 The 4-slot project model: CRUD/read endpoints, status derivation (Not Started →
 Problem Selected → Repository Submitted → In Progress → Completed).
