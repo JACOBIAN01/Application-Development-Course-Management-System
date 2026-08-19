@@ -66,7 +66,7 @@ Sync service: fetch commits, dedupe by SHA, store only new ones, track
 Phase 14 wires up admin configuration.
 
 ## Phase 10 — Official Timeline
-**Status:** Not Started
+**Status:** Done
 
 Derive and display the immutable project timeline from captured commits —
 backend aggregation + frontend timeline view.
@@ -106,3 +106,36 @@ consistency against `.claude/rules/ui-ux.md` and `.claude/rules/frontend.md`.
 
 Fill in `docs/architecture.md`, `docs/api.md`, `docs/data-model.md`,
 `docs/integrations.md` to reflect what was actually built.
+
+## Phase 17 — Aggregated Analytics Dashboard for Admin
+**Status:** Not Started (documented ahead of time; do not build until reached)
+
+An admin-facing analytics view, aggregated across all students and
+projects, showing week-over-week development activity to help evaluate
+student learning — distinct from Phase 10's per-project timeline, which
+is scoped to one project at a time.
+
+For each week, the dashboard should show:
+
+- Unique students who committed that week
+- Total commits that week
+- Students who did **not** commit that week (relative to the full active
+  student roster)
+- Week-over-week comparison of student activity
+- Students who committed more or fewer times than the previous week
+- Any other meaningful outcomes for evaluating student learning
+  (e.g. commit streaks, inactive-student alerts, cohort-wide trend lines)
+  — to be scoped further when this phase is actually built.
+
+**Forward-compatibility requirement:** while building Phase 10, the
+underlying week-bucketing logic must be extracted into a reusable
+utility rather than inlined into the per-project timeline service, so
+this phase can reuse it for a global (cross-student) aggregation later
+without reworking Phase 10. Phase 10's per-project timeline buckets
+weeks relative to that project's first commit; Phase 17 will need the
+same commits grouped on a *shared* time axis across every student, so
+it calls the same utility with a different reference point rather than
+duplicating the bucketing math. No new data model is anticipated —
+`Commit` already carries `student` directly (not only via `project`),
+which is what makes a global per-student, per-week aggregation possible
+without restructuring existing collections.
