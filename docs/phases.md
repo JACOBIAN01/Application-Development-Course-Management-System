@@ -108,7 +108,7 @@ Fill in `docs/architecture.md`, `docs/api.md`, `docs/data-model.md`,
 `docs/integrations.md` to reflect what was actually built.
 
 ## Phase 17 — Aggregated Analytics Dashboard for Admin
-**Status:** Not Started (documented ahead of time; do not build until reached)
+**Status:** Done
 
 An admin-facing analytics view, aggregated across all students and
 projects, showing week-over-week development activity to help evaluate

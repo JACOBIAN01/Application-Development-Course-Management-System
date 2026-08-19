@@ -20,12 +20,20 @@ function StudentListPage() {
       <AppHeader
         actions={
           user?.role === "admin" && (
-            <Link
-              to="/admin/settings"
-              className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
-            >
-              Sync Settings
-            </Link>
+            <>
+              <Link
+                to="/admin/analytics"
+                className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
+              >
+                Analytics
+              </Link>
+              <Link
+                to="/admin/settings"
+                className="rounded-md border border-surface-border px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors hover:border-accent hover:text-accent"
+              >
+                Sync Settings
+              </Link>
+            </>
           )
         }
       />

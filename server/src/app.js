@@ -7,6 +7,7 @@ const problemStatementRoutes = require("./routes/problemStatementRoutes");
 const vivaRoutes = require("./routes/vivaRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
+const analyticsRoutes = require("./routes/analyticsRoutes");
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.use("/api/problem-statements", problemStatementRoutes);
 app.use("/api/viva", vivaRoutes);
 app.use("/api/students", studentRoutes);
 app.use("/api/settings", settingsRoutes);
+app.use("/api/analytics", analyticsRoutes);
 
 app.use((err, req, res, next) => {
   const statusCode = err.statusCode || 500;
