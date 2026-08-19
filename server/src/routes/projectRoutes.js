@@ -4,6 +4,7 @@ const requireRole = require("../middleware/requireRole");
 const { loadProject, requireProjectAccess, requireProjectOwner } = require("../middleware/projectAccess");
 const projectController = require("../controllers/projectController");
 const timelineController = require("../controllers/timelineController");
+const commitController = require("../controllers/commitController");
 const { ROLES } = require("../constants");
 
 const router = express.Router();
@@ -16,6 +17,13 @@ router.get(
   loadProject,
   requireProjectAccess,
   timelineController.getProjectTimeline
+);
+router.get(
+  "/:projectId/commits/:sha",
+  requireAuth,
+  loadProject,
+  requireProjectAccess,
+  commitController.getCommitDetail
 );
 router.post(
   "/:projectId/problem-statement",

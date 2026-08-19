@@ -1,6 +1,9 @@
 const Commit = require("../models/Commit");
 const githubService = require("./githubService");
 
+const MAX_FILES = 30;
+const MAX_PATCH_LENGTH = 20000; // roughly a few hundred lines
+
 function isValidCommitEntry(entry) {
   return Boolean(
     entry &&
@@ -99,4 +102,44 @@ async function syncProjectCommits(project) {
   }
 }
 
-module.exports = { syncProjectCommits };
+function truncatePatch(patch) {
+  if (!patch) {
+    return null;
+  }
+  if (patch.length <= MAX_PATCH_LENGTH) {
+    return patch;
+  }
+  return `${patch.slice(0, MAX_PATCH_LENGTH)}\n\n... (diff truncated)`;
+}
+
+// Fetches and permanently caches this commit's per-file diffs, if not
+// already cached. Once captured, the diff becomes part of the immutable
+// historical record - it survives even if the GitHub repo is later
+// force-pushed or deleted. A fetch failure leaves detailFetchedAt null so
+// a later request can retry, rather than failing the caller's request.
+async function hydrateCommitDetail(commit, repository) {
+  if (commit.detailFetchedAt) {
+    return commit;
+  }
+
+  try {
+    const detail = await githubService.getCommitDetail(repository.owner, repository.name, commit.sha);
+    const files = (detail.files || []).slice(0, MAX_FILES).map((file) => ({
+      filename: file.filename,
+      status: file.status || null,
+      additions: file.additions || 0,
+      deletions: file.deletions || 0,
+      patch: truncatePatch(file.patch || null),
+    }));
+
+    commit.files = files;
+    commit.detailFetchedAt = new Date();
+    await commit.save();
+  } catch (error) {
+    console.error(`Failed to fetch file diffs for commit ${commit.sha}:`, error.message);
+  }
+
+  return commit;
+}
+
+module.exports = { syncProjectCommits, hydrateCommitDetail };
