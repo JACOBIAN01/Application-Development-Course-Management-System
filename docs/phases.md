@@ -102,7 +102,7 @@ Cross-cutting audit: loading/empty/error states, responsive behavior, UI/UX
 consistency against `.claude/rules/ui-ux.md` and `.claude/rules/frontend.md`.
 
 ## Phase 16 — Documentation Backfill
-**Status:** Not Started
+**Status:** Done
 
 Fill in `docs/architecture.md`, `docs/api.md`, `docs/data-model.md`,
 `docs/integrations.md` to reflect what was actually built.
