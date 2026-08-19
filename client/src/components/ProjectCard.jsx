@@ -47,6 +47,18 @@ function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) 
           <dd className="mt-0.5 text-ink">{project.commitCount}</dd>
         </div>
       </dl>
+
+      {project.repository && (
+        <p className="mt-3 text-xs text-ink-muted">
+          {project.lastSyncStatus === "error" ? (
+            <span className="text-danger">Unable to synchronize repository.</span>
+          ) : project.lastSyncedAt ? (
+            `Last synced ${new Date(project.lastSyncedAt).toLocaleString()}`
+          ) : (
+            "Not yet synchronized"
+          )}
+        </p>
+      )}
     </div>
   );
 }

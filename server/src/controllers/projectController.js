@@ -17,6 +17,8 @@ function toPublicProject(project, commitCount) {
       ? { url: project.repository.url, submittedAt: project.repository.submittedAt }
       : null,
     lastSyncedAt: project.lastSyncedAt,
+    lastSyncStatus: project.lastSyncStatus,
+    lastSyncError: project.lastSyncStatus === "error" ? project.lastSyncError : null,
     commitCount,
   };
 }
