@@ -139,3 +139,19 @@ duplicating the bucketing math. No new data model is anticipated —
 `Commit` already carries `student` directly (not only via `project`),
 which is what makes a global per-student, per-week aggregation possible
 without restructuring existing collections.
+
+## Phase 18 — Secure Password Reset
+**Status:** Not Started
+
+Replaces the interim `POST /api/auth/reset-password` endpoint (email +
+new password, no identity verification — added as a knowingly insecure
+stopgap at the user's explicit request, ahead of this phase) with a
+real, identity-verified flow: an emailed reset link carrying a
+short-lived signed token, consumed once to set a new password. Requires
+choosing and configuring an email-sending service (SMTP credentials or
+a transactional email API) — a new external dependency this app
+doesn't currently have.
+
+Until this phase lands, anyone who knows a student's email address can
+reset that account's password. This is a known, accepted risk for now,
+not an oversight.
