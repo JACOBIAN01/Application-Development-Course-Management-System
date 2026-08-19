@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
+const projectService = require("./projectService");
 
 const SALT_ROUNDS = 10;
 const TOKEN_EXPIRY = "7d";
@@ -15,12 +16,16 @@ async function registerStudent({ name, email, password }) {
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-  return User.create({
+  const user = await User.create({
     name,
     email,
     passwordHash,
     role: ROLES.STUDENT,
   });
+
+  await projectService.ensureStudentProjects(user._id);
+
+  return user;
 }
 
 async function authenticate(email, password) {
