@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import StatusBadge from "./StatusBadge";
 
 function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) {
@@ -59,6 +60,13 @@ function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) 
           )}
         </p>
       )}
+
+      <Link
+        to={`/projects/${project.id}`}
+        className="mt-3 block text-sm font-medium text-accent hover:underline"
+      >
+        View Details →
+      </Link>
     </div>
   );
 }
