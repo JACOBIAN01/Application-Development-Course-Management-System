@@ -53,7 +53,7 @@ Backend service to fetch problem statements from Google Sheets, endpoint to
 select one per project (backend-enforced), frontend selection UI.
 
 ## Phase 8 — GitHub Repository Submission
-**Status:** Not Started
+**Status:** Done
 
 Repo URL validation, storage, submission endpoint, frontend submission form
 and display.
