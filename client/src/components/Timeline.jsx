@@ -2,7 +2,7 @@ function formatDate(value) {
   return new Date(value).toLocaleDateString();
 }
 
-function Timeline({ weeks }) {
+function Timeline({ weeks, onSelectCommit }) {
   if (weeks.length === 0) {
     return <p className="mt-2 text-sm text-ink-muted">No commits have been synchronized yet.</p>;
   }
@@ -20,14 +20,12 @@ function Timeline({ weeks }) {
           <ul className="mt-2 space-y-3 border-l-2 border-surface-border pl-4">
             {week.commits.map((commit) => (
               <li key={commit.sha}>
-                <a
-                  href={commit.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm font-medium text-ink hover:text-accent"
+                <button
+                  onClick={() => onSelectCommit(commit.sha)}
+                  className="text-left text-sm font-medium text-ink hover:text-accent"
                 >
                   {commit.message.split("\n")[0]}
-                </a>
+                </button>
                 <p className="mt-0.5 text-xs text-ink-muted">
                   {commit.author} · {formatDate(commit.committedAt)} · +{commit.additions} -{commit.deletions}
                 </p>

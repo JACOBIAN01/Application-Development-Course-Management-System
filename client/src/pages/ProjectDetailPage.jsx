@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { getProject, getProjectTimeline } from "../api/projects";
 import StatusBadge from "../components/StatusBadge";
 import Timeline from "../components/Timeline";
+import CommitDetailModal from "../components/CommitDetailModal";
 
 function ProjectDetailPage() {
   const { projectId } = useParams();
@@ -10,6 +11,7 @@ function ProjectDetailPage() {
   const [projectError, setProjectError] = useState(null);
   const [weeks, setWeeks] = useState(null);
   const [timelineError, setTimelineError] = useState(null);
+  const [selectedSha, setSelectedSha] = useState(null);
 
   useEffect(() => {
     getProject(projectId)
@@ -102,11 +104,19 @@ function ProjectDetailPage() {
                 <p className="mt-2 text-sm text-danger">Unable to load the timeline. Please try again.</p>
               )}
               {!timelineError && !weeks && <p className="mt-2 text-sm text-ink-muted">Loading timeline...</p>}
-              {weeks && <Timeline weeks={weeks} />}
+              {weeks && <Timeline weeks={weeks} onSelectCommit={setSelectedSha} />}
             </section>
           </>
         )}
       </main>
+
+      {selectedSha && (
+        <CommitDetailModal
+          projectId={projectId}
+          sha={selectedSha}
+          onClose={() => setSelectedSha(null)}
+        />
+      )}
     </div>
   );
 }
