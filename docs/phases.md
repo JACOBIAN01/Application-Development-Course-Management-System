@@ -59,7 +59,7 @@ Repo URL validation, storage, submission endpoint, frontend submission form
 and display.
 
 ## Phase 9 — GitHub Commit Synchronization
-**Status:** Not Started
+**Status:** Done
 
 Sync service: fetch commits, dedupe by SHA, store only new ones, track
 `lastSyncedAt`. Idempotent, safe to re-run. Uses a default sync frequency until
