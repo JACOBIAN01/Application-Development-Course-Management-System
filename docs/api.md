@@ -28,6 +28,10 @@ provided) URN is already taken.
 
 Response `201`: `{ user: { id, name, email, urn, role } }`
 
+If the new student has a URN, a best-effort roster row (URN, name, email)
+is added to the Marks Portal Google Sheet (Phase 23) — never fails the
+registration itself if the Sheets write fails.
+
 ### `POST /api/auth/login`
 Public. Body: `{ email, password }`. 401 on invalid credentials (same
 message for "no such user" and "wrong password" — doesn't reveal which).
@@ -133,6 +137,10 @@ exception to the "commits are immutable" rule elsewhere in this app,
 scoped to the owning student's own one-time choice. The frontend must warn
 the student clearly before they confirm a repository change.
 
+Also updates the matching repo-link column (by project type) in the
+student's Marks Portal roster row (Phase 23), best-effort — creates the
+row first if one doesn't already exist for that URN (self-healing).
+
 Response `200`: `{ project }`
 
 ### `POST /api/projects/:projectId/repository/verify`
@@ -210,6 +218,31 @@ simply gets nulls — not an error. Marks are read-only; there is no endpoint
 for a student to write viva marks.
 
 Response `200`: `{ viva: { viva1: number | null, viva2: number | null } }`
+
+---
+
+## Marks — `/api/marks`
+
+### `GET /api/marks/me`
+Requires auth, **student** role. Looks up the caller's own `urn` in the
+Marks Portal sheet (Phase 23) — a separate sheet from Viva Marks above;
+these are never combined into one total. A student with no `urn`, or one
+not yet listed in the sheet, gets nulls — not an error. 502 if the sheet
+is unreachable. Read-only; marks are entered by teachers directly in the
+sheet, never through this app.
+
+Response `200`:
+```json
+{
+  "marks": {
+    "majorProject": number | null,
+    "terminalProject": number | null,
+    "desktopProject": number | null,
+    "mobileProject": number | null,
+    "total": number | null
+  }
+}
+```
 
 ---
 

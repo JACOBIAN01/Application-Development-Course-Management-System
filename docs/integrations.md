@@ -183,8 +183,11 @@ it.
 - **`getVivaMarks(urn)`** — a student with no `urn` set, or one not found
   in the sheet, simply returns `{ viva1: null, viva2: null }` — this is not
   an error condition; "Not Evaluated" is a **display** concern handled by
-  the frontend (`formatMark` in `VivaMarksCard.jsx`), not something the
-  backend needs to represent specially.
+  the frontend (`formatMark` in `MarksPortalPage.jsx`, which fetches this
+  alongside the Marks Portal sheet's project marks and displays both
+  together, one card per component — there's no separate dashboard card
+  for viva marks any more), not something the backend needs to represent
+  specially.
 - Marks are **read-only** through the application — there is no endpoint,
   for any role, that writes to the Viva Marks sheet. Students cannot modify
   their own marks by any path.
@@ -193,14 +196,60 @@ it.
   added to `User`, required at student registration, to bridge identity
   between the app's accounts and this sheet's rows.
 
-### Failure handling (both sheets)
+### Marks Portal (Phase 23)
+
+**Service:** `server/src/services/marksPortalService.js`
+**Sheet:** `'Sheet1'!A2:N` — columns: URN, name, email, 4 repo links (major/
+terminal/desktop/mobile), 4 project marks, 2 unused columns (originally
+viva marks, dropped per an explicit product decision — viva marks stay
+solely on the dedicated Viva Marks sheet above, never combined into one
+total), total marks. A **third separate spreadsheet**, also keyed by URN,
+env var `GOOGLE_SHEETS_MARKS_PORTAL_ID`.
+
+Unlike the other two sheets, this one is also **written to** by normal
+application flows, not just mirrored:
+
+- **`ensureRosterRow({ urn, name, email })`** — called from
+  `authService.registerStudent` for every new student **with a URN**
+  (URN-less students have no key to write a row against, same reasoning
+  as Viva Marks). Best-effort and idempotent: appends a new row only if
+  one doesn't already exist for that URN; never fails registration if the
+  Sheets write fails.
+- **`updateRepositoryLink({ urn, name, email, projectType, repoUrl })`** —
+  called from `projectService.submitRepository` on every submission *and*
+  on the one-time repository change (Phase 19). **Self-healing:** if no
+  row exists yet for that URN (a prior registration-time write failed, or
+  the account predates this sheet), it creates one first via
+  `ensureRosterRow` rather than silently dropping the repo link.
+- **`getMarksForUrn(urn)`** — read-only, backs `GET /api/marks/me`. Same
+  "no URN / not listed → nulls, not an error" convention as Viva Marks.
+  `total` is read verbatim from the sheet's own TOTAL MARKS column, never
+  recomputed from the other four — the sheet is the authoritative record.
+
+**A hard-won range-formatting lesson, verified live against the real
+sheet:** Google's `values.append` API aligns new row data against the
+*shape* of existing rows within the given range — if the range is wider
+than the values array being appended (e.g. a 14-column range for a
+3-value row), it can misplace the values into the wrong columns entirely
+(confirmed: a URN ended up in the TOTAL MARKS column). The fix is for the
+range passed to `append` to match the width of what's actually being
+written (`'Sheet1'!A:C` for a 3-column append), not the sheet's full
+width — unlike `read`/`update`, which both worked correctly with wider or
+even unqualified ranges. Every range in this service is also explicitly
+sheet-name-qualified (`'Sheet1'!...`), matching the other two sheet
+integrations, after confirming an unqualified range specifically breaks
+`append`'s table-detection.
+
+### Failure handling (all three sheets)
 
 Any Sheets API failure while reading is converted to a 502 `AppError`
 ("Unable to load ... right now. Please try again.") rather than exposing a
 raw Google API error. A Sheets *write* failure (the problem-statement
-mark-chosen mirror) is caught, logged, and does not fail the caller's
-request, since the write-back is a mirror of an already-persisted decision,
-not the source of truth for it.
+mark-chosen mirror, or the Marks Portal roster/repo-link writes) is
+caught, logged, and does not fail the caller's request — MongoDB is the
+authoritative record for what actually happened; these sheets are a
+best-effort mirror or supplementary display source, never the source of
+truth for whether the caller's real action succeeded.
 
 ## Credentials
 

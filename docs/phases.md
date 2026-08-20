@@ -407,3 +407,122 @@ be entered directly in Render's dashboard — never committed to the repo.
 In practice the web service was created manually rather than via this
 Blueprint's import flow, so this file currently documents the intended
 config rather than having been used to produce it.
+
+## Phase 23 — Dedicated Marks Portal (Google Sheets Roster)
+**Status:** Done
+
+A new, dedicated per-student marks page covering only the **project
+marks** quarter of the Evaluation Components breakdown (Major Project
+15, Terminal/Desktop/Mobile 5 each = 15 → 30 marks total tracked here).
+Viva marks (20) stay exclusively on the existing dedicated Viva Marks
+sheet from Phase 12 (`VivaMarksCard`, unchanged) — **confirmed by the
+user**: columns L/M (originally VIVA 1/VIVA 2) are dropped from this new
+sheet and are not read by this app at all. Exams (70 marks: Mid Sem 20,
+End Sem 50) have no data source anywhere in this app and stay out of
+scope.
+
+**New external data source:** a Google Sheet the user provided
+(`GOOGLE_SHEETS_MARKS_PORTAL_ID`, a new env var — distinct from the
+existing `GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID` and
+`GOOGLE_SHEETS_VIVA_MARKS_ID`), one row per student, confirmed against a
+live screenshot of the actual sheet:
+
+```text
+A: URN   B: NAME   C: EMAIL
+D: Major Project Repo   E: Terminla Project Repo   F: Desktop Project Repo   G: Mobile Project Repo
+H: Major Project 1 (marks)   I: Terminal Project (marks)   J: Desktop Project (marks)   K: Mobile Application Project (marks)
+L: (unused)   M: (unused)   N: TOTAL MARKS
+```
+
+Read by fixed column index (`COLUMN = { URN: 0, NAME: 1, ... }`), same
+pattern as `problemStatementService.js`/`vivaService.js` — the sheet's
+actual header text (including its "Terminla"/"Major Project 1"
+inconsistencies) doesn't matter to the code either way; L/M are simply
+never read.
+**Requires the user to share this new spreadsheet with the existing
+service account** (`GOOGLE_SHEETS_CLIENT_EMAIL`) as an Editor, the same
+one-time step done for the other two sheets — nothing works until that's
+done.
+
+**New writes, both best-effort (never fail the real request) and
+self-healing (upsert, not blind append/update):**
+
+1. **On registration** (`authService.registerStudent`) — if the new
+   account is a student **and has a URN** (per Phase 20, URN is only
+   guaranteed for `@adypu.edu.in` emails; a URN-less student has no key
+   to write a row against, so simply gets no row here — same reasoning
+   as the existing Viva Marks sheet), a new row is appended with
+   URN/Name/Email filled in and every repo/marks column left blank, only
+   if a row for that URN doesn't already exist.
+2. **On repository submission** (`projectService.submitRepository`,
+   both the first-time and the Phase-19 one-time-change path) — the
+   matching repo-link column (by project type) is updated with the
+   canonical repo URL, in the row matching the student's URN. If no row
+   exists yet (their registration-time write failed, or they registered
+   before this phase existed — true for every real account today), one
+   is created first (same upsert as #1) rather than silently failing to
+   record the link at all.
+
+**New read** for the marks display: a `getMarksForUrn(urn)`-style
+lookup returning `{ majorProject, terminalProject, desktopProject,
+mobileProject, total }`, each `null` (→ "Not Evaluated" in the UI, same
+convention as the existing Viva Marks card) if blank or unparseable.
+`TOTAL MARKS` is read verbatim from column N, not recomputed from the
+other columns — trusting the sheet as the authoritative record,
+consistent with how viva marks already work.
+
+**New endpoint:** `GET /api/marks/me`, `requireAuth` + `requireRole(STUDENT)`,
+returns the authenticated student's own row only — never accepts a
+client-supplied URN or student ID.
+
+**New page:** `MarksPortalPage` at `/marks`, linked from the student
+dashboard header, showing the breakdown above as a simple table (not a
+chart — this is exact evaluation data, not something that benefits from
+visualization).
+
+**Accepted as proposed (not raised as objections, so building as
+described above, not as open questions):**
+
+- Teacher/admin read-only visibility into this same breakdown is out of
+  scope for this phase — not requested.
+- No one-off backfill script for the one existing real account — the
+  self-healing upsert on repository submission covers it the next time
+  they touch their repository; not retroactively creating a row just
+  because they already registered.
+
+**Verified live end-to-end** against the real sheet (after the user
+shared it with the service account as Editor): registration correctly
+appends a URN/name/email row; first-time and one-time-change repository
+submissions correctly update the matching repo-link column; the
+self-healing upsert correctly recreates a deleted row rather than
+silently failing; `GET /api/marks/me` correctly returns parsed numbers
+for graded columns and `null` (→ "Not Evaluated") for ungraded ones, with
+`total` read verbatim. **Found and fixed one real bug along the way:**
+the first attempt used a 14-column-wide append range, which caused
+`values.append` to misplace the URN into the TOTAL MARKS column instead
+of the URN column — root-caused live and fixed by narrowing the append
+range to match the actual values being written (see
+`docs/integrations.md` for the detail). All test accounts, projects, and
+sheet rows were cleaned up after verification; the one real student
+account was not touched.
+
+**Follow-up UI changes (same phase, requested immediately after, two
+rounds):**
+
+1. `VivaMarksCard` removed from the student dashboard entirely (and the
+   now-unused component file deleted) — viva marks are shown only on
+   `/marks` from here on, alongside project marks, not duplicated on the
+   dashboard. First pass restructured `MarksPortalPage` into a profile
+   card plus one card per component in a grid; verified live with real
+   values from both sheets (14+4+5+3 project marks, 8+9 viva marks →
+   43/50 total).
+2. **Immediately reverted the card grid back to the original table
+   layout** (the user preferred the pre-existing look) while **keeping**
+   the new student name/email profile card. The table now covers all 6
+   components (4 project marks + Viva 1 + Viva 2) plus a Total row, each
+   showing `obtained / max` (or "Not Evaluated"); the Total row uses the
+   same client-computed, all-or-nothing sum as before. Re-verified live
+   with fresh values (15+5+4+5+10+9 → 48/50) rendered correctly in the
+   table. Both rounds' test accounts, projects, and sheet rows were
+   cleaned up; pre-existing seed rows in the Viva Marks sheet were left
+   untouched throughout.

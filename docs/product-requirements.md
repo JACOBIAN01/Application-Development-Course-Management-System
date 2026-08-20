@@ -287,12 +287,48 @@ Not Evaluated
 
 ---
 
+## 14a. Marks Portal
+
+Each student has a dedicated Marks Portal page (`/marks`) showing:
+
+* Their name and email
+* One card per evaluation component:
+  * Major Project (out of 15)
+  * Terminal Application (out of 5)
+  * Desktop Application (out of 5)
+  * Mobile Application (out of 5)
+  * Viva 1 (out of 10)
+  * Viva 2 (out of 10)
+* An overall Total (out of 50) — shown only once every component above
+  has been evaluated; not a partial/misleading running sum otherwise
+
+Project marks are entered by teachers through a dedicated Google Sheet
+(also the course roster: URN, name, email, and each project's submitted
+repository link). Viva marks continue to be sourced separately from the
+dedicated Viva Marks sheet (Section 14) — two different sheets, but
+displayed together on this one page rather than split across the
+dashboard and a separate portal. Students cannot modify their own marks
+from either source.
+
+If a component has not been evaluated yet, display:
+
+```text
+Not Evaluated
+```
+
+Registering an account with a URN adds a row to the roster sheet;
+submitting or changing a project's repository updates that project's
+repo-link column in the same row.
+
+---
+
 ## 15. Google Sheets Integration
 
 Google Sheets is used for:
 
 * Problem statements
 * Viva marks
+* Marks Portal roster (project marks and submitted repository links)
 
 The frontend must never access Google Sheets credentials directly.
 
