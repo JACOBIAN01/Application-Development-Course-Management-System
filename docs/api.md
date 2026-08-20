@@ -243,16 +243,34 @@ Requires auth, **admin** role only (403 for teachers).
 Response `200`:
 ```json
 {
-  "settings": { "syncFrequency": "once_per_week" },
+  "settings": {
+    "syncFrequency": "once_per_week",
+    "lastSweep": {
+      "ranAt": "...", "projectsChecked": 2, "synced": 2, "failed": 0, "forced": false
+    } | null
+  },
   "availableFrequencies": ["once_per_week", "twice_per_week", "three_times_per_week"]
 }
 ```
+
+`lastSweep` is `null` until the very first sweep (automatic or manual) has
+ever run; `forced` distinguishes a manual "Sync Now" from the automatic
+hourly scheduler.
 
 ### `PUT /api/settings`
 Requires auth, **admin** role only. Body: `{ syncFrequency }` — must be one
 of the three enum values (400 otherwise).
 
-Response `200`: `{ settings: { syncFrequency } }`
+Response `200`: `{ settings: { syncFrequency, lastSweep } }`
+
+### `POST /api/settings/sync-now`
+Requires auth, **admin** role only. Immediately syncs every project with a
+submitted repository, ignoring the configured due-time check (unlike the
+automatic hourly scheduler, which only syncs what's actually due under
+`syncFrequency`). Does not change `syncFrequency`. Awaits the full sweep
+before responding.
+
+Response `200`: `{ settings: { syncFrequency, lastSweep } }`
 
 ---
 

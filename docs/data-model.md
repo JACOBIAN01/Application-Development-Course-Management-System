@@ -142,9 +142,18 @@ A singleton document (no explicit `_id` lookup key — the app always
 | Field | Type | Notes |
 |---|---|---|
 | `syncFrequency` | String enum | `once_per_week` \| `twice_per_week` \| `three_times_per_week`; default `once_per_week` |
+| `lastSweep.ranAt` | Date \| null | when the most recent sync sweep ran |
+| `lastSweep.projectsChecked` | Number | default 0 |
+| `lastSweep.synced` | Number | default 0 |
+| `lastSweep.failed` | Number | default 0 |
+| `lastSweep.forced` | Boolean | default `false`; `true` for an admin-triggered "Sync Now" (Phase 21), `false` for the automatic hourly scheduler |
 
-Read by `syncScheduler.getSyncIntervalMs()` on every hourly sweep; written
-only via the admin-only `PUT /api/settings` endpoint (Phase 14).
+`syncFrequency` is read by `syncScheduler.getSyncIntervalMs()` on every
+hourly sweep and written via the admin-only `PUT /api/settings` endpoint
+(Phase 14). `lastSweep` is a purely informational snapshot — written by
+`runSyncSweep()` itself every time it runs, whether from the automatic
+scheduler or `POST /api/settings/sync-now` (Phase 21) — and is never used
+to decide when the next sweep runs.
 
 ## Index initialization
 
