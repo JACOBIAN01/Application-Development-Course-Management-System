@@ -127,6 +127,12 @@ function SettingsPage() {
                     </option>
                   ))}
                 </select>
+                <p className="mt-2 text-xs text-ink-muted">
+                  This only controls which projects are considered "due" when a sync runs — it
+                  does not change how often syncing is triggered. The trigger itself (a GitHub
+                  Actions scheduled workflow) runs on its own fixed schedule and is not affected
+                  by changing this setting.
+                </p>
 
                 {saveError && <p className="mt-3 text-sm text-danger">{saveError}</p>}
                 {saveSuccess && (
