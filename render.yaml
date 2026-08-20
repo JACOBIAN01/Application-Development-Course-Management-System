@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: ad-portal-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: PORT
+        value: 5001
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GOOGLE_SHEETS_CLIENT_EMAIL
+        sync: false
+      - key: GOOGLE_SHEETS_PRIVATE_KEY
+        sync: false
+      - key: GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID
+        sync: false
+      - key: GOOGLE_SHEETS_VIVA_MARKS_ID
+        sync: false
+      - key: SYNC_TRIGGER_SECRET
+        sync: false
+
+  # Replaces the old in-process setInterval scheduler (Phase 22) - Render's
+  # free web service tier spins down when idle, so this hits the app from
+  # outside on a fixed schedule instead of relying on an in-process timer
+  # that would stop running whenever the service is asleep.
+  - type: cron
+    name: ad-portal-sync-sweep
+    runtime: node
+    plan: free
+    schedule: "0 * * * *"
+    buildCommand: "true"
+    startCommand: >-
+      curl -sf -X POST "$BACKEND_URL/api/internal/sync-sweep"
+      -H "X-Sync-Secret: $SYNC_TRIGGER_SECRET"
+    envVars:
+      - key: BACKEND_URL
+        sync: false
+      - key: SYNC_TRIGGER_SECRET
+        sync: false
