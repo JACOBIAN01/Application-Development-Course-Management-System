@@ -1,4 +1,5 @@
 import { useAuth } from "../context/AuthContext";
+import RoleBadge from "./RoleBadge";
 
 function AppHeader({ back, actions }) {
   const { user, logout } = useAuth();
@@ -12,8 +13,11 @@ function AppHeader({ back, actions }) {
               <h1 className="text-base font-semibold tracking-tight text-primary">
                 Application Development Course Portal
               </h1>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                {user?.name} · {user?.email}
+              <p className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted">
+                <span>
+                  {user?.name} · {user?.email}
+                </span>
+                <RoleBadge role={user?.role} />
               </p>
             </>
           )}

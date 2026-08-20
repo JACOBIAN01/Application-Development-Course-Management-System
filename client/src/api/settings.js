@@ -10,3 +10,7 @@ export function updateSyncFrequency(syncFrequency) {
     body: JSON.stringify({ syncFrequency }),
   });
 }
+
+export function syncNow() {
+  return request("/settings/sync-now", { method: "POST" });
+}
