@@ -5,6 +5,7 @@ const { PROJECT_TYPES, PROJECT_STATUSES } = require("../constants");
 const AppError = require("../utils/AppError");
 const problemStatementService = require("./problemStatementService");
 const githubService = require("./githubService");
+const marksPortalService = require("./marksPortalService");
 
 const PROJECT_TYPE_ORDER = Object.values(PROJECT_TYPES);
 
@@ -121,7 +122,7 @@ async function selectProblemStatement(project, sheetId, student) {
 // deletion and the repository update happen in a single transaction so a
 // failure can never leave commits deleted without the repository having
 // actually changed.
-async function submitRepository(project, url) {
+async function submitRepository(project, url, student) {
   const isChange = Boolean(project.repository?.submittedAt);
 
   if (isChange && project.repository.changedAt) {
@@ -134,25 +135,32 @@ async function submitRepository(project, url) {
   if (!isChange) {
     project.repository = { url: canonicalUrl, owner, name, submittedAt: new Date() };
     await project.save();
-    return recalculateStatus(project);
+  } else {
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const { deletedCount } = await Commit.deleteMany({ project: project._id }, { session });
+        project.repository = { url: canonicalUrl, owner, name, submittedAt: new Date(), changedAt: new Date() };
+        project.lastSyncedAt = null;
+        project.lastSyncStatus = null;
+        project.lastSyncError = null;
+        await project.save({ session });
+        console.log(
+          `Repository changed for project ${project._id}: deleted ${deletedCount} previously captured commit(s).`
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
   }
 
-  const session = await mongoose.startSession();
-  try {
-    await session.withTransaction(async () => {
-      const { deletedCount } = await Commit.deleteMany({ project: project._id }, { session });
-      project.repository = { url: canonicalUrl, owner, name, submittedAt: new Date(), changedAt: new Date() };
-      project.lastSyncedAt = null;
-      project.lastSyncStatus = null;
-      project.lastSyncError = null;
-      await project.save({ session });
-      console.log(
-        `Repository changed for project ${project._id}: deleted ${deletedCount} previously captured commit(s).`
-      );
-    });
-  } finally {
-    await session.endSession();
-  }
+  await marksPortalService.updateRepositoryLink({
+    urn: student.urn,
+    name: student.name,
+    email: student.email,
+    projectType: project.type,
+    repoUrl: canonicalUrl,
+  });
 
   return recalculateStatus(project);
 }

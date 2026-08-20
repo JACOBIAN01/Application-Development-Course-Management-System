@@ -33,4 +33,18 @@ async function updateRange(spreadsheetId, range, values) {
   });
 }
 
-module.exports = { readRange, updateRange };
+// Appends after the last row with data in the range, rather than
+// overwriting a specific row - used for adding a brand-new roster row
+// where the target row number isn't known in advance.
+async function appendRow(spreadsheetId, range, values) {
+  const sheets = getSheetsClient();
+  await sheets.spreadsheets.values.append({
+    spreadsheetId,
+    range,
+    valueInputOption: "RAW",
+    insertDataOption: "INSERT_ROWS",
+    requestBody: { values },
+  });
+}
+
+module.exports = { readRange, updateRange, appendRow };

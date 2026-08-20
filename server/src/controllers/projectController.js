@@ -79,7 +79,7 @@ async function submitRepository(req, res, next) {
       throw new AppError("A repository URL is required.", 400);
     }
 
-    const { project, commitCount } = await projectService.submitRepository(req.project, url);
+    const { project, commitCount } = await projectService.submitRepository(req.project, url, req.user);
     res.json({ project: toPublicProject(project, commitCount) });
   } catch (error) {
     next(error);

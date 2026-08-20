@@ -1,0 +1,11 @@
+const express = require("express");
+const requireAuth = require("../middleware/auth");
+const requireRole = require("../middleware/requireRole");
+const { ROLES } = require("../constants");
+const marksController = require("../controllers/marksController");
+
+const router = express.Router();
+
+router.get("/me", requireAuth, requireRole(ROLES.STUDENT), marksController.getMyMarks);
+
+module.exports = router;

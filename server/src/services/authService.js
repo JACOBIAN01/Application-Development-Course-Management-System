@@ -4,6 +4,7 @@ const User = require("../models/User");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
 const projectService = require("./projectService");
+const marksPortalService = require("./marksPortalService");
 
 const SALT_ROUNDS = 10;
 const TOKEN_EXPIRY = "7d";
@@ -34,6 +35,7 @@ async function registerStudent({ name, email, password, urn }) {
   });
 
   await projectService.ensureStudentProjects(user._id);
+  await marksPortalService.ensureRosterRow({ urn: user.urn, name: user.name, email: user.email });
 
   return user;
 }
