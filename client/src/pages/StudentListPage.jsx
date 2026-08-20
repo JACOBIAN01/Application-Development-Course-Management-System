@@ -1,19 +1,27 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { listStudents } from "../api/students";
+import { listStudents, removeStudent } from "../api/students";
 import AppHeader from "../components/AppHeader";
+import TypedConfirmModal from "../components/TypedConfirmModal";
 
 function StudentListPage() {
   const { user } = useAuth();
   const [students, setStudents] = useState(null);
   const [error, setError] = useState(null);
+  const [removingStudent, setRemovingStudent] = useState(null);
 
   useEffect(() => {
     listStudents()
       .then((data) => setStudents(data.students))
       .catch((err) => setError(err.message));
   }, []);
+
+  async function handleRemoveStudent() {
+    await removeStudent(removingStudent.id);
+    setStudents((prev) => prev.filter((student) => student.id !== removingStudent.id));
+    setRemovingStudent(null);
+  }
 
   return (
     <div className="min-h-screen bg-surface-subtle">
@@ -64,12 +72,22 @@ function StudentListPage() {
                     <td className="px-4 py-3 text-ink-muted">{student.email}</td>
                     <td className="px-4 py-3 text-ink-muted">{student.urn || "—"}</td>
                     <td className="px-4 py-3 text-right">
-                      <Link
-                        to={`/students/${student.id}/projects`}
-                        className="font-medium text-accent hover:underline"
-                      >
-                        View Projects →
-                      </Link>
+                      <div className="flex items-center justify-end gap-4">
+                        {user?.role === "admin" && (
+                          <button
+                            onClick={() => setRemovingStudent(student)}
+                            className="text-xs font-medium text-danger hover:underline"
+                          >
+                            Remove
+                          </button>
+                        )}
+                        <Link
+                          to={`/students/${student.id}/projects`}
+                          className="font-medium text-accent hover:underline"
+                        >
+                          View Projects →
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -78,6 +96,17 @@ function StudentListPage() {
           </div>
         )}
       </main>
+
+      {removingStudent && (
+        <TypedConfirmModal
+          title="Remove Student"
+          warning={`This permanently deletes ${removingStudent.name}'s account, all 4 projects, and every captured commit. This cannot be undone.`}
+          expectedText={removingStudent.email}
+          confirmLabel="Remove Student"
+          onConfirm={handleRemoveStudent}
+          onClose={() => setRemovingStudent(null)}
+        />
+      )}
     </div>
   );
 }

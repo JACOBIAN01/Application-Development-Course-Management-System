@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import StatusBadge from "./StatusBadge";
 
-function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) {
+function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository, adminActions }) {
   return (
     <div className="flex h-full flex-col rounded border border-surface-border bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -90,6 +90,13 @@ function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) 
           </p>
         )}
       </div>
+
+      {adminActions && (
+        <div className="mt-3 border-t border-surface-border pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Admin Actions</p>
+          <div className="mt-2 flex flex-wrap gap-3">{adminActions}</div>
+        </div>
+      )}
 
       <Link
         to={`/projects/${project.id}`}
