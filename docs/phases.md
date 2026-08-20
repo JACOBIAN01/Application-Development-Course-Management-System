@@ -290,3 +290,48 @@ domain it's optional. Enforced in two places:
   URN is empty, a modal (not inline text, per explicit request) blocks
   submission until it's filled in. The backend still enforces the same
   rule independently regardless of what the frontend does.
+
+## Phase 21 — Role Badge, Manual Sync, Analytics Filters/Charts, Timeline Scroll
+**Status:** Done
+
+Four requests batched together:
+
+1. **Role badge next to name/email.** `AppHeader` (shown on every
+   authenticated page) shows the current user's `{name} · {email}` —
+   adds a small colored role tag next to it (student/teacher/admin),
+   reusing the existing small-tag visual pattern from `StatusBadge` via
+   a new dedicated `RoleBadge` component (kept separate since it's a
+   different value domain, not project status).
+2. **Sync Settings: manual "Sync Now" + current status.** Adds a
+   `lastSweep` snapshot to the `Settings` singleton
+   (`ranAt`/`projectsChecked`/`synced`/`failed`/`forced`), updated every
+   time `runSyncSweep` runs — whether from the hourly automatic
+   scheduler or a new admin-only `POST /api/settings/sync-now`.
+   **Interpretation:** "Sync Now" forces an immediate sync of every
+   project with a submitted repository, ignoring the configured
+   due-time check — the automatic hourly scheduler is unaffected and
+   still only syncs what's actually due under the admin-configured
+   frequency (once/twice/three-times per week). `SettingsPage` shows the
+   current frequency as a status line plus the last sweep's outcome
+   (when it ran, how many projects were checked/synced/failed).
+3. **Analytics dashboard: week filter + switchable chart + zero-commit
+   students visualized.** Adds a week selector (All Weeks / a specific
+   week) to `AdminAnalyticsPage` so a specific week can be jumped to
+   instead of scrolling. The "Commit Activity Trend" section gets a
+   Bar/Line toggle (plain SVG line chart added alongside the existing
+   CSS bar chart — no new charting dependency). **Interpretation:**
+   "student with no commits also need graph with number" is read as:
+   each week's card gets a new per-student bar list covering the
+   *entire* roster (not just students who committed), sorted by commit
+   count, so a 0-commit student gets a visible bar and an explicit "0"
+   rather than only appearing in a plain name list — this replaces the
+   old text-only "Did Not Commit" list. Built entirely from data the API
+   already returns (`studentsCommitted` + `studentsNotCommitted`), no
+   backend change needed for this part.
+4. **Official Timeline: fixed height, internal scroll, week filter.**
+   `Timeline.jsx` (used on `ProjectDetailPage`) currently renders every
+   week stacked with no height cap, so the page grows unbounded as
+   commits accumulate. Fix: wrap the week list in a fixed-height,
+   `overflow-y-auto` container, and add the same kind of week-number
+   filter as item 3 so a specific week can be checked directly instead
+   of scrolling through all of them.
