@@ -246,7 +246,7 @@ Response `200`:
 
 ---
 
-## Students (teacher/admin read-only views) — `/api/students`
+## Students — `/api/students`
 
 ### `GET /api/students`
 Requires auth, **teacher or admin** role. Lists every student account.
@@ -255,12 +255,45 @@ Response `200`: `{ students: [{ id, name, email, urn }] }`
 
 ### `GET /api/students/:studentId/projects`
 Requires auth, **teacher or admin** role. Same `project` shape as
-`GET /api/projects`, but for the given student, read-only (no
-problem-statement-selection or repository-submission endpoints exist for
-this path — mutation always goes through the owning student's own routes
-above). 404 if `:studentId` isn't a real student account.
+`GET /api/projects`, but for the given student, read-only for this GET.
+404 if `:studentId` isn't a real student account.
 
 Response `200`: `{ student: { id, name, email, urn }, projects: [project, ...] }`
+
+### `POST /api/students/:studentId/projects/:projectId/clear-repository`
+Requires auth, **admin only** (Phase 25 — not teacher). Fully undoes a
+repository submission for the named student's project: clears
+`repository` entirely (including `changedAt`, so the student's own one
+allowed change is unaffected — this is an admin undo, not a change they
+made), **permanently deletes that project's captured commits**, and
+resets sync state. Best-effort clears that project's repo-link cell in
+the Marks Portal sheet (Phase 23). 404 if the student or project (scoped
+to that student) doesn't exist.
+
+Response `200`: `{ project }`
+
+### `POST /api/students/:studentId/projects/:projectId/reset`
+Requires auth, **admin only**. All of the above, plus clears the
+selected problem statement (releasing it back to "Not Chosen" in the
+Problem Statements sheet if one was selected) and forces `status` back
+to `Not Started` directly — bypassing the normal sticky-`Completed`
+derivation, since this is an explicit full wipe, not routine activity.
+Does **not** delete the `Project` document itself (the app always
+maintains exactly 4 slots per student; deleting it would just cause a
+blank one to reappear on next load) — this fully resets it in place.
+
+Response `200`: `{ project }`
+
+### `DELETE /api/students/:studentId`
+Requires auth, **admin only**. Hard-deletes the student: all their
+captured commits, then all 4 projects, then the account itself — no
+soft-delete/undo. Best-effort releases any problem statements they had
+selected and clears their Marks Portal roster row (blanked, not row-
+deleted, to avoid shifting other rows). Viva Marks sheet data is
+deliberately left untouched (out of scope — see `docs/phases.md`, Phase
+25). 404 if `:studentId` isn't a real student account.
+
+Response `204`, no body.
 
 ---
 

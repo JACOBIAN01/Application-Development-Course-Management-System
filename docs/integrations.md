@@ -244,6 +244,15 @@ application flows, not just mirrored:
   "no URN / not listed → nulls, not an error" convention as Viva Marks.
   `total` is read verbatim from the sheet's own TOTAL MARKS column, never
   recomputed from the other four — the sheet is the authoritative record.
+- **`clearRepositoryLink({ urn, projectType })`** and
+  **`clearRosterRow(urn)`** (Phase 25) — admin cleanup counterparts to
+  the two write functions above, used by the admin-only "Clear
+  Repository"/"Reset Project"/"Remove Student" actions. Both blank cells
+  via `googleSheetsClient.clearRange` (a `values.clear` call) rather than
+  deleting the row outright — an actual row deletion would shift every
+  row below it, risking a race with any concurrent read/write against
+  row numbers found moments earlier. Same best-effort, never-throws
+  convention as the writes above.
 
 **A hard-won range-formatting lesson, verified live against the real
 sheet:** Google's `values.append` API aligns new row data against the

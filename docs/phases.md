@@ -576,3 +576,120 @@ count unchanged, confirming no duplicates. No test data was created for
 this phase — verification ran directly against real, existing data
 already in production, since the bug and its fix only make sense to
 confirm against a real gap.
+
+## Phase 25 — Minimal Admin Student Management
+**Status:** Done
+
+Prompted directly by a real annoyance: a test signup left a project with
+a submitted repository that the admin has no way to clean up today
+(every write-path in this app is additive/one-time-change, nothing lets
+an admin undo one). Three admin-only actions, **hard deletes, no
+soft-delete/undo** — deliberately, since the stated use case is cleaning
+up test data, not archiving real students:
+
+1. **Clear a student's repository** for one project — fully undoes a
+   repository submission: `repository` back to `{ url: null, owner: null,
+   name: null, submittedAt: null, changedAt: null }` (resetting
+   `changedAt` too, so the student gets a genuinely fresh slate — their
+   one allowed change is not considered "used" by a submission the admin
+   is undoing), deletes that project's captured commits (same principle
+   already established for the student's own one-time repository change
+   in Phase 19 — this is an admin-triggered version of the same
+   operation), resets `lastSyncedAt`/`lastSyncStatus`/`lastSyncError`,
+   recalculates status. Best-effort clears that project's repo-link
+   column in the Marks Portal sheet (Phase 23) so it doesn't keep
+   pointing at a repository the app no longer has on record.
+2. **Reset a project** — the above, plus also clears `problemStatement`
+   back to null/unset (releasing it back to "Not Chosen" in the Problem
+   Statements sheet, Phase 7's `releaseChosen`, if one was selected), and
+   resets `status` to `Not Started`. This does **not** delete the
+   `Project` document itself — the app's "always exactly 4 slots"
+   invariant means a hard-deleted project would just get silently
+   recreated blank the next time anyone loads that student's projects
+   (`ensureStudentProjects`), so "remove project" is implemented as a
+   full in-place reset, not a document delete.
+3. **Remove a student** — deletes every `Commit` for their projects, then
+   every `Project`, then the `User` document itself. Best-effort:
+   releases any problem statements they had selected back to "Not
+   Chosen" (per project, same as #2), and clears their roster row in the
+   Marks Portal sheet (Phase 23). **Explicitly out of scope:** touching
+   the Viva Marks sheet (Phase 12) — a stray leftover row there doesn't
+   reference anything in this app's database, is low-visibility, and
+   clearing it would be a fourth sheet-write path added for a fairly
+   marginal benefit; flagging this rather than silently including or
+   excluding it.
+
+**Where this lives in the UI** — extending existing pages rather than
+building new duplicate ones:
+- `StudentListPage` (already shared by teacher/admin) gets an admin-only
+  "Remove Student" action per row.
+- `StudentProjectsPage` (already shared, read-only today) gets
+  admin-only "Clear Repository" / "Reset Project" actions per project
+  card, alongside the existing read-only display.
+- All three require **typed confirmation, not just a click-through**
+  (confirmed with the user — the same "type something specific" pattern
+  for every destructive action here, scaled to what's being destroyed):
+  Clear Repository / Reset Project require typing that project's type
+  (e.g. "Major Project") — forces the admin to consciously confirm
+  *which* project they're about to wipe; Remove Student requires typing
+  the student's email.
+
+**New backend, admin-only (`requireRole(ADMIN)`, not teacher):**
+- `POST /api/students/:studentId/projects/:projectId/clear-repository`
+- `POST /api/students/:studentId/projects/:projectId/reset`
+- `DELETE /api/students/:studentId`
+
+(POST rather than DELETE for the first two, since neither one actually
+deletes the addressed resource — the project document stays, just
+reset — a DELETE verb there would be misleading.)
+
+**Audit trail:** a server-side console log line per action recording
+which admin did what to which student/project (matching this app's
+existing logging conventions — sync sweeps, GitHub failures — no new
+persisted audit-log collection, since nothing else in this app has one
+and building one just for this would be more than "minimal").
+
+**Judgment calls needing explicit confirmation before building:**
+
+1. **Hard delete, not soft delete/deactivation**, for "Remove Student" —
+   `.claude/rules/database.md` generally prefers deactivation over
+   deletion for anything that might be historical evidence, but the
+   stated use case here is specifically test-data cleanup, and a
+   reversible "deactivated" student would still show up everywhere
+   (student lists, analytics) in a confusing half-real state. Confirm
+   this is really wanted as an irreversible hard delete.
+2. **Scope of Sheets cleanup** — confirm clearing the Marks Portal
+   repo-link cell (action 1), releasing Problem Statement rows (actions
+   2 and 3), and clearing the Marks Portal roster row (action 3) are all
+   wanted, and that Viva Marks sheet cleanup staying out of scope is
+   correct.
+3. **Admin-only, not teacher** — confirm teachers should never see these
+   destructive controls, only read-only project views as today.
+
+**All three confirmed by the user, plus one addition:** typed
+confirmation (not just a click-through modal) requested for **all
+three** actions, not only "Remove Student" — Clear Repository and Reset
+Project require typing the project's type (e.g. "Major Project") to
+confirm, matching the same "type the thing you're about to destroy"
+pattern.
+
+**Built and verified live** against real test data covering every path:
+- `POST .../clear-repository` — confirmed commits actually deleted from
+  MongoDB, repository fields fully reset (including `changedAt`), status
+  correctly recalculated, and the Marks Portal repo-link cell cleared.
+- `POST .../reset` — confirmed on a project with a selected problem
+  statement: the sheet row was correctly released back to "Not Chosen"
+  and became available again, status forced to `Not Started`.
+- `DELETE /api/students/:studentId` — confirmed the user, all 4 projects,
+  and all commits were gone from MongoDB afterward, and the Marks Portal
+  roster row was blanked (not deleted, avoiding any row-shift risk).
+- **Role gating verified**: a teacher account got 403 on all three
+  endpoints before any admin-path testing began.
+- **UI verified in-browser**: both typed-confirm modals correctly keep
+  their confirm button disabled until the exact expected text is
+  entered (including a deliberate wrong-text attempt that stayed
+  disabled), then complete the action and update the page.
+
+All test accounts, projects, and commits were cleaned up afterward; the
+one real student account already in the database was confirmed
+untouched throughout (visible, unaffected, in every screenshot).
