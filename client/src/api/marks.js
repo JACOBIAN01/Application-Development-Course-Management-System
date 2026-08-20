@@ -1,0 +1,5 @@
+import request from "./client";
+
+export function getMyMarks() {
+  return request("/marks/me");
+}

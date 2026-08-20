@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { listProjects } from "../api/projects";
 import AppHeader from "../components/AppHeader";
 import ProjectCard from "../components/ProjectCard";
 import ProblemStatementModal from "../components/ProblemStatementModal";
 import RepositoryModal from "../components/RepositoryModal";
-import VivaMarksCard from "../components/VivaMarksCard";
 
 function DashboardPage() {
   const [projects, setProjects] = useState(null);
@@ -34,7 +34,16 @@ function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle">
-      <AppHeader />
+      <AppHeader
+        actions={
+          <Link
+            to="/marks"
+            className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
+          >
+            Marks Portal
+          </Link>
+        }
+      />
 
       <main className="mx-auto max-w-5xl px-6 py-6">
         <h2 className="text-xl font-semibold tracking-tight text-ink">Your Projects</h2>
@@ -58,10 +67,6 @@ function DashboardPage() {
             ))}
           </div>
         )}
-
-        <div className="mt-6 max-w-sm">
-          <VivaMarksCard />
-        </div>
       </main>
 
       {selectingProject && (
