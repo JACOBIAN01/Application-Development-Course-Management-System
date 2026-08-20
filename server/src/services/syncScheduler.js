@@ -3,10 +3,12 @@ const Settings = require("../models/Settings");
 const { SYNC_FREQUENCIES } = require("../constants");
 const commitSyncService = require("./commitSyncService");
 
-// How often the scheduler wakes up to check whether any project is due.
-// Independent of the configured sync frequency itself - this just needs to
-// be frequent enough that "twice a week" etc. is honored reasonably closely.
-const CHECK_INTERVAL_MS = 60 * 60 * 1000;
+// No in-process timer here - the app doesn't run continuously on its
+// hosting (free-tier Render spins down when idle), so an in-process
+// setInterval isn't reliable. runSyncSweep() is instead invoked by an
+// external scheduler (a Render Cron Job hitting
+// POST /api/internal/sync-sweep) and by the admin's manual "Sync Now"
+// (POST /api/settings/sync-now, force: true).
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FREQUENCY_INTERVAL_MS = {
@@ -62,11 +64,4 @@ async function runSyncSweep({ force = false } = {}) {
   return summary;
 }
 
-function startSyncScheduler() {
-  runSyncSweep().catch((error) => console.error("Initial sync sweep failed:", error.message));
-  setInterval(() => {
-    runSyncSweep().catch((error) => console.error("Sync sweep failed:", error.message));
-  }, CHECK_INTERVAL_MS);
-}
-
-module.exports = { startSyncScheduler, runSyncSweep };
+module.exports = { runSyncSweep };

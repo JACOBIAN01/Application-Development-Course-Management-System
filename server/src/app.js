@@ -8,6 +8,7 @@ const vivaRoutes = require("./routes/vivaRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
+const internalRoutes = require("./routes/internalRoutes");
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use("/api/viva", vivaRoutes);
 app.use("/api/students", studentRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/analytics", analyticsRoutes);
+app.use("/api/internal", internalRoutes);
 
 app.use((err, req, res, next) => {
   const statusCode = err.statusCode || 500;
