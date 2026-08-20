@@ -3,6 +3,7 @@ import { listProblemStatements, selectProblemStatement } from "../api/problemSta
 import Modal from "./Modal";
 
 function ProblemStatementModal({ project, onClose, onSelected }) {
+  const isChange = Boolean(project.problemStatement);
   const [problemStatements, setProblemStatements] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [selectingId, setSelectingId] = useState(null);
@@ -30,7 +31,9 @@ function ProblemStatementModal({ project, onClose, onSelected }) {
     <Modal onClose={onClose} ariaLabel="Select a Problem Statement" maxWidthClassName="max-w-2xl">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-ink">Select a Problem Statement</h2>
+          <h2 className="text-base font-semibold text-ink">
+            {isChange ? "Change Problem Statement" : "Select a Problem Statement"}
+          </h2>
           <p className="mt-1 text-sm text-ink-muted">for {project.type}</p>
         </div>
         <button
@@ -41,6 +44,13 @@ function ProblemStatementModal({ project, onClose, onSelected }) {
           Close
         </button>
       </div>
+
+      {isChange && (
+        <p className="mt-4 rounded border border-surface-border bg-surface-subtle p-3 text-xs text-ink-muted">
+          This is your one allowed change. You will not be able to change your problem statement
+          again after this.
+        </p>
+      )}
 
       {selectError && <p className="mt-4 text-sm text-danger">{selectError}</p>}
 

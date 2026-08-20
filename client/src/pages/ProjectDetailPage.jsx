@@ -10,6 +10,7 @@ function ProjectDetailPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const [project, setProject] = useState(null);
+  const [student, setStudent] = useState(null);
   const [projectError, setProjectError] = useState(null);
   const [weeks, setWeeks] = useState(null);
   const [timelineError, setTimelineError] = useState(null);
@@ -17,7 +18,10 @@ function ProjectDetailPage() {
 
   useEffect(() => {
     getProject(projectId)
-      .then((data) => setProject(data.project))
+      .then((data) => {
+        setProject(data.project);
+        setStudent(data.student);
+      })
       .catch((err) => setProjectError(err.message));
 
     getProjectTimeline(projectId)
@@ -49,7 +53,17 @@ function ProjectDetailPage() {
               <StatusBadge status={project.status} />
             </div>
 
-            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+            {student && (
+              <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+                <h2 className="text-sm font-semibold text-ink">Student</h2>
+                <p className="mt-2 text-sm font-medium text-ink">{student.name}</p>
+                <p className="mt-1 text-xs text-ink-muted">
+                  {student.email} · URN {student.urn || "—"}
+                </p>
+              </section>
+            )}
+
+            <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
               <h2 className="text-sm font-semibold text-ink">Problem Statement</h2>
               {project.problemStatement ? (
                 <>
@@ -79,7 +93,7 @@ function ProjectDetailPage() {
                     ) : project.lastSyncedAt ? (
                       `Last synced ${new Date(project.lastSyncedAt).toLocaleString()}`
                     ) : (
-                      "Not yet synchronized"
+                      "Not yet synchronized — synced automatically by the platform on the configured schedule, no action needed"
                     )}
                   </p>
                 </>

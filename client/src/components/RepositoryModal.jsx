@@ -1,30 +1,64 @@
 import { useState } from "react";
-import { submitRepository } from "../api/projects";
+import { submitRepository, verifyRepository } from "../api/projects";
 import Modal from "./Modal";
 
 function RepositoryModal({ project, onClose, onSubmitted }) {
+  const isChange = Boolean(project.repository);
+
   const [url, setUrl] = useState("");
-  const [error, setError] = useState(null);
+  const [publicConfirmed, setPublicConfirmed] = useState(false);
+  const [consentGiven, setConsentGiven] = useState(false);
+  const [deletionAcknowledged, setDeletionAcknowledged] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifiedRepo, setVerifiedRepo] = useState(null);
+  const [verifyError, setVerifyError] = useState(null);
+  const [submitError, setSubmitError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const checklistComplete = publicConfirmed && consentGiven && (!isChange || deletionAcknowledged);
+  const canCheck = checklistComplete && url.trim() !== "" && !verifying;
+  const canSubmit = Boolean(verifiedRepo) && !submitting;
+
+  function handleUrlChange(event) {
+    setUrl(event.target.value);
+    setVerifiedRepo(null);
+    setVerifyError(null);
+  }
+
+  async function handleCheckRepository() {
+    setVerifying(true);
+    setVerifyError(null);
+    try {
+      const data = await verifyRepository(project.id, url);
+      setVerifiedRepo(data.repository);
+    } catch (err) {
+      setVerifyError(err.message);
+      setVerifiedRepo(null);
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
-    setError(null);
+    setSubmitError(null);
     setSubmitting(true);
     try {
       const data = await submitRepository(project.id, url);
       onSubmitted(data.project);
     } catch (err) {
-      setError(err.message);
+      setSubmitError(err.message);
       setSubmitting(false);
     }
   }
 
   return (
-    <Modal onClose={onClose} ariaLabel="Submit Repository">
+    <Modal onClose={onClose} ariaLabel={isChange ? "Change Repository" : "Submit Repository"}>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-ink">Submit Repository</h2>
+          <h2 className="text-base font-semibold text-ink">
+            {isChange ? "Change Repository" : "Submit Repository"}
+          </h2>
           <p className="mt-1 text-sm text-ink-muted">for {project.type}</p>
         </div>
         <button
@@ -35,6 +69,13 @@ function RepositoryModal({ project, onClose, onSubmitted }) {
           Close
         </button>
       </div>
+
+      {isChange && (
+        <p className="mt-4 rounded border border-danger/30 bg-danger/5 p-3 text-xs text-danger">
+          Changing your repository will permanently delete all previously synchronized commit
+          history for this project. This can only be done once.
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div>
@@ -47,19 +88,69 @@ function RepositoryModal({ project, onClose, onSubmitted }) {
             required
             placeholder="https://github.com/owner/repo"
             value={url}
-            onChange={(event) => setUrl(event.target.value)}
+            onChange={handleUrlChange}
             className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           />
         </div>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        <div className="space-y-2">
+          <label className="flex items-start gap-2 text-xs text-ink-muted">
+            <input
+              type="checkbox"
+              checked={publicConfirmed}
+              onChange={(event) => setPublicConfirmed(event.target.checked)}
+              className="mt-0.5"
+            />
+            This GitHub repository is public.
+          </label>
+          <label className="flex items-start gap-2 text-xs text-ink-muted">
+            <input
+              type="checkbox"
+              checked={consentGiven}
+              onChange={(event) => setConsentGiven(event.target.checked)}
+              className="mt-0.5"
+            />
+            I consent to this platform accessing this repository's commit history and details.
+          </label>
+          {isChange && (
+            <label className="flex items-start gap-2 text-xs text-ink-muted">
+              <input
+                type="checkbox"
+                checked={deletionAcknowledged}
+                onChange={(event) => setDeletionAcknowledged(event.target.checked)}
+                className="mt-0.5"
+              />
+              I understand this will permanently delete this project's existing commit history,
+              and I can only change my repository once.
+            </label>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCheckRepository}
+          disabled={!canCheck}
+          className="w-full rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {verifying ? "Checking..." : "Check Repository"}
+        </button>
+
+        {verifyError && <p className="text-sm text-danger">{verifyError}</p>}
+
+        {verifiedRepo && (
+          <p className="rounded border border-success/30 bg-success/5 p-3 text-xs text-success">
+            Verified: {verifiedRepo.fullName} is public and accessible.
+          </p>
+        )}
+
+        {submitError && <p className="text-sm text-danger">{submitError}</p>}
 
         <button
           type="submit"
-          disabled={submitting}
-          className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+          disabled={!canSubmit}
+          className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {submitting ? "Submitting..." : "Submit Repository"}
+          {submitting ? "Submitting..." : isChange ? "Confirm Repository Change" : "Submit Repository"}
         </button>
       </form>
     </Modal>

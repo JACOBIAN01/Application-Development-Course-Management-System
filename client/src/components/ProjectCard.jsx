@@ -4,14 +4,26 @@ import StatusBadge from "./StatusBadge";
 function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) {
   return (
     <div className="flex h-full flex-col rounded border border-surface-border bg-white p-6">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="text-base font-semibold tracking-tight text-ink">{project.type}</h3>
-        <StatusBadge status={project.status} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h3 className="min-w-0 flex-1 text-base font-semibold tracking-tight text-ink">{project.type}</h3>
+        <div className="shrink-0">
+          <StatusBadge status={project.status} />
+        </div>
       </div>
 
       <div className="mt-3 flex-1">
         {project.problemStatement ? (
-          <p className="text-sm text-ink-muted">{project.problemStatement.title}</p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-sm text-ink-muted">{project.problemStatement.title}</p>
+            {project.problemStatement.canChange && onSelectProblemStatement && (
+              <button
+                onClick={() => onSelectProblemStatement(project)}
+                className="shrink-0 text-xs font-medium text-accent hover:underline"
+              >
+                Change
+              </button>
+            )}
+          </div>
         ) : onSelectProblemStatement ? (
           <button
             onClick={() => onSelectProblemStatement(project)}
@@ -25,18 +37,28 @@ function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) 
 
         <div className="mt-2">
           {project.repository ? (
-            <a
-              href={project.repository.url}
-              target="_blank"
-              rel="noreferrer"
-              className="block truncate text-sm text-accent hover:underline"
-            >
-              {project.repository.url.replace("https://github.com/", "")}
-            </a>
+            <div className="flex items-start justify-between gap-2">
+              <a
+                href={project.repository.url}
+                target="_blank"
+                rel="noreferrer"
+                className="block truncate text-sm text-accent hover:underline"
+              >
+                {project.repository.url.replace("https://github.com/", "")}
+              </a>
+              {project.repository.canChange && onSubmitRepository && (
+                <button
+                  onClick={() => onSubmitRepository(project)}
+                  className="shrink-0 text-xs font-medium text-accent hover:underline"
+                >
+                  Change
+                </button>
+              )}
+            </div>
           ) : onSubmitRepository ? (
             <button
               onClick={() => onSubmitRepository(project)}
-              className="inline-block text-xs font-medium text-ink-muted transition-colors hover:text-ink"
+              className="inline-block rounded border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
             >
               Submit Repository
             </button>
@@ -63,7 +85,7 @@ function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository }) 
             ) : project.lastSyncedAt ? (
               `Last synced ${new Date(project.lastSyncedAt).toLocaleString()}`
             ) : (
-              "Not yet synchronized"
+              "Not yet synchronized — synced automatically by the platform on the configured schedule, no action needed"
             )}
           </p>
         )}

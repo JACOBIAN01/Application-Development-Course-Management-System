@@ -47,7 +47,7 @@ function DashboardPage() {
         {!error && !projects && <p className="mt-6 text-sm text-ink-muted">Loading projects...</p>}
 
         {projects && (
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 flex flex-col gap-4">
             {projects.map((project) => (
               <ProjectCard
                 key={project.id}
