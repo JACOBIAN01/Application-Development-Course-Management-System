@@ -1,4 +1,4 @@
-const { readRange, updateRange, appendRow } = require("./googleSheetsClient");
+const { readRange, updateRange, appendRow, clearRange } = require("./googleSheetsClient");
 const { PROJECT_TYPES } = require("../constants");
 const AppError = require("../utils/AppError");
 
@@ -112,6 +112,54 @@ async function updateRepositoryLink({ urn, name, email, projectType, repoUrl }) 
   }
 }
 
+// Admin cleanup (Phase 25), best-effort: blanks a single repo-link cell,
+// e.g. after an admin clears/resets a project. Never throws - undoing a
+// submission in the app must succeed even if this mirror write fails.
+async function clearRepositoryLink({ urn, projectType }) {
+  if (!urn) {
+    return;
+  }
+
+  const column = REPO_COLUMN_BY_PROJECT_TYPE[projectType];
+  if (column === undefined) {
+    return;
+  }
+
+  try {
+    const match = await findByUrn(urn);
+    if (!match) {
+      return;
+    }
+
+    const columnLetter = COLUMN_LETTERS[column];
+    await clearRange(SPREADSHEET_ID, `'${SHEET_NAME}'!${columnLetter}${match.rowNumber}`);
+  } catch (error) {
+    console.error("Failed to clear repository link in Marks Portal sheet:", error.message);
+  }
+}
+
+// Admin cleanup (Phase 25), best-effort: blanks the student's entire
+// roster row (rather than deleting the row outright, which would shift
+// every row below it and risk racing a concurrent read/write). Never
+// throws - removing a student's account must succeed even if this
+// mirror write fails.
+async function clearRosterRow(urn) {
+  if (!urn) {
+    return;
+  }
+
+  try {
+    const match = await findByUrn(urn);
+    if (!match) {
+      return;
+    }
+
+    await clearRange(SPREADSHEET_ID, `'${SHEET_NAME}'!A${match.rowNumber}:N${match.rowNumber}`);
+  } catch (error) {
+    console.error("Failed to clear roster row in Marks Portal sheet:", error.message);
+  }
+}
+
 // Read-only: a student without a URN, or one not yet listed in the sheet,
 // simply has no marks published - "Not Evaluated" is a display concern
 // for the frontend, not an error here (same convention as viva marks). A
@@ -146,4 +194,10 @@ async function getMarksForUrn(urn) {
   };
 }
 
-module.exports = { ensureRosterRow, updateRepositoryLink, getMarksForUrn };
+module.exports = {
+  ensureRosterRow,
+  updateRepositoryLink,
+  clearRepositoryLink,
+  clearRosterRow,
+  getMarksForUrn,
+};

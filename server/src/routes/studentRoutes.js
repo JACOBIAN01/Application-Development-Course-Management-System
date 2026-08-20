@@ -14,4 +14,20 @@ router.get(
   studentController.getStudentProjects
 );
 
+// Destructive admin-only cleanup actions (Phase 25) - teachers never get
+// these, only the read-only routes above.
+router.post(
+  "/:studentId/projects/:projectId/clear-repository",
+  requireAuth,
+  requireRole(ROLES.ADMIN),
+  studentController.clearProjectRepository
+);
+router.post(
+  "/:studentId/projects/:projectId/reset",
+  requireAuth,
+  requireRole(ROLES.ADMIN),
+  studentController.resetProject
+);
+router.delete("/:studentId", requireAuth, requireRole(ROLES.ADMIN), studentController.removeStudent);
+
 module.exports = router;

@@ -165,6 +165,85 @@ async function submitRepository(project, url, student) {
   return recalculateStatus(project);
 }
 
+// Admin-only cleanup (Phase 25): fully undoes a repository submission -
+// same commit-deletion mechanics as the student's own one-time change
+// above, but not gated by "already used their one change," and resets
+// changedAt too, so an admin undoing a submission the student didn't
+// intend leaves their own one allowed change untouched (a genuinely
+// fresh slate, not a submission that silently consumed it for them).
+async function clearRepository(project, student) {
+  let deletedCount = 0;
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const result = await Commit.deleteMany({ project: project._id }, { session });
+      deletedCount = result.deletedCount;
+      project.repository = { url: null, owner: null, name: null, submittedAt: null, changedAt: null };
+      project.lastSyncedAt = null;
+      project.lastSyncStatus = null;
+      project.lastSyncError = null;
+      await project.save({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  console.log(`Admin cleared repository for project ${project._id}: deleted ${deletedCount} commit(s).`);
+
+  if (student.urn) {
+    await marksPortalService.clearRepositoryLink({ urn: student.urn, projectType: project.type });
+  }
+
+  return recalculateStatus(project);
+}
+
+// Admin-only cleanup (Phase 25): full reset of a project slot back to
+// pristine "Not Started" - clears the repository (as above) and the
+// selected problem statement (releasing it back to "Not Chosen" in the
+// sheet, same mechanism as the student's own one-time change). Forces
+// status to Not Started directly rather than going through
+// recalculateStatus's normal derivation: the sticky "Completed" rule is
+// meant to resist automatic downgrades from routine activity, not an
+// explicit admin wipe of the whole project.
+async function resetProject(project, student) {
+  const previousSheetId = project.problemStatement?.sheetId || null;
+  let deletedCount = 0;
+
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const result = await Commit.deleteMany({ project: project._id }, { session });
+      deletedCount = result.deletedCount;
+      project.repository = { url: null, owner: null, name: null, submittedAt: null, changedAt: null };
+      project.problemStatement = {
+        sheetId: null,
+        title: null,
+        description: null,
+        selectedAt: null,
+        changedAt: null,
+      };
+      project.lastSyncedAt = null;
+      project.lastSyncStatus = null;
+      project.lastSyncError = null;
+      project.status = PROJECT_STATUSES.NOT_STARTED;
+      await project.save({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  console.log(`Admin reset project ${project._id}: deleted ${deletedCount} commit(s).`);
+
+  if (previousSheetId) {
+    await problemStatementService.releaseChosen(previousSheetId);
+  }
+  if (student.urn) {
+    await marksPortalService.clearRepositoryLink({ urn: student.urn, projectType: project.type });
+  }
+
+  return { project, commitCount: 0 };
+}
+
 async function listStudentProjects(studentId) {
   await ensureStudentProjects(studentId);
 
@@ -184,5 +263,7 @@ module.exports = {
   recalculateStatus,
   selectProblemStatement,
   submitRepository,
+  clearRepository,
+  resetProject,
   listStudentProjects,
 };

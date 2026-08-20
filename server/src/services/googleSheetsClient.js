@@ -47,4 +47,13 @@ async function appendRow(spreadsheetId, range, values) {
   });
 }
 
-module.exports = { readRange, updateRange, appendRow };
+// Blanks out cells in the given range without deleting the row/shifting
+// anything below it - the safe way to "remove" a specific row's data
+// (used by admin cleanup actions) without the risk of a real row
+// deletion shifting other rows' indexes out from under a concurrent read.
+async function clearRange(spreadsheetId, range) {
+  const sheets = getSheetsClient();
+  await sheets.spreadsheets.values.clear({ spreadsheetId, range });
+}
+
+module.exports = { readRange, updateRange, appendRow, clearRange };
