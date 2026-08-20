@@ -335,3 +335,52 @@ Four requests batched together:
    `overflow-y-auto` container, and add the same kind of week-number
    filter as item 3 so a specific week can be checked directly instead
    of scrolling through all of them.
+
+## Phase 22 — Externally-Triggered Sync (Replaces In-Process Scheduler)
+**Status:** Done
+
+Prompted by a deployment discussion: the plan is to host the backend on
+Render's **free tier**, which spins the service down after 15 minutes of
+no incoming HTTP traffic and only wakes it on the next request. The old
+`setInterval`-based scheduler (Phase 9) lived inside that same process, so
+it would silently stop firing whenever the service was asleep — reliable
+only by coincidence, if a student happened to visit often enough to keep
+it awake. GitHub Actions scheduled workflows were considered and rejected
+(best-effort timing, auto-disabled after 60 days of repo inactivity).
+Render's own Cron Jobs feature was chosen instead — reliably scheduled,
+same hosting provider, no new external service.
+
+**What changed:**
+- New `POST /api/internal/sync-sweep` (`server/src/routes/internalRoutes.js`,
+  `server/src/controllers/internalController.js`) — calls the same
+  `runSyncSweep()` (`force: false`, respects the configured `syncFrequency`)
+  used everywhere else. Meant to be hit by a Render Cron Job running a
+  `curl` command on a schedule.
+- New `requireSyncSecret` middleware
+  (`server/src/middleware/requireSyncSecret.js`) protects it — there's no
+  logged-in user in a server-to-server cron call, so it checks a shared
+  secret (`X-Sync-Secret` header vs. `SYNC_TRIGGER_SECRET` env var,
+  timing-safe comparison) instead of the usual JWT cookie. **Fails
+  closed:** if `SYNC_TRIGGER_SECRET` isn't configured, every request is
+  rejected (503) rather than the endpoint running unprotected — verified
+  directly against the middleware.
+- The in-process scheduler is removed entirely: `startSyncScheduler()` and
+  its `setInterval`/`CHECK_INTERVAL_MS` are gone from
+  `syncScheduler.js`/`server.js`. `runSyncSweep()` itself is unchanged and
+  still shared by two callers: the new external-trigger endpoint
+  (`force: false`) and the admin's manual "Sync Now" from Phase 21
+  (`force: true`) — verified both still work correctly and independently
+  after the removal.
+- `docs/architecture.md` and `docs/integrations.md` updated to describe
+  the external-trigger model instead of the old hourly in-process timer.
+
+**`render.yaml`** (repo root) declares both the web service and the cron
+job as a Render Blueprint — root directory, build/start commands, the
+cron schedule, and the exact `curl` command, so they don't have to be
+re-entered by hand across several dashboard screens. Every actual secret
+value (`MONGODB_URI`, `JWT_SECRET`, `GITHUB_TOKEN`, the Google Sheets
+credentials, `SYNC_TRIGGER_SECRET`, and the deployed `BACKEND_URL`) is
+marked `sync: false` and must still be entered directly in Render's
+dashboard — never committed to the repo. This file hasn't been validated
+against a live Render deployment; treat it as a strong starting point and
+adjust field names if Render's Blueprint import shows a validation error.

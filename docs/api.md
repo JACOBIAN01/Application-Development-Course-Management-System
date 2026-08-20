@@ -234,8 +234,8 @@ Response `200`: `{ student: { id, name, email, urn }, projects: [project, ...] }
 ## Settings — `/api/settings`
 
 Admin-only configuration for the GitHub commit sync frequency (Phase 14).
-The sync scheduler re-reads this on every hourly sweep, so a change takes
-effect without a server restart.
+Re-read fresh on every sync sweep, so a change takes effect on the next
+sweep without a server restart.
 
 ### `GET /api/settings`
 Requires auth, **admin** role only (403 for teachers).
@@ -253,9 +253,9 @@ Response `200`:
 }
 ```
 
-`lastSweep` is `null` until the very first sweep (automatic or manual) has
-ever run; `forced` distinguishes a manual "Sync Now" from the automatic
-hourly scheduler.
+`lastSweep` is `null` until the very first sweep has ever run; `forced`
+distinguishes a manual "Sync Now" (`true`) from the externally-triggered
+sweep (`false`) — see `POST /api/internal/sync-sweep` below.
 
 ### `PUT /api/settings`
 Requires auth, **admin** role only. Body: `{ syncFrequency }` — must be one
@@ -266,11 +266,30 @@ Response `200`: `{ settings: { syncFrequency, lastSweep } }`
 ### `POST /api/settings/sync-now`
 Requires auth, **admin** role only. Immediately syncs every project with a
 submitted repository, ignoring the configured due-time check (unlike the
-automatic hourly scheduler, which only syncs what's actually due under
-`syncFrequency`). Does not change `syncFrequency`. Awaits the full sweep
-before responding.
+externally-triggered sweep below, which only syncs what's actually due
+under `syncFrequency`). Does not change `syncFrequency`. Awaits the full
+sweep before responding.
 
 Response `200`: `{ settings: { syncFrequency, lastSweep } }`
+
+---
+
+## Internal — `/api/internal`
+
+Not part of the user-facing API. Meant to be called by an external
+scheduler (Phase 22) rather than a logged-in user.
+
+### `POST /api/internal/sync-sweep`
+No user auth — instead requires a `X-Sync-Secret` header matching the
+server's `SYNC_TRIGGER_SECRET` environment variable (timing-safe
+comparison). 503 if that environment variable isn't configured on the
+server (fails closed rather than running unprotected); 401 if the header
+is missing or wrong. Runs the same due-time-respecting sweep as
+`runSyncSweep()` (`force: false`) — only syncs projects that are actually
+due under the configured `syncFrequency`. This is what replaces the old
+in-process `setInterval` scheduler; see `docs/architecture.md` for why.
+
+Response `200`: `{ summary: { ranAt, projectsChecked, synced, failed, forced: false } }`
 
 ---
 

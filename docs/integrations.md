@@ -52,10 +52,11 @@ a network failure (timeout, DNS, connection refused) is converted to a 502
 ### Synchronization
 
 **Service:** `server/src/services/commitSyncService.js`,
-**Scheduler:** `server/src/services/syncScheduler.js`
+**Sweep logic:** `server/src/services/syncScheduler.js` (no in-process
+timer despite the filename — see "Trigger" below)
 
 ```text
-syncScheduler wakes up hourly
+External trigger (Render Cron Job) → POST /api/internal/sync-sweep
        ↓
 runSyncSweep(): find projects with a submitted repository where
 lastSyncedAt is null or older than the configured frequency
@@ -70,6 +71,20 @@ insertMany(new commits, { ordered: false })
        ↓
 update project.lastSyncedAt / lastSyncStatus / lastSyncError
 ```
+
+**Trigger (Phase 22):** this used to be woken hourly by an in-process
+`setInterval`, but that isn't reliable on hosting where the server can
+spin down when idle (e.g. Render's free tier) — the timer just doesn't
+run while the process is asleep. It's now triggered externally instead:
+`POST /api/internal/sync-sweep`, meant to be called on a schedule by a
+Render Cron Job (or any external scheduler) running a `curl` command,
+authenticated by a shared secret (`X-Sync-Secret` header checked against
+`SYNC_TRIGGER_SECRET`, timing-safe comparison, fails closed — 503 — if the
+secret isn't configured, since there's no logged-in user to authenticate
+in a server-to-server call). The admin's manual "Sync Now"
+(`POST /api/settings/sync-now`, Phase 21) calls the same `runSyncSweep()`
+with `force: true`, bypassing the due-time check entirely — a separate,
+on-demand override.
 
 - **Idempotent by design:** re-running a sync for a project that has
   nothing new simply inserts zero documents. Two safety nets against
@@ -90,13 +105,15 @@ update project.lastSyncedAt / lastSyncStatus / lastSyncError
   viewing that project.
 - **Sync frequency** is one of `once_per_week` / `twice_per_week` /
   `three_times_per_week`, stored in the `Settings` singleton and configurable
-  by admins only (`PUT /api/settings`, Phase 14). The scheduler reads it
-  fresh on every hourly check, so a change takes effect on the next check —
-  no restart needed, and students cannot influence it from the frontend.
+  by admins only (`PUT /api/settings`, Phase 14). `runSyncSweep()` reads it
+  fresh on every call, so a change takes effect on the next external
+  trigger — no restart needed, and students cannot influence it from the
+  frontend.
 - **Rate limits:** not proactively tracked or backed off — the design
-  minimizes calls instead (incremental `since` fetching, hourly-at-most
-  sweeps, lazy per-file diff fetching) rather than adding retry/backoff
-  complexity for a case that hasn't been a problem in practice.
+  minimizes calls instead (incremental `since` fetching, at-most-as-often-
+  as-the-external-trigger sweeps, lazy per-file diff fetching) rather than
+  adding retry/backoff complexity for a case that hasn't been a problem in
+  practice.
 
 ### Historical integrity
 
