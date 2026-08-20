@@ -2,7 +2,10 @@ const settingsService = require("../services/settingsService");
 const { SYNC_FREQUENCIES } = require("../constants");
 
 function toPublicSettings(settings) {
-  return { syncFrequency: settings.syncFrequency };
+  return {
+    syncFrequency: settings.syncFrequency,
+    lastSweep: settings.lastSweep || null,
+  };
 }
 
 async function getSettings(req, res, next) {
@@ -24,4 +27,13 @@ async function updateSettings(req, res, next) {
   }
 }
 
-module.exports = { getSettings, updateSettings };
+async function syncNow(req, res, next) {
+  try {
+    const settings = await settingsService.triggerManualSync();
+    res.json({ settings: toPublicSettings(settings) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { getSettings, updateSettings, syncNow };

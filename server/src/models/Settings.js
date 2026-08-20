@@ -10,6 +10,16 @@ const settingsSchema = new mongoose.Schema(
       enum: Object.values(SYNC_FREQUENCIES),
       default: SYNC_FREQUENCIES.ONCE_PER_WEEK,
     },
+    // Snapshot of the most recent sync sweep, whether triggered by the
+    // hourly automatic scheduler or an admin's manual "Sync Now". Purely
+    // informational - not used to decide when the next sweep runs.
+    lastSweep: {
+      ranAt: { type: Date, default: null },
+      projectsChecked: { type: Number, default: 0 },
+      synced: { type: Number, default: 0 },
+      failed: { type: Number, default: 0 },
+      forced: { type: Boolean, default: false },
+    },
   },
   { timestamps: true }
 );

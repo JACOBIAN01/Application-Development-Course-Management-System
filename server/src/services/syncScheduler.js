@@ -21,30 +21,45 @@ async function getSyncIntervalMs() {
   return FREQUENCY_INTERVAL_MS[frequency];
 }
 
-async function runSyncSweep() {
-  const intervalMs = await getSyncIntervalMs();
-  const dueBefore = new Date(Date.now() - intervalMs);
+// force=true (the admin "Sync Now" action) syncs every project with a
+// submitted repository regardless of when it last synced. The automatic
+// hourly scheduler always calls this with force=false, so it keeps
+// respecting the admin-configured frequency - "Sync Now" is a manual
+// override on top of that, not a change to the schedule itself.
+async function runSyncSweep({ force = false } = {}) {
+  const filter = { "repository.submittedAt": { $ne: null } };
 
-  const dueProjects = await Project.find({
-    "repository.submittedAt": { $ne: null },
-    $or: [{ lastSyncedAt: null }, { lastSyncedAt: { $lt: dueBefore } }],
-  });
-
-  if (dueProjects.length === 0) {
-    return;
+  if (!force) {
+    const intervalMs = await getSyncIntervalMs();
+    const dueBefore = new Date(Date.now() - intervalMs);
+    filter.$or = [{ lastSyncedAt: null }, { lastSyncedAt: { $lt: dueBefore } }];
   }
 
-  console.log(`GitHub sync sweep: ${dueProjects.length} project(s) due`);
+  const projects = await Project.find(filter);
 
-  for (const project of dueProjects) {
+  if (projects.length > 0) {
+    console.log(`GitHub sync sweep${force ? " (forced)" : ""}: ${projects.length} project(s) to sync`);
+  }
+
+  let synced = 0;
+  let failed = 0;
+
+  for (const project of projects) {
     try {
       const result = await commitSyncService.syncProjectCommits(project);
+      synced += 1;
       console.log(`Synced project ${project._id}: ${result.synced} new commit(s)`);
     } catch (error) {
       // One project's GitHub failure must not stop the rest of the sweep.
+      failed += 1;
       console.error(`Sync failed for project ${project._id}:`, error.message);
     }
   }
+
+  const summary = { ranAt: new Date(), projectsChecked: projects.length, synced, failed, forced: force };
+  await Settings.findOneAndUpdate({}, { lastSweep: summary }, { upsert: true, setDefaultsOnInsert: true });
+
+  return summary;
 }
 
 function startSyncScheduler() {
