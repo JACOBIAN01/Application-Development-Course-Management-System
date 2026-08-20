@@ -25,7 +25,7 @@ Commit
 | `email` | String | required, unique, lowercase, trimmed |
 | `passwordHash` | String | required; bcrypt, 10 salt rounds |
 | `role` | String enum | `student` \| `teacher` \| `admin`, required |
-| `urn` | String | trimmed; required for students at the registration boundary (not schema-wide, since teacher/admin accounts have none) |
+| `urn` | String | trimmed; required at the registration boundary only for `@adypu.edu.in` emails (not schema-wide) — optional for every other student, and absent for teacher/admin accounts |
 
 **Indexes:** `email` unique (schema-level `unique: true`); `urn` unique but
 **sparse** — only enforced among documents where `urn` is actually set, so

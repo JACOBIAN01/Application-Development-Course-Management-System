@@ -21,8 +21,10 @@ Roles: `student`, `teacher`, `admin`.
 Public. Creates a **student** account (teacher/admin accounts are not
 self-service) and its four project slots, sets the auth cookie.
 
-Body: `{ name, email, password, urn }` — all required; `password` must be
-≥ 8 characters. 409 if the email or URN is already taken.
+Body: `{ name, email, password, urn }` — `urn` is required only when
+`email` ends in `@adypu.edu.in` (400 otherwise); optional for every other
+domain. `password` must be ≥ 8 characters. 409 if the email or (when
+provided) URN is already taken.
 
 Response `201`: `{ user: { id, name, email, urn, role } }`
 

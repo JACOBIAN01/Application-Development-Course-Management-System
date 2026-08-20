@@ -5,6 +5,15 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+// Only students from this institution's email domain are required to
+// provide a URN (it's what matches them to viva marks in Google Sheets).
+// Everyone else registers without one - urn stays optional for them.
+const URN_REQUIRED_EMAIL_DOMAIN = "adypu.edu.in";
+
+function isUrnRequired(email) {
+  return email.toLowerCase().endsWith(`@${URN_REQUIRED_EMAIL_DOMAIN}`);
+}
+
 function setAuthCookie(res, token) {
   res.cookie("token", token, {
     httpOnly: true,
@@ -34,14 +43,19 @@ async function register(req, res, next) {
     if (!email || !EMAIL_REGEX.test(email)) {
       throw new AppError("A valid email is required.", 400);
     }
-    if (!urn || !urn.trim()) {
-      throw new AppError("URN Number is required.", 400);
+    if (isUrnRequired(email) && (!urn || !urn.trim())) {
+      throw new AppError(`URN Number is required for @${URN_REQUIRED_EMAIL_DOMAIN} email addresses.`, 400);
     }
     if (!password || password.length < MIN_PASSWORD_LENGTH) {
       throw new AppError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, 400);
     }
 
-    const user = await authService.registerStudent({ name, email, password, urn: urn.trim() });
+    const user = await authService.registerStudent({
+      name,
+      email,
+      password,
+      urn: urn && urn.trim() ? urn.trim() : undefined,
+    });
     const token = authService.generateToken(user);
     setAuthCookie(res, token);
 

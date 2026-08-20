@@ -9,7 +9,11 @@ const SALT_ROUNDS = 10;
 const TOKEN_EXPIRY = "7d";
 
 async function registerStudent({ name, email, password, urn }) {
-  const existing = await User.findOne({ $or: [{ email }, { urn }] });
+  // urn is optional (see authController.isUrnRequired) - only include it in
+  // the duplicate check when actually provided, otherwise `{ urn: undefined }`
+  // would match every account that also has no urn set.
+  const duplicateFilters = urn ? [{ email }, { urn }] : [{ email }];
+  const existing = await User.findOne({ $or: duplicateFilters });
   if (existing) {
     throw new AppError(
       existing.email === email

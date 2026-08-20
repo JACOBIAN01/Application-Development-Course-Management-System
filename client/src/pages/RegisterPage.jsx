@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import Modal from "../components/Modal";
+
+const URN_REQUIRED_EMAIL_DOMAIN = "adypu.edu.in";
+
+function isUrnRequired(email) {
+  return email.toLowerCase().trim().endsWith(`@${URN_REQUIRED_EMAIL_DOMAIN}`);
+}
 
 function RegisterPage() {
   const { register } = useAuth();
@@ -11,13 +18,20 @@ function RegisterPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showUrnRequiredModal, setShowUrnRequiredModal] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError(null);
+
+    if (isUrnRequired(email) && !urn.trim()) {
+      setShowUrnRequiredModal(true);
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await register(name, email, password, urn);
+      await register(name, email, password, urn.trim() || undefined);
       navigate("/", { replace: true });
     } catch (err) {
       setError(err.message);
@@ -71,11 +85,13 @@ function RegisterPage() {
               id="urn"
               type="text"
               autoComplete="off"
-              required
               value={urn}
               onChange={(event) => setUrn(event.target.value)}
               className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
+            <p className="mt-1 text-xs text-ink-muted">
+              Required for @{URN_REQUIRED_EMAIL_DOMAIN} email addresses. Optional otherwise.
+            </p>
           </div>
 
           <div>
@@ -113,6 +129,22 @@ function RegisterPage() {
           </Link>
         </p>
       </div>
+
+      {showUrnRequiredModal && (
+        <Modal onClose={() => setShowUrnRequiredModal(false)} ariaLabel="URN Number Required">
+          <h2 className="text-base font-semibold text-ink">URN Number Required</h2>
+          <p className="mt-2 text-sm text-ink-muted">
+            A URN Number is required for @{URN_REQUIRED_EMAIL_DOMAIN} email addresses. Please enter
+            your URN Number to continue.
+          </p>
+          <button
+            onClick={() => setShowUrnRequiredModal(false)}
+            className="mt-4 w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90"
+          >
+            Got it
+          </button>
+        </Modal>
+      )}
     </main>
   );
 }
