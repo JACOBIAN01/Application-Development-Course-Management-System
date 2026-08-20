@@ -268,3 +268,25 @@ trigger.
     some form of verification (e.g. domain match plus a manual approval
     step, or real SSO/email verification) rather than instant
     self-service admin. Revisit this together with Phase 18.
+
+## Phase 20 — Conditional URN Requirement at Registration
+**Status:** Done
+
+URN Number is no longer mandatory for every registrant. It is required
+only when the email ends in `@adypu.edu.in`; for every other email
+domain it's optional. Enforced in two places:
+
+- Backend (`authController.register`, `authService.registerStudent`):
+  the mandatory-URN check is now conditional on the email domain, and
+  the duplicate-account check was changed to only include `urn` in its
+  `$or` query when a URN was actually provided — omitting a bare
+  `urn: undefined` matters here, since that clause would otherwise match
+  every account (including other URN-less ones), incorrectly rejecting
+  valid registrations as duplicates. Verified live: two consecutive
+  non-adypu.edu.in registrations with no URN both succeeded without a
+  false 409.
+- Frontend (`RegisterPage`): the URN field is no longer marked HTML
+  `required`; on submit, if the typed email ends in `@adypu.edu.in` and
+  URN is empty, a modal (not inline text, per explicit request) blocks
+  submission until it's filled in. The backend still enforces the same
+  rule independently regardless of what the frontend does.
