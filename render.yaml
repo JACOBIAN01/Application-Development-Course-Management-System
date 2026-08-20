@@ -9,6 +9,8 @@ services:
     envVars:
       - key: PORT
         value: 5001
+      - key: NODE_ENV
+        value: production
       - key: CLIENT_ORIGIN
         sync: false
       - key: MONGODB_URI
@@ -24,6 +26,8 @@ services:
       - key: GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID
         sync: false
       - key: GOOGLE_SHEETS_VIVA_MARKS_ID
+        sync: false
+      - key: GOOGLE_SHEETS_MARKS_PORTAL_ID
         sync: false
       - key: SYNC_TRIGGER_SECRET
         sync: false

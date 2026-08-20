@@ -14,13 +14,21 @@ function isUrnRequired(email) {
   return email.toLowerCase().endsWith(`@${URN_REQUIRED_EMAIL_DOMAIN}`);
 }
 
-function setAuthCookie(res, token) {
-  res.cookie("token", token, {
+// In production the frontend (Vercel) and backend (Render) are on different
+// origins, so the cookie must be sameSite:"none" + secure to be sent at all.
+// In development the Vite dev server proxies /api same-origin, where
+// sameSite:"lax" works and secure would require https on localhost.
+function authCookieOptions() {
+  const isProduction = process.env.NODE_ENV === "production";
+  return {
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: COOKIE_MAX_AGE_MS,
-  });
+    sameSite: isProduction ? "none" : "lax",
+    secure: isProduction,
+  };
+}
+
+function setAuthCookie(res, token) {
+  res.cookie("token", token, { ...authCookieOptions(), maxAge: COOKIE_MAX_AGE_MS });
 }
 
 function toPublicUser(user) {
@@ -102,7 +110,7 @@ async function resetPassword(req, res, next) {
 }
 
 function logout(req, res) {
-  res.clearCookie("token");
+  res.clearCookie("token", authCookieOptions());
   res.status(204).send();
 }
 
