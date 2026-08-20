@@ -1,4 +1,5 @@
 const projectService = require("../services/projectService");
+const githubService = require("../services/githubService");
 const AppError = require("../utils/AppError");
 
 function toPublicProject(project, commitCount) {
@@ -11,16 +12,25 @@ function toPublicProject(project, commitCount) {
           title: project.problemStatement.title,
           description: project.problemStatement.description,
           selectedAt: project.problemStatement.selectedAt,
+          canChange: !project.problemStatement.changedAt,
         }
       : null,
     repository: project.repository?.submittedAt
-      ? { url: project.repository.url, submittedAt: project.repository.submittedAt }
+      ? {
+          url: project.repository.url,
+          submittedAt: project.repository.submittedAt,
+          canChange: !project.repository.changedAt,
+        }
       : null,
     lastSyncedAt: project.lastSyncedAt,
     lastSyncStatus: project.lastSyncStatus,
     lastSyncError: project.lastSyncStatus === "error" ? project.lastSyncError : null,
     commitCount,
   };
+}
+
+function toPublicStudent(student) {
+  return { id: student._id, name: student.name, email: student.email, urn: student.urn || null };
 }
 
 async function listMyProjects(req, res, next) {
@@ -37,7 +47,8 @@ async function listMyProjects(req, res, next) {
 async function getProject(req, res, next) {
   try {
     const { project, commitCount } = await projectService.recalculateStatus(req.project);
-    res.json({ project: toPublicProject(project, commitCount) });
+    await project.populate("student", "name email urn");
+    res.json({ project: toPublicProject(project, commitCount), student: toPublicStudent(project.student) });
   } catch (error) {
     next(error);
   }
@@ -75,4 +86,44 @@ async function submitRepository(req, res, next) {
   }
 }
 
-module.exports = { listMyProjects, getProject, selectProblemStatement, submitRepository, toPublicProject };
+// Read-only check: parses and verifies a candidate repository URL against
+// GitHub without persisting anything, so the frontend can confirm
+// accessibility (and that it's public) before the student commits to
+// submitting or changing it.
+async function verifyRepository(req, res, next) {
+  try {
+    const { url } = req.body;
+    if (!url || typeof url !== "string") {
+      throw new AppError("A repository URL is required.", 400);
+    }
+
+    const { owner, name, url: canonicalUrl } = githubService.parseRepositoryUrl(url);
+    const repo = await githubService.verifyRepository(owner, name);
+
+    if (repo.private) {
+      throw new AppError("This repository is private. It must be public.", 400);
+    }
+
+    res.json({
+      repository: {
+        url: canonicalUrl,
+        owner,
+        name,
+        fullName: repo.full_name,
+        description: repo.description || null,
+        defaultBranch: repo.default_branch || null,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = {
+  listMyProjects,
+  getProject,
+  selectProblemStatement,
+  submitRepository,
+  verifyRepository,
+  toPublicProject,
+};

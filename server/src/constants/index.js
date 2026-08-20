@@ -6,9 +6,9 @@ const ROLES = Object.freeze({
 
 const PROJECT_TYPES = Object.freeze({
   MAJOR_PROJECT: "Major Project",
-  MINOR_PROJECT_1: "Minor Project 1",
-  MINOR_PROJECT_2: "Minor Project 2",
-  MINOR_PROJECT_3: "Minor Project 3",
+  MINOR_PROJECT_1: "Terminal Application",
+  MINOR_PROJECT_2: "Desktop Application",
+  MINOR_PROJECT_3: "Mobile Application",
 });
 
 const PROJECT_STATUSES = Object.freeze({

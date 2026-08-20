@@ -26,12 +26,22 @@ const projectSchema = new mongoose.Schema(
       title: { type: String, default: null },
       description: { type: String, default: null },
       selectedAt: { type: Date, default: null },
+      // Null until the student's one allowed change (after the initial
+      // selection) has been used. Set once, never cleared.
+      changedAt: { type: Date, default: null },
     },
     repository: {
       url: { type: String, default: null },
       owner: { type: String, default: null },
       name: { type: String, default: null },
       submittedAt: { type: Date, default: null },
+      // Null until the student's one allowed change (after the initial
+      // submission) has been used. Set once, never cleared. A repository
+      // change deletes this project's captured commits (see
+      // projectService.submitRepository) - an explicit, user-directed
+      // exception to the usual "commits are immutable" rule, done once
+      // and only at the owning student's own request.
+      changedAt: { type: Date, default: null },
     },
     lastSyncedAt: { type: Date, default: null },
     lastSyncStatus: { type: String, enum: ["ok", "error"], default: null },

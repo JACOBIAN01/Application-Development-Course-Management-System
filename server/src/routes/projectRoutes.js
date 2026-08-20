@@ -39,5 +39,12 @@ router.post(
   requireProjectOwner,
   projectController.submitRepository
 );
+router.post(
+  "/:projectId/repository/verify",
+  requireAuth,
+  loadProject,
+  requireProjectOwner,
+  projectController.verifyRepository
+);
 
 module.exports = router;

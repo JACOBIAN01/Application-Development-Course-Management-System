@@ -1,9 +1,12 @@
+const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const Commit = require("../models/Commit");
 const { PROJECT_TYPES, PROJECT_STATUSES } = require("../constants");
 const AppError = require("../utils/AppError");
 const problemStatementService = require("./problemStatementService");
 const githubService = require("./githubService");
+
+const PROJECT_TYPE_ORDER = Object.values(PROJECT_TYPES);
 
 // A student always has exactly one project per type. Called after
 // registration, and defensively before listing projects, so a student
@@ -59,12 +62,17 @@ async function recalculateStatus(project) {
   return { project, commitCount };
 }
 
-// One-time selection: a project keeps its problem statement once chosen.
-// Changing it later isn't a documented requirement, so it's out of scope
-// here rather than assumed.
+// A student may select a problem statement, then change that selection
+// exactly once (problemStatement.changedAt tracks whether that one change
+// has been used). A further attempt after that is rejected.
 async function selectProblemStatement(project, sheetId, student) {
-  if (project.problemStatement?.sheetId) {
-    throw new AppError("A problem statement has already been selected for this project.", 409);
+  const isChange = Boolean(project.problemStatement?.sheetId);
+
+  if (isChange && project.problemStatement.changedAt) {
+    throw new AppError(
+      "You have already used your one allowed problem statement change for this project.",
+      409
+    );
   }
 
   const problemStatement = await problemStatementService.findBySheetId(sheetId);
@@ -72,11 +80,14 @@ async function selectProblemStatement(project, sheetId, student) {
     throw new AppError("This problem statement has already been selected by another student.", 409);
   }
 
+  const previousSheetId = project.problemStatement?.sheetId || null;
+
   project.problemStatement = {
     sheetId: problemStatement.sheetId,
     title: problemStatement.title,
     description: problemStatement.description,
     selectedAt: new Date(),
+    changedAt: isChange ? new Date() : null,
   };
 
   try {
@@ -91,24 +102,57 @@ async function selectProblemStatement(project, sheetId, student) {
     throw error;
   }
 
+  // Free up the previously chosen row for other students before claiming
+  // the new one - best-effort, same rationale as markChosen below.
+  if (previousSheetId) {
+    await problemStatementService.releaseChosen(previousSheetId);
+  }
   await problemStatementService.markChosen(problemStatement, student.email);
 
   return recalculateStatus(project);
 }
 
-// One-time submission, same reasoning as selectProblemStatement: changing
-// a repository after commits have started syncing against it isn't a
-// documented requirement, so it's kept simple rather than assumed.
+// A student may submit a repository, then change it exactly once
+// (repository.changedAt tracks whether that one change has been used).
+// Per an explicit product decision, changing the repository permanently
+// deletes this project's previously captured commits - a deliberate
+// exception to the "commits are immutable" rule elsewhere in this
+// codebase, scoped to the owning student's own one-time choice. The
+// deletion and the repository update happen in a single transaction so a
+// failure can never leave commits deleted without the repository having
+// actually changed.
 async function submitRepository(project, url) {
-  if (project.repository?.submittedAt) {
-    throw new AppError("A repository has already been submitted for this project.", 409);
+  const isChange = Boolean(project.repository?.submittedAt);
+
+  if (isChange && project.repository.changedAt) {
+    throw new AppError("You have already used your one allowed repository change for this project.", 409);
   }
 
   const { owner, name, url: canonicalUrl } = githubService.parseRepositoryUrl(url);
   await githubService.verifyRepository(owner, name);
 
-  project.repository = { url: canonicalUrl, owner, name, submittedAt: new Date() };
-  await project.save();
+  if (!isChange) {
+    project.repository = { url: canonicalUrl, owner, name, submittedAt: new Date() };
+    await project.save();
+    return recalculateStatus(project);
+  }
+
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const { deletedCount } = await Commit.deleteMany({ project: project._id }, { session });
+      project.repository = { url: canonicalUrl, owner, name, submittedAt: new Date(), changedAt: new Date() };
+      project.lastSyncedAt = null;
+      project.lastSyncStatus = null;
+      project.lastSyncError = null;
+      await project.save({ session });
+      console.log(
+        `Repository changed for project ${project._id}: deleted ${deletedCount} previously captured commit(s).`
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
 
   return recalculateStatus(project);
 }
@@ -116,7 +160,9 @@ async function submitRepository(project, url) {
 async function listStudentProjects(studentId) {
   await ensureStudentProjects(studentId);
 
-  const projects = await Project.find({ student: studentId }).sort({ type: 1 });
+  const projects = await Project.find({ student: studentId });
+  projects.sort((a, b) => PROJECT_TYPE_ORDER.indexOf(a.type) - PROJECT_TYPE_ORDER.indexOf(b.type));
+
   const results = [];
   for (const project of projects) {
     results.push(await recalculateStatus(project));

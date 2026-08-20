@@ -65,4 +65,23 @@ async function markChosen(problemStatement, studentIdentifier) {
   }
 }
 
-module.exports = { listAvailable, findBySheetId, markChosen, CHOSEN, NOT_CHOSEN };
+// Best-effort mirror, same rationale as markChosen: releases a previously
+// chosen row back to Not Chosen when a student uses their one allowed
+// change to pick a different problem statement. If the row can no longer
+// be found (e.g. the sheet was edited), there's nothing to release.
+async function releaseChosen(previousSheetId) {
+  try {
+    const all = await readAll();
+    const match = all.find((ps) => ps.sheetId === previousSheetId);
+    if (!match) {
+      return;
+    }
+    await updateRange(SPREADSHEET_ID, `'${SHEET_NAME}'!D${match.rowNumber}:E${match.rowNumber}`, [
+      [NOT_CHOSEN, ""],
+    ]);
+  } catch (error) {
+    console.error("Failed to release previous problem statement selection back to Google Sheets:", error.message);
+  }
+}
+
+module.exports = { listAvailable, findBySheetId, markChosen, releaseChosen, CHOSEN, NOT_CHOSEN };
