@@ -56,7 +56,7 @@ a network failure (timeout, DNS, connection refused) is converted to a 502
 timer despite the filename — see "Trigger" below)
 
 ```text
-External trigger (Render Cron Job) → POST /api/internal/sync-sweep
+External trigger (GitHub Actions scheduled workflow) → POST /api/internal/sync-sweep
        ↓
 runSyncSweep(): find projects with a submitted repository where
 lastSyncedAt is null or older than the configured frequency
@@ -76,9 +76,12 @@ update project.lastSyncedAt / lastSyncStatus / lastSyncError
 `setInterval`, but that isn't reliable on hosting where the server can
 spin down when idle (e.g. Render's free tier) — the timer just doesn't
 run while the process is asleep. It's now triggered externally instead:
-`POST /api/internal/sync-sweep`, meant to be called on a schedule by a
-Render Cron Job (or any external scheduler) running a `curl` command,
-authenticated by a shared secret (`X-Sync-Secret` header checked against
+`POST /api/internal/sync-sweep`, called on a schedule by a GitHub Actions
+scheduled workflow (`.github/workflows/sync-sweep.yml`) running a `curl`
+command — chosen over a Render Cron Job because GitHub Actions has free
+scheduled minutes for this workload, while Render Cron Jobs have no free
+tier at all (billed per minute run). Authenticated by a shared secret
+(`X-Sync-Secret` header checked against
 `SYNC_TRIGGER_SECRET`, timing-safe comparison, fails closed — 503 — if the
 secret isn't configured, since there's no logged-in user to authenticate
 in a server-to-server call). The admin's manual "Sync Now"

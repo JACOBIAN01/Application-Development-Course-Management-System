@@ -28,21 +28,12 @@ services:
       - key: SYNC_TRIGGER_SECRET
         sync: false
 
-  # Replaces the old in-process setInterval scheduler (Phase 22) - Render's
-  # free web service tier spins down when idle, so this hits the app from
-  # outside on a fixed schedule instead of relying on an in-process timer
-  # that would stop running whenever the service is asleep.
-  - type: cron
-    name: ad-portal-sync-sweep
-    runtime: node
-    plan: free
-    schedule: "0 * * * *"
-    buildCommand: "true"
-    startCommand: >-
-      curl -sf -X POST "$BACKEND_URL/api/internal/sync-sweep"
-      -H "X-Sync-Secret: $SYNC_TRIGGER_SECRET"
-    envVars:
-      - key: BACKEND_URL
-        sync: false
-      - key: SYNC_TRIGGER_SECRET
-        sync: false
+# What used to trigger POST /api/internal/sync-sweep (replacing the old
+# in-process setInterval scheduler, Phase 22) is a GitHub Actions
+# scheduled workflow instead of a Render Cron Job - see
+# .github/workflows/sync-sweep.yml. Render Cron Jobs have no free tier
+# (billed per minute, however small); GitHub Actions costs nothing for
+# this workload. SYNC_TRIGGER_SECRET above must match the same-named
+# secret set in the GitHub repo (Settings > Secrets and variables >
+# Actions), since the web service validates it regardless of which
+# scheduler calls it.

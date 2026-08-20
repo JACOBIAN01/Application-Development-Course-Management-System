@@ -84,7 +84,7 @@ went wrong. Please try again."`) while logging the real error server-side.
 ## GitHub commit synchronization
 
 ```text
-External trigger (Render Cron Job) → POST /api/internal/sync-sweep
+External trigger (GitHub Actions scheduled workflow) → POST /api/internal/sync-sweep
        ↓
 runSyncSweep(): find projects with a submitted repository whose
 lastSyncedAt is null or older than the configured frequency
@@ -104,8 +104,11 @@ update project.lastSyncedAt / lastSyncStatus / lastSyncError
   down when idle (e.g. Render's free tier) — the timer simply doesn't run
   while the process is asleep. Instead, `POST /api/internal/sync-sweep`
   (`server/src/routes/internalRoutes.js`) is meant to be called on a
-  schedule by something outside the app itself (a Render Cron Job running
-  a `curl` command), authenticated by a shared secret
+  schedule by something outside the app itself — a GitHub Actions
+  scheduled workflow (`.github/workflows/sync-sweep.yml`) running a
+  `curl` command; a Render Cron Job would work identically but costs
+  money per run with no free tier, so GitHub Actions' free scheduled
+  minutes were chosen instead — authenticated by a shared secret
   (`requireSyncSecret` middleware, `X-Sync-Secret` header checked against
   `SYNC_TRIGGER_SECRET` with a timing-safe comparison, fails closed if the
   secret isn't configured) rather than the normal JWT cookie, since there's

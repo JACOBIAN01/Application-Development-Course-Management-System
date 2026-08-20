@@ -345,25 +345,45 @@ no incoming HTTP traffic and only wakes it on the next request. The old
 `setInterval`-based scheduler (Phase 9) lived inside that same process, so
 it would silently stop firing whenever the service was asleep — reliable
 only by coincidence, if a student happened to visit often enough to keep
-it awake. GitHub Actions scheduled workflows were considered and rejected
-(best-effort timing, auto-disabled after 60 days of repo inactivity).
-Render's own Cron Jobs feature was chosen instead — reliably scheduled,
-same hosting provider, no new external service.
+it awake.
+
+**Trigger mechanism went through two iterations:**
+1. GitHub Actions scheduled workflows were considered first and initially
+   rejected (best-effort timing, auto-disabled after 60 days of repo
+   inactivity), in favor of Render's own Cron Jobs — reliably scheduled,
+   same hosting provider as the web service.
+2. While actually setting up the Render Cron Job, it turned out Render
+   Cron Jobs have **no free tier at all** — every instance size is billed
+   per minute run, unlike the web service's free tier. The actual cost for
+   this workload is negligible (a few seconds, a few times a week), but it
+   still requires billing info on file with Render. Given that, **GitHub
+   Actions was chosen instead** — genuinely free for this workload (well
+   under the free private-repo minutes allowance), no card required. The
+   two downsides from step 1 don't meaningfully apply here: timing
+   imprecision doesn't matter for a once/twice/three-times-a-week cadence,
+   and the 60-day-inactivity auto-disable isn't a real risk for a repo with
+   this much ongoing commit activity.
 
 **What changed:**
 - New `POST /api/internal/sync-sweep` (`server/src/routes/internalRoutes.js`,
   `server/src/controllers/internalController.js`) — calls the same
   `runSyncSweep()` (`force: false`, respects the configured `syncFrequency`)
-  used everywhere else. Meant to be hit by a Render Cron Job running a
-  `curl` command on a schedule.
+  used everywhere else. Called on a schedule by
+  `.github/workflows/sync-sweep.yml` (a GitHub Actions workflow running a
+  `curl` command; also manually triggerable from the Actions tab via
+  `workflow_dispatch`, for testing).
 - New `requireSyncSecret` middleware
   (`server/src/middleware/requireSyncSecret.js`) protects it — there's no
-  logged-in user in a server-to-server cron call, so it checks a shared
-  secret (`X-Sync-Secret` header vs. `SYNC_TRIGGER_SECRET` env var,
-  timing-safe comparison) instead of the usual JWT cookie. **Fails
-  closed:** if `SYNC_TRIGGER_SECRET` isn't configured, every request is
-  rejected (503) rather than the endpoint running unprotected — verified
-  directly against the middleware.
+  logged-in user in a server-to-server call, so it checks a shared secret
+  (`X-Sync-Secret` header vs. `SYNC_TRIGGER_SECRET` env var, timing-safe
+  comparison) instead of the usual JWT cookie. **Fails closed:** if
+  `SYNC_TRIGGER_SECRET` isn't configured, every request is rejected (503)
+  rather than the endpoint running unprotected — verified directly against
+  the middleware. The same secret value must be set both in the Render web
+  service's environment variables (so the server can validate it) and as
+  a GitHub Actions repository secret of the same name (so the workflow can
+  send it) — two separate places holding the same value, neither of which
+  is this repo.
 - The in-process scheduler is removed entirely: `startSyncScheduler()` and
   its `setInterval`/`CHECK_INTERVAL_MS` are gone from
   `syncScheduler.js`/`server.js`. `runSyncSweep()` itself is unchanged and
@@ -372,15 +392,18 @@ same hosting provider, no new external service.
   (`force: true`) — verified both still work correctly and independently
   after the removal.
 - `docs/architecture.md` and `docs/integrations.md` updated to describe
-  the external-trigger model instead of the old hourly in-process timer.
+  the GitHub-Actions-triggered model instead of the old hourly in-process
+  timer.
 
-**`render.yaml`** (repo root) declares both the web service and the cron
-job as a Render Blueprint — root directory, build/start commands, the
-cron schedule, and the exact `curl` command, so they don't have to be
-re-entered by hand across several dashboard screens. Every actual secret
-value (`MONGODB_URI`, `JWT_SECRET`, `GITHUB_TOKEN`, the Google Sheets
-credentials, `SYNC_TRIGGER_SECRET`, and the deployed `BACKEND_URL`) is
-marked `sync: false` and must still be entered directly in Render's
-dashboard — never committed to the repo. This file hasn't been validated
-against a live Render deployment; treat it as a strong starting point and
-adjust field names if Render's Blueprint import shows a validation error.
+**`render.yaml`** (repo root) declares the backend web service as a Render
+Blueprint — root directory, build/start command, env var names — so it
+doesn't have to be re-entered by hand. It originally also declared a
+Render Cron Job, removed once GitHub Actions was chosen instead (see
+above); a comment in the file points to
+`.github/workflows/sync-sweep.yml`. Every actual secret value
+(`MONGODB_URI`, `JWT_SECRET`, `GITHUB_TOKEN`, the Google Sheets
+credentials, `SYNC_TRIGGER_SECRET`) is marked `sync: false` and must still
+be entered directly in Render's dashboard — never committed to the repo.
+In practice the web service was created manually rather than via this
+Blueprint's import flow, so this file currently documents the intended
+config rather than having been used to produce it.
