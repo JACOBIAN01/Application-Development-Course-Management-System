@@ -42,16 +42,18 @@ Sheet (Phase 12) — the sheet has no email column to join on, only URN.
 | Field | Type | Notes |
 |---|---|---|
 | `student` | ObjectId ref `User` | required |
-| `type` | String enum | `Major Project` \| `Minor Project 1` \| `Minor Project 2` \| `Minor Project 3` |
+| `type` | String enum | `Major Project` \| `Terminal Application` \| `Desktop Application` \| `Mobile Application` |
 | `status` | String enum | `Not Started` \| `Problem Selected` \| `Repository Submitted` \| `In Progress` \| `Completed`; default `Not Started` |
 | `problemStatement.sheetId` | String \| null | row identifier in the Problem Statements sheet |
 | `problemStatement.title` | String \| null | snapshot at selection time |
 | `problemStatement.description` | String \| null | snapshot at selection time |
 | `problemStatement.selectedAt` | Date \| null | |
+| `problemStatement.changedAt` | Date \| null | null until the student's one allowed change (after the initial selection) has been used; set once, never cleared |
 | `repository.url` | String \| null | canonical `https://github.com/{owner}/{name}` |
 | `repository.owner` | String \| null | |
 | `repository.name` | String \| null | |
 | `repository.submittedAt` | Date \| null | |
+| `repository.changedAt` | Date \| null | null until the student's one allowed change (after the initial submission) has been used; set once, never cleared |
 | `lastSyncedAt` | Date \| null | last successful/attempted GitHub sync |
 | `lastSyncStatus` | String enum \| null | `ok` \| `error` |
 | `lastSyncError` | String \| null | message from the last failed sync |
@@ -79,6 +81,20 @@ problem statement? has a repository? has commits?) every time the project is
 read or mutated, except that `Completed` is treated as a terminal
 administrative state and never downgraded once set (there's no documented
 automatic trigger for `Completed`).
+
+**One allowed change, per project, for problem statement and repository:**
+the first selection/submission is unrestricted; a further change is allowed
+exactly once (`changedAt` still null), and rejected with 409 after that.
+Changing the problem statement releases the previous sheet row back to
+"Not Chosen" (best-effort mirror write). **Changing the repository
+permanently deletes this project's captured `Commit` documents** — a
+deliberate, explicit product decision (not an oversight) that is an
+exception to the "commits are immutable" principle elsewhere in this
+document, scoped to the owning student's own one-time choice and done
+inside a single MongoDB transaction alongside the repository update, so a
+failure can never leave commits deleted without the repository actually
+having changed. `lastSyncedAt`/`lastSyncStatus`/`lastSyncError` are also
+reset so the new repository syncs fresh from full history.
 
 ## Commit
 

@@ -70,9 +70,9 @@ Administrators can:
 Each student has exactly four project slots:
 
 1. Major Project
-2. Minor Project 1
-3. Minor Project 2
-4. Minor Project 3
+2. Terminal Application
+3. Desktop Application
+4. Mobile Application
 
 Each project has its own project dashboard.
 
@@ -112,7 +112,9 @@ Students can:
 * Select one problem statement for a project
 * View the selected problem statement on the project dashboard
 
-A project can have only one selected problem statement.
+A project can have only one selected problem statement at a time. A student
+may change their selection exactly once per project; further changes are
+not allowed.
 
 Problem statement selection must be enforced by the backend.
 
@@ -159,6 +161,11 @@ The system must:
 * Store the repository information
 * Display the submitted repository
 * Retrieve repository commits
+
+A student may change their submitted repository exactly once per project.
+Changing the repository permanently deletes that project's previously
+captured commit history, and the student must be clearly warned before
+confirming.
 
 The application does not need to become a full GitHub clone.
 

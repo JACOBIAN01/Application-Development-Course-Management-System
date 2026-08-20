@@ -69,14 +69,18 @@ fixed types. See `docs/data-model.md` for the full shape; the API-facing
   "id": "...",
   "type": "Major Project",
   "status": "In Progress",
-  "problemStatement": { "title": "...", "description": "...", "selectedAt": "..." } | null,
-  "repository": { "url": "...", "submittedAt": "..." } | null,
+  "problemStatement": { "title": "...", "description": "...", "selectedAt": "...", "canChange": true } | null,
+  "repository": { "url": "...", "submittedAt": "...", "canChange": true } | null,
   "lastSyncedAt": "...",
   "lastSyncStatus": "ok" | "error" | null,
   "lastSyncError": "..." | null,
   "commitCount": 0
 }
 ```
+
+`canChange` is `true` until the student's one allowed change (for that
+field, on that project) has been used — see the one-time-change rules
+below.
 
 ### `GET /api/projects`
 Requires auth, **student** role. Returns the authenticated student's own 4
@@ -91,17 +95,23 @@ any other student. 404 if `:projectId` is invalid or doesn't exist.
 Recalculates and persists `status` before responding (see
 `docs/data-model.md` → status derivation).
 
-Response `200`: `{ project }`
+Response `200`: `{ project, student: { id, name, email, urn } }` — `student`
+is always the **project's owner**, not the requesting user (relevant when a
+teacher/admin is viewing).
 
 ### `POST /api/projects/:projectId/problem-statement`
 Requires auth, must be the **owning student** (403 otherwise, including for
 teachers/admins — this is a mutating action). Body: `{ sheetId }`.
 
-One-time action: 409 if this project already has a problem statement, or if
-the requested `sheetId` was already chosen by another student (checked
-against Google Sheets, then re-checked via the database's partial unique
-index as the real concurrency guard — two students can race past the first
-check, but only one `save()` wins).
+The first selection is unrestricted. A student may then change their
+selection **exactly once** per project (`problemStatement.canChange` on the
+current project reflects whether that change is still available); a further
+attempt after that is rejected (409). 409 also applies if the requested
+`sheetId` was already chosen by another student (checked against Google
+Sheets, then re-checked via the database's partial unique index as the real
+concurrency guard — two students can race past the first check, but only
+one `save()` wins). Changing the selection releases the previously chosen
+sheet row back to "Not Chosen" (best-effort mirror write).
 
 Response `200`: `{ project }`
 
@@ -111,9 +121,26 @@ Requires auth, must be the **owning student**. Body: `{ url }` — must match
 exist via the GitHub API before it's stored (400 for a malformed URL, 404 if
 GitHub reports the repo doesn't exist/isn't public).
 
-One-time action: 409 if a repository was already submitted for this project.
+The first submission is unrestricted. A student may then change their
+repository **exactly once** per project (`repository.canChange` reflects
+whether that change is still available); a further attempt after that is
+rejected (409). ⚠️ **Changing the repository permanently deletes this
+project's previously captured commits** and resets sync state so the new
+repository is synced fresh from full history — an explicit, user-directed
+exception to the "commits are immutable" rule elsewhere in this app,
+scoped to the owning student's own one-time choice. The frontend must warn
+the student clearly before they confirm a repository change.
 
 Response `200`: `{ project }`
+
+### `POST /api/projects/:projectId/repository/verify`
+Requires auth, must be the **owning student**. Body: `{ url }`. Parses and
+verifies the URL against GitHub (same checks as submission) **without
+persisting anything** — lets the frontend confirm a repository is
+accessible and public before the student commits to submitting or changing
+it. 400 if the repository is private.
+
+Response `200`: `{ repository: { url, owner, name, fullName, description, defaultBranch } }`
 
 ### `GET /api/projects/:projectId/timeline`
 Requires auth, owning student or teacher/admin. Purely derived from captured
