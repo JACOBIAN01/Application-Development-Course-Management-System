@@ -61,8 +61,11 @@ function parseNextPageUrl(linkHeader) {
 }
 
 // Fetches every commit since the given date (or full history if omitted),
-// newest first, following pagination. Used incrementally on repeat syncs so
-// we only ever ask GitHub for what's actually new.
+// newest first, following pagination. `commitSyncService` always omits
+// `since` (fetches full history every time) - see the comment on
+// syncProjectCommits for why an incremental date cursor is unsafe here.
+// The `since` param itself is kept since it's still generically correct
+// and harmless to support.
 async function listCommitsSince(owner, name, since) {
   const commits = [];
   const params = new URLSearchParams({ per_page: String(PER_PAGE) });

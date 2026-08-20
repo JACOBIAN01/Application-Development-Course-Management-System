@@ -63,7 +63,7 @@ lastSyncedAt is null or older than the configured frequency
        ↓
 per due project → syncProjectCommits(project)
        ↓
-listCommitsSince(owner, name, project.lastSyncedAt)
+listCommitsSince(owner, name) — full history, every time (Phase 24)
        ↓
 drop entries already stored (existing-SHA check)
        ↓
@@ -94,6 +94,25 @@ on-demand override.
   duplicates: an application-level "do we already have this SHA" filter,
   and the MongoDB compound unique index `(project, sha)` on `Commit` — the
   index is the authoritative guarantee if two syncs ever raced.
+- **Full history, not `since`-narrowed, on every sync (Phase 24 — a
+  confirmed data-integrity bug fix):** the original design passed
+  `project.lastSyncedAt` as GitHub's `since` filter, which matches each
+  commit's own *author date* — not when it was actually pushed. This
+  workflow routinely commits locally well before pushing, so a commit
+  authored before a sync ran but pushed afterward would be silently and
+  **permanently** excluded from every future sync — once the cursor sits
+  past that commit's date, `since` can never return it again. Confirmed
+  live: a real project was missing 11 real commits this way, found by
+  diffing GitHub's actual commit list against what was captured. The fix
+  removes `since` from the fetch entirely and leans entirely on the
+  existing-SHA check above, which was already correct and sufficient on
+  its own. `project.lastSyncedAt` is still updated after every sync, but
+  purely for the due-time check and the "last synced" UI display now,
+  never as a fetch cursor. Cost: a full paginated commit-list fetch
+  instead of an incremental one on every sync — for repos this size,
+  trivially cheap against GitHub's rate limits; per-commit detail fetches
+  are unaffected, since those already only ever ran for genuinely new
+  commits.
 - **Partial-failure handling:** `insertMany` with `ordered: false` continues
   past individual document failures and throws a summary error at the end.
   If every failure in that summary is a duplicate-key error (code `11000`),

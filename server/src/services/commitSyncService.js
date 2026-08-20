@@ -37,14 +37,22 @@ async function insertNewCommits(docs) {
   }
 }
 
-// Safe to re-run at any time: `since` narrows what GitHub returns, and the
-// existing-SHA check plus the DB's own unique index both guard against
-// ever creating a duplicate commit record.
+// Safe to re-run at any time: the existing-SHA check plus the DB's own
+// unique index both guard against ever creating a duplicate commit
+// record. Deliberately fetches the repository's FULL commit history on
+// every run rather than narrowing by `since: project.lastSyncedAt` -
+// GitHub's `since` filters by each commit's own author date, not by when
+// it was pushed, so a commit authored before a sync ran but pushed after
+// it would be silently and permanently excluded by every future
+// incremental sync (the cursor would already be past that commit's
+// date). Confirmed live: a real project was missing 11 commits this way.
+// Fetching everything and relying purely on the SHA dedup below is the
+// only way to guarantee nothing authored-but-pushed-late is ever lost.
 async function syncProjectCommits(project) {
   const { owner, name } = project.repository;
 
   try {
-    const rawCommits = await githubService.listCommitsSince(owner, name, project.lastSyncedAt);
+    const rawCommits = await githubService.listCommitsSince(owner, name);
     const validCommits = rawCommits.filter(isValidCommitEntry);
 
     const shas = validCommits.map((c) => c.sha);

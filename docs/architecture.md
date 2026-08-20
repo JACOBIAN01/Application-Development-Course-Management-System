@@ -91,7 +91,7 @@ lastSyncedAt is null or older than the configured frequency
        ↓
 commitSyncService.syncProjectCommits(project) per due project
        ↓
-githubService.listCommitsSince(owner, name, project.lastSyncedAt)
+githubService.listCommitsSince(owner, name) — full history, every time
        ↓
 filter out SHAs already stored → insertMany(new commits, ordered: false)
        ↓
@@ -120,6 +120,21 @@ update project.lastSyncedAt / lastSyncStatus / lastSyncError
   calls the same function with `force: true`, ignoring the due-time check
   entirely — a separate, on-demand override, unrelated to the external
   scheduling trigger above.
+- **Full history is re-fetched on every sync, deliberately** (Phase 24 —
+  a confirmed data-integrity bug fix). GitHub's commit-list `since` filter
+  matches each commit's own author date, not when it was pushed — so
+  narrowing by `since: project.lastSyncedAt` (the previous design) meant
+  a commit authored before a sync ran but *pushed* afterward would be
+  silently and permanently excluded by every subsequent sync, since the
+  cursor would already sit past that commit's date. This matters
+  specifically because commits in this workflow are routinely authored
+  well before they're pushed. Confirmed live against a real project: 11
+  real commits were missing this way. The fix removes the `since`
+  narrowing entirely and relies solely on the existing-SHA check
+  (`Commit.find(..., sha: { $in: shas })`) plus the DB's unique index to
+  determine what's actually new — `project.lastSyncedAt` is still updated
+  after each sync, but only for the due-time check above and the "last
+  synced" UI display, never as a fetch cursor again.
 - One project's GitHub failure never stops the sweep for the rest
   (`server/src/services/syncScheduler.js` catches per-project).
 - Deduplication is defense in depth: an application-level "already have this

@@ -526,3 +526,53 @@ rounds):**
    table. Both rounds' test accounts, projects, and sheet rows were
    cleaned up; pre-existing seed rows in the Viva Marks sheet were left
    untouched throughout.
+
+## Phase 24 — Fix Silent Commit Loss in Incremental Sync
+**Status:** Done
+
+Reported by the user comparing GitHub's own commit count (101, later 105
+as more were pushed) against what the app had captured for the real
+student's Major Project (90) — a real, unexplained gap, not a display
+issue.
+
+**Root cause, confirmed by diffing GitHub's full commit list against
+what was in MongoDB (not guessed):** `commitSyncService.syncProjectCommits`
+passed `project.lastSyncedAt` as GitHub's `since` filter on every
+incremental sync. GitHub's `since` matches each commit's own **author
+date**, not when it was pushed to the remote. This project's actual
+workflow — commit locally, push manually, sometimes with a real delay —
+means a commit can be authored well before a sync runs but not pushed
+until afterward. When that happens: the sync that ran *before* the push
+correctly doesn't see the not-yet-pushed commit (it doesn't exist on
+GitHub yet) but still advances `lastSyncedAt` to "now." Once the commit
+is later pushed, its author date is now *earlier* than that cursor, so
+every future incremental sync's `since` filter excludes it — permanently.
+The diff found exactly 11 real commits lost this way, all with author
+dates in that exact gap window.
+
+**Fix:** `syncProjectCommits` no longer passes `since` to
+`githubService.listCommitsSince` — it always fetches the repository's
+complete commit history and relies entirely on the pre-existing
+existing-SHA check (`Commit.find({ project, sha: { $in: shas } })`) plus
+the DB's compound unique index on `(project, sha)` to determine what's
+actually new, both of which were already correct and are unchanged.
+`project.lastSyncedAt` is still updated after every sync — it's still
+needed for the "is this project due yet" check in `runSyncSweep` and the
+"Last synced" UI display — it just never narrows the GitHub fetch again.
+This one-line change (drop the third argument) self-heals every project
+with this same silent gap on its very next sync; no backfill script was
+needed or written.
+
+**Verified live against the real, affected project** (not synthetic
+data): before the fix, 90 of 101 GitHub commits were captured, with the
+missing 11 identified by SHA and confirmed to sit exactly in an
+author-date range between two known sync runs. After the fix, one real
+sync run captured all of them (plus 4 more pushed in the meantime,
+101→105 on GitHub in the interim) — captured count matched GitHub's live
+count exactly (105/105) afterward, confirmed independently through
+`projectService.recalculateStatus` (the same code path the API/UI use).
+A second immediate re-sync correctly found zero new commits and left the
+count unchanged, confirming no duplicates. No test data was created for
+this phase — verification ran directly against real, existing data
+already in production, since the bug and its fix only make sense to
+confirm against a real gap.
