@@ -155,3 +155,116 @@ doesn't currently have.
 Until this phase lands, anyone who knows a student's email address can
 reset that account's password. This is a known, accepted risk for now,
 not an oversight.
+
+## Phase 19 — Dashboard UI Fixes, One-Time Edits, Repo Verification, Project Renames
+**Status:** Done
+
+A batch of fixes and small feature additions to the student dashboard,
+requested directly against a live screenshot. Phase 18 is intentionally
+skipped for now (still pending, tracked above) — this phase was opened
+out of numeric order at the user's explicit request.
+
+1. **Status badge overflow bug** — `StatusBadge` ("REPOSITORY SUBMITTED")
+   visually overflows the card's border. Fix: `ProjectCard`'s title/badge
+   row becomes `flex-wrap` with `min-w-0`/`flex-1` on the title and
+   `shrink-0` on the badge, so long status text wraps or drops to its own
+   line instead of overflowing. Also fixed by item 7 giving cards more
+   width, but the row itself must be robust regardless of width.
+2. **"Submit Repository" doesn't read as a button** — restyle it as a
+   real secondary button (bordered, padded) to match the "Select Problem
+   Statement" primary button, rather than plain muted text.
+3. **Allow exactly one change to problem statement and one change to
+   repository, per project** — confirmed by the user, correcting the
+   original draft of this plan. `Project.problemStatement.changedAt` and
+   `Project.repository.changedAt` are added (`Date | null`). First
+   selection/submission is unrestricted (unchanged). If a value is
+   already set, a further change is allowed only once (`changedAt` is
+   still null) — the second attempt after that is rejected (409). On a
+   problem-statement change, the previously chosen sheet row is released
+   back to "Not Chosen" (best-effort mirror write, same pattern as the
+   existing markChosen) before the new one is claimed. On a **repository
+   change**, per the user's explicit instruction: all previously captured
+   `Commit` documents for this project are **permanently deleted**, and
+   `lastSyncedAt`/`lastSyncStatus`/`lastSyncError` are reset so the new
+   repository is synced fresh from full history. This is a deliberate,
+   user-directed exception to the normal "captured commits are immutable
+   historical evidence, never deleted" rule elsewhere in this codebase —
+   done "with caution": the deletion and the repository-field update
+   happen together in a single MongoDB transaction (so a failure can't
+   leave commits deleted without the repository actually having changed),
+   and the deleted count is logged server-side. The frontend must clearly
+   warn the student, before they confirm, that changing their repository
+   permanently deletes all commit history for that project and can only
+   be done once. The dashboard shows a "Change" action next to an
+   already-set problem statement/repository, but only while that
+   project's one allowed change hasn't been used yet.
+4. **Rename project types**: `Minor Project 1/2/3` → `Terminal
+   Application` / `Desktop Application` / `Mobile Application` (`Major
+   Project` unchanged). This changes a stored enum value
+   (`server/src/constants/index.js`), so:
+   - A one-off migration renames the 4 existing real `Project` documents
+     currently using the old names (verified via a live query — exactly
+     one document per old type name exists today).
+   - Card ordering currently relies on the old names sorting
+     alphabetically into the right order by coincidence
+     (`Project.find(...).sort({ type: 1 })` in `projectService.js`); the
+     new names don't sort correctly alphabetically, so this becomes an
+     explicit sort by each type's position in `PROJECT_TYPES` instead.
+5. **Repository submission checklist** — `RepositoryModal` gets two
+   required checkboxes ("This GitHub repository is public" and consent to
+   the platform accessing its commit history/details) before the
+   repository can be verified or submitted.
+6. **Verify-before-submit** — a new "Check Repository" step/button (shown
+   after both checkboxes are ticked) calls a new endpoint,
+   `POST /api/projects/:projectId/repository/verify` (owner-only, same
+   auth as submission), which parses and verifies the URL against GitHub
+   **without saving anything**, returning basic repo info and whether
+   it's public. "Submit Repository" stays disabled until verification
+   succeeds for the *current* URL value; editing the URL after a
+   successful check invalidates it and requires re-checking. The real
+   submit endpoint still independently re-verifies server-side regardless
+   (defense in depth, unchanged from current behavior).
+7. **Stack the 4 project cards** one per row (full-width) instead of a
+   4-column grid, on both the student dashboard and the teacher/admin
+   read-only project view (same shared `ProjectCard`, kept consistent).
+8. **Clarify "Not yet synchronized"** — add a short inline explanation
+   next to it (e.g. "Synced automatically by the platform on the
+   configured schedule — no action needed") on both the dashboard cards
+   and the project detail page. No manual "sync now" trigger is added —
+   synchronization stays scheduler-driven and admin-frequency-controlled,
+   consistent with `.claude/rules/integration.md`'s guidance against
+   letting students bypass the configured sync cadence. (For reference,
+   here's how it actually works today: an hourly scheduler checks every
+   project with a submitted repository and syncs it once its last sync is
+   older than the admin-configured frequency — once/twice/three-times per
+   week; there is currently no student- or teacher-triggered manual sync.)
+9. **Student profile card on the project detail page** — `GET
+   /api/projects/:projectId` additionally returns the owning student's
+   `{ id, name, email, urn }` alongside the project (populated from
+   `project.student`), and `ProjectDetailPage` renders it as a card at the
+   top, above Problem Statement. This is the same page reached by a
+   student viewing their own project and by a teacher/admin drilling into
+   a student's project, so it always shows the *project owner's* profile,
+   not the viewer's.
+
+**Judgment calls made explicit above, open to correction:** item 3 is
+interpreted as one change per project (not one change total across all
+4 projects) and old commits are kept rather than isolated/hidden after a
+repository change; item 8 adds explanatory copy only, no manual sync
+trigger.
+
+10. **Deferred — email-domain-based role assignment.** Requested
+    afterward: registrations with an `@newtonschool.co` email should
+    default to `admin`, everything else to `student` (replacing the
+    current hardcoded `role: student` in
+    `authService.registerStudent`/`POST /api/auth/register`). **Not
+    built.** Flagged because self-registration has no email verification
+    or domain-ownership proof anywhere in this app today — anyone could
+    type an unverified `@newtonschool.co`-looking address into the
+    registration form and be instantly granted admin rights, a more
+    severe privilege-escalation gap than the already-accepted interim
+    password-reset issue (Phase 18), since it grants full admin instead
+    of access to one account. The user chose to hold off until there's
+    some form of verification (e.g. domain match plus a manual approval
+    step, or real SSO/email verification) rather than instant
+    self-service admin. Revisit this together with Phase 18.
