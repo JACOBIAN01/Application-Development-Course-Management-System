@@ -737,3 +737,27 @@ live/seeded student account in this pass — recommend a quick manual
 check (reset a test student's password via the admin UI, confirm they
 can log in with the new one) before relying on this in front of real
 students.
+
+## Phase 27 — All-Users Admin View
+**Status:** Done
+
+`GET /api/students` only ever returns students (by design — it's also
+used by teachers, who shouldn't see admin/teacher accounts). That left
+admins with no way to see who the *other* admins/teachers are. Adds a
+separate, admin-only view:
+
+- `GET /api/users` (new `userController.js`/`userRoutes.js`) — lists
+  every account regardless of role, admin only.
+- Frontend: new `UserListPage` (`/admin/users`) — read-only table of
+  Name/Email/Role (`RoleBadge`)/URN, following the same page shell as
+  `SettingsPage`/`AdminAnalyticsPage`. Linked from `StudentListPage`'s
+  header actions as "All Users", alongside the existing Analytics/Sync
+  Settings links.
+- No destructive actions here (no edit/remove) — this phase is purely
+  visibility. Removing an admin/teacher account, if ever needed, is a
+  separate decision out of scope for this phase.
+
+**Verified live**: real dev DB, read-only endpoint — confirmed a
+non-admin gets 403, and an admin's response includes the real admin
+account correctly alongside a throwaway test admin/teacher/student
+created for the check, all cleaned up afterward.

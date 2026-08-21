@@ -302,6 +302,19 @@ Response `204`, no body.
 
 ---
 
+## Users — `/api/users`
+
+### `GET /api/users`
+Requires auth, **admin only** (Phase 27). Lists every account regardless
+of role — unlike `GET /api/students`, which only ever returns students
+and is also available to teachers. Exists so an admin can see who the
+other admins/teachers are, which `GET /api/students` can't show.
+
+Response `200`: `{ users: [{ id, name, email, urn, role }] }`, sorted by
+role then name.
+
+---
+
 ## Settings — `/api/settings`
 
 Admin-only configuration for the GitHub commit sync frequency (Phase 14).
