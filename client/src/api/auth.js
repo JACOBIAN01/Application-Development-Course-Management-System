@@ -18,13 +18,6 @@ export function logout() {
   return request("/auth/logout", { method: "POST" });
 }
 
-export function resetPassword(email, newPassword) {
-  return request("/auth/reset-password", {
-    method: "POST",
-    body: JSON.stringify({ email, newPassword }),
-  });
-}
-
 export function getMe() {
   return request("/auth/me");
 }

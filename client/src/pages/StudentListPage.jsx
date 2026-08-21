@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { listStudents, removeStudent } from "../api/students";
+import { listStudents, removeStudent, resetStudentPassword } from "../api/students";
 import AppHeader from "../components/AppHeader";
+import Modal from "../components/Modal";
 import TypedConfirmModal from "../components/TypedConfirmModal";
 
 function StudentListPage() {
@@ -10,6 +11,8 @@ function StudentListPage() {
   const [students, setStudents] = useState(null);
   const [error, setError] = useState(null);
   const [removingStudent, setRemovingStudent] = useState(null);
+  const [resettingStudent, setResettingStudent] = useState(null);
+  const [generatedPassword, setGeneratedPassword] = useState(null);
 
   useEffect(() => {
     listStudents()
@@ -21,6 +24,12 @@ function StudentListPage() {
     await removeStudent(removingStudent.id);
     setStudents((prev) => prev.filter((student) => student.id !== removingStudent.id));
     setRemovingStudent(null);
+  }
+
+  async function handleResetPassword() {
+    const { password } = await resetStudentPassword(resettingStudent.id);
+    setGeneratedPassword({ student: resettingStudent, password });
+    setResettingStudent(null);
   }
 
   return (
@@ -74,12 +83,20 @@ function StudentListPage() {
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-4">
                         {user?.role === "admin" && (
-                          <button
-                            onClick={() => setRemovingStudent(student)}
-                            className="text-xs font-medium text-danger hover:underline"
-                          >
-                            Remove
-                          </button>
+                          <>
+                            <button
+                              onClick={() => setResettingStudent(student)}
+                              className="text-xs font-medium text-accent hover:underline"
+                            >
+                              Reset Password
+                            </button>
+                            <button
+                              onClick={() => setRemovingStudent(student)}
+                              className="text-xs font-medium text-danger hover:underline"
+                            >
+                              Remove
+                            </button>
+                          </>
                         )}
                         <Link
                           to={`/students/${student.id}/projects`}
@@ -106,6 +123,46 @@ function StudentListPage() {
           onConfirm={handleRemoveStudent}
           onClose={() => setRemovingStudent(null)}
         />
+      )}
+
+      {resettingStudent && (
+        <TypedConfirmModal
+          title="Reset Password"
+          warning={`This immediately invalidates ${resettingStudent.name}'s current password and replaces it with a newly generated one. They will need the new password to log in again.`}
+          expectedText={resettingStudent.email}
+          confirmLabel="Reset Password"
+          onConfirm={handleResetPassword}
+          onClose={() => setResettingStudent(null)}
+        />
+      )}
+
+      {generatedPassword && (
+        <Modal onClose={() => setGeneratedPassword(null)} ariaLabel="New Password Generated">
+          <h2 className="text-base font-semibold text-ink">New Password Generated</h2>
+          <p className="mt-2 text-sm text-ink-muted">
+            Share this with {generatedPassword.student.name} directly (chat, in person, etc.). It will not be
+            shown again.
+          </p>
+          <div className="mt-4 flex items-center gap-2">
+            <code className="flex-1 rounded-md border border-surface-border bg-surface-subtle px-3 py-2 text-sm text-ink">
+              {generatedPassword.password}
+            </code>
+            <button
+              type="button"
+              onClick={() => navigator.clipboard.writeText(generatedPassword.password)}
+              className="shrink-0 rounded-md border border-surface-border px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light"
+            >
+              Copy
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGeneratedPassword(null)}
+            className="mt-4 w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90"
+          >
+            Done
+          </button>
+        </Modal>
       )}
     </div>
   );

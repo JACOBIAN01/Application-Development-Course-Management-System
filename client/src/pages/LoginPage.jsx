@@ -47,14 +47,9 @@ function LoginPage() {
           </div>
 
           <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="password" className="block text-sm font-medium text-ink">
-                Password
-              </label>
-              <Link to="/reset-password" className="text-sm text-accent hover:underline">
-                Forgot password?
-              </Link>
-            </div>
+            <label htmlFor="password" className="block text-sm font-medium text-ink">
+              Password
+            </label>
             <input
               id="password"
               type="password"
@@ -82,6 +77,9 @@ function LoginPage() {
           <Link to="/register" className="font-medium text-accent hover:underline">
             Register
           </Link>
+        </p>
+        <p className="mt-2 text-center text-sm text-ink-muted">
+          Forgot your password? Contact your course administrator.
         </p>
       </div>
     </main>

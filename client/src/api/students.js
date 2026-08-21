@@ -19,3 +19,7 @@ export function resetProject(studentId, projectId) {
 export function removeStudent(studentId) {
   return request(`/students/${studentId}`, { method: "DELETE" });
 }
+
+export function resetStudentPassword(studentId) {
+  return request(`/students/${studentId}/reset-password`, { method: "POST" });
+}

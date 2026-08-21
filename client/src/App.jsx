@@ -4,7 +4,6 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import RedirectIfAuthenticated from "./components/RedirectIfAuthenticated";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
-import ResetPasswordPage from "./pages/ResetPasswordPage";
 import HomePage from "./pages/HomePage";
 import ProjectDetailPage from "./pages/ProjectDetailPage";
 import StudentProjectsPage from "./pages/StudentProjectsPage";
@@ -29,14 +28,6 @@ function App() {
           element={
             <RedirectIfAuthenticated>
               <RegisterPage />
-            </RedirectIfAuthenticated>
-          }
-        />
-        <Route
-          path="/reset-password"
-          element={
-            <RedirectIfAuthenticated>
-              <ResetPasswordPage />
             </RedirectIfAuthenticated>
           }
         />
