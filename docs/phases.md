@@ -774,3 +774,100 @@ separate, admin-only view:
 non-admin gets 403, and an admin's response includes the real admin
 account correctly alongside a throwaway test admin/teacher/student
 created for the check, all cleaned up afterward.
+
+## Phase 28 — Effort, Risk & Completion Analytics (Planned)
+**Status:** Planned — scoping only, no implementation yet
+
+Came out of a feasibility review of what student/batch analytics can
+honestly be built from data already captured (`Commit`, `Project`,
+the Marks Portal sheet) with **no new GitHub calls, no static-analysis
+tools, and no new third-party integrations** — only new aggregation
+code over existing fields. Items are ordered build-now → build-next;
+nothing below has been implemented.
+
+**Build now — cheap, high-signal, each is one new aggregation + one chart:**
+
+- [ ] **Effort vs. Outcome scatter** — per-student commit activity
+      (active weeks / total commits) plotted against `Total marks`
+      from the Marks Portal sheet. The single highest-leverage chart
+      in this set — feeds a 4-quadrant intervention framework (Top
+      Performer / Needs Concept Help / Quiet Achiever / At Risk).
+- [ ] **At-risk student list** — rule-based: no commits in ≥ 2 weeks
+      with a repo already submitted, AND/OR status stuck past the
+      batch's median time for that stage, AND/OR low/no marks.
+      Produces a ranked list for outreach, not a hunch.
+- [ ] **Project completion funnel** — snapshot count of all 480
+      projects (120 students × 4) by `status`: Not Started → Problem
+      Selected → Repository Submitted → In Progress → Completed.
+      Shows exactly where the batch is bottlenecked right now.
+- [ ] **Major vs. Minor comparison** — average of the 3 Minor project
+      marks vs. the Major project mark, per student and batch-wide.
+      Flags students coasting on Minors but stalling on the Major, or
+      the reverse.
+- [ ] **Performance distribution histogram** — bucketed histogram of
+      `Total marks` across all 120 students, and per project type.
+      Reveals whether the cohort clusters, splits into two humps, or
+      has a long tail.
+
+**Build next — real value, more UI/logic effort:**
+
+- [ ] **Student × Project-Type heatmap** — 120×4 matrix of marks per
+      student per project type. A reframed, honest substitute for the
+      originally-requested "skill" heatmap — a true skill heatmap
+      (React vs. SQL vs. testing) would need tech-tagging this system
+      doesn't do.
+- [ ] **Active-weeks / consistency score** — per-student ratio of
+      weeks-with-≥1-commit over weeks-since-submission, built on top
+      of the week-bucketing `analyticsService.getWeeklyAnalytics`
+      already computes.
+- [ ] **Commit size distribution / mega-dump flag** — per-project
+      distribution of commit `additions`/`deletions`/`filesChanged`;
+      flags a single commit responsible for most of a project's total
+      diff, especially one dated within 48h of submission.
+
+**Deliberately deferred/skipped** (weak or gameable signal, revisit
+only if the above proves genuinely useful in practice):
+commit-message hygiene, README/test-file touch-rate (file-level data
+is only lazily hydrated, not systematic), and author-email mismatch
+detection (legitimate GitHub accounts commonly use multiple/noreply
+emails, so this needs careful framing as "worth a look," not an alert,
+before it's worth building).
+
+## Phase 29 — Course Health Metrics (Planned)
+**Status:** Planned — scoping only, no implementation yet
+
+Distinct from Phase 28: these answer "is the course working," not "how
+is this student doing" — cohort/course-level signals, still built
+entirely from data already captured, no new integrations.
+
+- [ ] **Stage dwell-time (bottleneck finder)** — median time spent in
+      each status stage, across all 480 projects. Pinpoints exactly
+      where in the pipeline the batch loses time — e.g. an unusually
+      long Problem-Selected → Repository-Submitted gap signals unclear
+      repo-setup instructions, not a student problem.
+- [ ] **Weekly participation rate** — % of the 120 students who
+      committed anything in a given week, plotted across the whole
+      term (not commit volume — just "who showed up"). A pacing
+      signal (e.g. a predictable mid-term dip) distinct from any one
+      student falling behind.
+- [ ] **Registration-to-first-activity lag** — time between
+      `User.createdAt` and a student's first real project action
+      (problem statement selected or repo submitted), averaged
+      batch-wide. A consistently large lag signals an onboarding/
+      orientation gap in the course itself.
+- [ ] **Marks-vs-Viva correlation** — batch-wide correlation between
+      project marks and viva marks. A meaningful mismatch (strong
+      project marks, weak viva) is a course-integrity/understanding
+      signal worth watching at the cohort level, before it's ever used
+      to flag an individual.
+- [ ] **Sync/data-health rate** — % of projects currently sitting at
+      `lastSyncStatus = "error"`. The one purely operational metric
+      here: tells the instructor how much of the batch is actually
+      invisible right now (deleted/renamed/access-revoked repo) versus
+      genuinely inactive. Near-zero computation — the field already
+      exists, just needs aggregating.
+- [ ] **Cumulative completion curve** — % of all 480 projects that
+      have reached `Completed`, tracked weekly across the term (a
+      trend line, not a snapshot). Shows whether the course as a whole
+      is on pace to finish by term-end, and how this term compares to
+      where it "should" be by this point.
