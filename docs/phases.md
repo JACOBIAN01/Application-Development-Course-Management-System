@@ -141,20 +141,26 @@ which is what makes a global per-student, per-week aggregation possible
 without restructuring existing collections.
 
 ## Phase 18 — Secure Password Reset
-**Status:** Not Started
+**Status:** Abandoned — superseded by Phase 26
 
-Replaces the interim `POST /api/auth/reset-password` endpoint (email +
-new password, no identity verification — added as a knowingly insecure
-stopgap at the user's explicit request, ahead of this phase) with a
-real, identity-verified flow: an emailed reset link carrying a
-short-lived signed token, consumed once to set a new password. Requires
-choosing and configuring an email-sending service (SMTP credentials or
-a transactional email API) — a new external dependency this app
-doesn't currently have.
+Originally built as an emailed-reset-link flow: `POST
+/api/auth/forgot-password` signed a short-lived JWT and emailed a link
+via Resend; `POST /api/auth/reset-password` consumed it. Fully
+implemented and verified to build cleanly, then abandoned before
+deployment once it became clear Resend can only deliver to arbitrary
+recipients (i.e. actual students, not just the account owner's own
+inbox) from a **verified custom domain**, and this project has no
+domain to verify. The user chose not to buy one just for this and
+instead directed a simpler approach — see Phase 26.
 
-Until this phase lands, anyone who knows a student's email address can
-reset that account's password. This is a known, accepted risk for now,
-not an oversight.
+All of that work was reverted: `emailService.js`,
+`ForgotPasswordPage.jsx`, the old `ResetPasswordPage.jsx` (token-based),
+the `forgot-password`/`reset-password` auth routes and their
+controller/service functions, and the `RESEND_API_KEY`/
+`RESEND_FROM_EMAIL` env vars are all gone again. This entry is kept
+(rather than deleted) as a record of why the emailed-link approach
+isn't what shipped, in case it's revisited later with a real domain
+available.
 
 ## Phase 19 — Dashboard UI Fixes, One-Time Edits, Repo Verification, Project Renames
 **Status:** Done
@@ -693,3 +699,41 @@ pattern.
 All test accounts, projects, and commits were cleaned up afterward; the
 one real student account already in the database was confirmed
 untouched throughout (visible, unaffected, in every screenshot).
+
+## Phase 26 — Admin-Initiated Password Reset
+**Status:** Done
+
+Replaces the abandoned emailed-reset-link approach (Phase 18) with the
+simplest workable fix given no custom domain is available: an admin
+generates a brand-new random password for a student and relays it to
+them directly (chat, in person, etc.) — no email, no self-service
+"forgot password" at all.
+
+- `studentService.resetStudentPassword(studentId)` — looks up the
+  student (404 if not found or not a student), generates a random
+  12-character password (`crypto.randomBytes` → base64url, Node's
+  built-in `crypto`, no new dependency), hashes it with the same
+  `bcryptjs`/`SALT_ROUNDS` pattern used everywhere else, overwrites
+  `passwordHash`, and returns the plaintext exactly once. Never logged
+  or stored in plaintext — only a log line noting *that* a reset
+  happened, not the password itself.
+- `POST /api/students/:studentId/reset-password` — admin only (same
+  `requireRole(ROLES.ADMIN)` gate as the other Phase 25 destructive
+  actions; teachers don't get this). Returns `{ password }`.
+- Frontend: `StudentListPage` gets a "Reset Password" action next to
+  "Remove", using the same `TypedConfirmModal` pattern (type the
+  student's email to confirm) established in Phase 25 — this
+  immediately invalidates the student's current password, so it
+  deserves the same deliberate confirmation as the other destructive
+  actions. On confirm, a follow-up modal shows the generated password
+  once with a "Copy" button, clearly labeled as not being shown again.
+- `LoginPage`'s "Forgot password?" link is removed entirely (there is
+  no self-service path anymore) and replaced with plain text: "Forgot
+  your password? Contact your course administrator."
+
+**Verified:** server modules load cleanly; client production build
+(`vite build`) succeeds with no errors. Not yet exercised against a
+live/seeded student account in this pass — recommend a quick manual
+check (reset a test student's password via the admin UI, confirm they
+can log in with the new one) before relying on this in front of real
+students.

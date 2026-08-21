@@ -43,18 +43,9 @@ Public (no-op if not authenticated). Clears the auth cookie.
 
 Response `204`, no body.
 
-### `POST /api/auth/reset-password`
-Public. Body: `{ email, newPassword }` (`newPassword` ≥ 8 characters). 404
-if no account matches the email.
-
-⚠️ **Known, accepted risk (interim, until Phase 18):** this endpoint resets
-a password from the email alone, with **no proof of account ownership**.
-Anyone who knows a student's email can take over their account today. This
-was an explicit, informed decision (not an oversight) pending a real
-identity-verified flow (emailed reset link) — see Phase 18 in
-`docs/phases.md` and the comment on `authService.resetPassword`.
-
-Response `204`, no body.
+There is no self-service password reset — see
+`POST /api/students/:studentId/reset-password` under Students below
+(Phase 26).
 
 ### `GET /api/auth/me`
 Requires auth. Returns the current session's user.
@@ -283,6 +274,20 @@ maintains exactly 4 slots per student; deleting it would just cause a
 blank one to reappear on next load) — this fully resets it in place.
 
 Response `200`: `{ project }`
+
+### `POST /api/students/:studentId/reset-password`
+Requires auth, **admin only** (Phase 26). Generates a random password,
+overwrites the student's password hash with it, and returns the
+plaintext exactly once — it is never stored or logged. The admin is
+responsible for relaying it to the student out of band (chat, in
+person, etc.); there is no emailed link. Replaces the earlier
+interim insecure `POST /api/auth/reset-password` (email-only,
+no ownership proof) and a subsequent emailed-reset-link design that
+was abandoned because it required a custom domain verified with an
+email-sending provider, which isn't available here — see Phase 18 and
+Phase 26 in `docs/phases.md`.
+
+Response `200`: `{ password }`
 
 ### `DELETE /api/students/:studentId`
 Requires auth, **admin only**. Hard-deletes the student: all their

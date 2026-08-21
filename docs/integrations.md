@@ -1,8 +1,9 @@
 # External Integrations
 
 Two external services: **GitHub** (repository/commit data) and **Google
-Sheets** (problem statements, viva marks). Both are accessed exclusively
-from backend services — the frontend never holds credentials for either.
+Sheets** (problem statements, viva marks, marks portal). Both are
+accessed exclusively from backend services — the frontend never holds
+credentials for either.
 
 ```text
 Application Logic (services/controllers)
@@ -11,6 +12,12 @@ Integration Service (githubService.js / googleSheetsClient.js)
        ↓
 External API
 ```
+
+Password resets do not use an external service — see Phase 26 in
+`docs/phases.md` (an admin generates and relays a new password
+directly; an emailed-reset-link design was considered and abandoned
+because it required a custom domain verified with an email provider,
+which isn't available here).
 
 ## GitHub
 
@@ -282,6 +289,7 @@ truth for whether the caller's real action succeeded.
 ## Credentials
 
 All of the above — `GITHUB_TOKEN`, `GOOGLE_SHEETS_CLIENT_EMAIL`,
-`GOOGLE_SHEETS_PRIVATE_KEY` — live only in `server/.env` (gitignored, never
-committed) with empty placeholders in `server/.env.example`. Neither value
-is ever sent to the frontend, logged, or returned in an API response.
+`GOOGLE_SHEETS_PRIVATE_KEY` — live only in `server/.env` (gitignored,
+never committed) with empty placeholders in `server/.env.example`. None
+of these values are ever sent to the frontend, logged, or returned in
+an API response.
