@@ -39,9 +39,11 @@ defaults to `https://api.github.com`)
 - **`listCommitsSince(owner, name, since)`** — calls
   `GET /repos/{owner}/{name}/commits`, paginated via the response `Link`
   header (`rel="next"`), newest-first from GitHub but consumed in full.
-  When `since` is provided (the project's `lastSyncedAt`), only commits
-  after that date are requested — this is what makes repeated syncs cheap.
-  A 409 response (empty repository, no commits yet) is treated as "no
+  `since` is accepted and, if provided, narrows the request to commits
+  after that date — but `commitSyncService` always omits it and fetches
+  full history on every sync; see "Full history, not `since`-narrowed, on
+  every sync" below for why an incremental date cursor is unsafe here. A
+  409 response (empty repository, no commits yet) is treated as "no
   commits" rather than an error.
 - **`getCommitDetail(owner, name, sha)`** — calls
   `GET /repos/{owner}/{name}/commits/{sha}` for per-commit stats and file
@@ -139,10 +141,10 @@ on-demand override.
   trigger — no restart needed, and students cannot influence it from the
   frontend.
 - **Rate limits:** not proactively tracked or backed off — the design
-  minimizes calls instead (incremental `since` fetching, at-most-as-often-
-  as-the-external-trigger sweeps, lazy per-file diff fetching) rather than
-  adding retry/backoff complexity for a case that hasn't been a problem in
-  practice.
+  minimizes calls instead (at-most-as-often-as-the-external-trigger sweeps,
+  lazy per-file diff fetching) rather than adding retry/backoff complexity
+  for a case that hasn't been a problem in practice, even with full-history
+  fetches on every sync.
 
 ### Historical integrity
 
