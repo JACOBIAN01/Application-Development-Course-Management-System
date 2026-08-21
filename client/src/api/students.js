@@ -20,6 +20,9 @@ export function removeStudent(studentId) {
   return request(`/students/${studentId}`, { method: "DELETE" });
 }
 
-export function resetStudentPassword(studentId) {
-  return request(`/students/${studentId}/reset-password`, { method: "POST" });
+export function resetStudentPassword(studentId, newPassword) {
+  return request(`/students/${studentId}/reset-password`, {
+    method: "POST",
+    body: JSON.stringify({ newPassword: newPassword || undefined }),
+  });
 }

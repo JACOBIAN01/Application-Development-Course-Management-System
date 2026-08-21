@@ -7,6 +7,8 @@ const { toPublicProject } = require("./projectController");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
 
+const MIN_PASSWORD_LENGTH = 8;
+
 function toPublicStudent(student) {
   return { id: student._id, name: student.name, email: student.email, urn: student.urn || null };
 }
@@ -107,11 +109,15 @@ async function removeStudent(req, res, next) {
 async function resetPassword(req, res, next) {
   try {
     const { studentId } = req.params;
+    const { newPassword } = req.body;
     if (!mongoose.Types.ObjectId.isValid(studentId)) {
       throw new AppError("Student not found.", 404);
     }
+    if (newPassword && newPassword.length < MIN_PASSWORD_LENGTH) {
+      throw new AppError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, 400);
+    }
 
-    const password = await studentService.resetStudentPassword(studentId);
+    const password = await studentService.resetStudentPassword(studentId, newPassword || undefined);
     res.json({ password });
   } catch (error) {
     next(error);

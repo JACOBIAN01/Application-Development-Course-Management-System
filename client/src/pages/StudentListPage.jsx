@@ -6,12 +6,16 @@ import AppHeader from "../components/AppHeader";
 import Modal from "../components/Modal";
 import TypedConfirmModal from "../components/TypedConfirmModal";
 
+const MIN_PASSWORD_LENGTH = 8;
+
 function StudentListPage() {
   const { user } = useAuth();
   const [students, setStudents] = useState(null);
   const [error, setError] = useState(null);
   const [removingStudent, setRemovingStudent] = useState(null);
   const [resettingStudent, setResettingStudent] = useState(null);
+  const [passwordMode, setPasswordMode] = useState("random");
+  const [customPassword, setCustomPassword] = useState("");
   const [generatedPassword, setGeneratedPassword] = useState(null);
 
   useEffect(() => {
@@ -27,8 +31,11 @@ function StudentListPage() {
   }
 
   async function handleResetPassword() {
-    const { password } = await resetStudentPassword(resettingStudent.id);
-    setGeneratedPassword({ student: resettingStudent, password });
+    const { password } = await resetStudentPassword(
+      resettingStudent.id,
+      passwordMode === "custom" ? customPassword : undefined
+    );
+    setGeneratedPassword({ student: resettingStudent, password, wasCustom: passwordMode === "custom" });
     setResettingStudent(null);
   }
 
@@ -91,7 +98,11 @@ function StudentListPage() {
                         {user?.role === "admin" && (
                           <>
                             <button
-                              onClick={() => setResettingStudent(student)}
+                              onClick={() => {
+                                setPasswordMode("random");
+                                setCustomPassword("");
+                                setResettingStudent(student);
+                              }}
                               className="text-xs font-medium text-accent hover:underline"
                             >
                               Reset Password
@@ -134,20 +145,57 @@ function StudentListPage() {
       {resettingStudent && (
         <TypedConfirmModal
           title="Reset Password"
-          warning={`This immediately invalidates ${resettingStudent.name}'s current password and replaces it with a newly generated one. They will need the new password to log in again.`}
+          warning={`This immediately invalidates ${resettingStudent.name}'s current password. They will need the new password to log in again.`}
           expectedText={resettingStudent.email}
           confirmLabel="Reset Password"
           onConfirm={handleResetPassword}
           onClose={() => setResettingStudent(null)}
-        />
+          disableConfirm={passwordMode === "custom" && customPassword.length < MIN_PASSWORD_LENGTH}
+        >
+          <div className="mt-4 space-y-2">
+            <label className="flex items-center gap-2 text-sm text-ink">
+              <input
+                type="radio"
+                name="password-mode"
+                checked={passwordMode === "random"}
+                onChange={() => setPasswordMode("random")}
+              />
+              Generate a random password
+            </label>
+            <label className="flex items-center gap-2 text-sm text-ink">
+              <input
+                type="radio"
+                name="password-mode"
+                checked={passwordMode === "custom"}
+                onChange={() => setPasswordMode("custom")}
+              />
+              Set a specific password
+            </label>
+
+            {passwordMode === "custom" && (
+              <div className="pl-6">
+                <input
+                  type="text"
+                  value={customPassword}
+                  onChange={(event) => setCustomPassword(event.target.value)}
+                  placeholder="New password"
+                  autoComplete="off"
+                  className="w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+                <p className="mt-1 text-xs text-ink-muted">At least {MIN_PASSWORD_LENGTH} characters.</p>
+              </div>
+            )}
+          </div>
+        </TypedConfirmModal>
       )}
 
       {generatedPassword && (
-        <Modal onClose={() => setGeneratedPassword(null)} ariaLabel="New Password Generated">
-          <h2 className="text-base font-semibold text-ink">New Password Generated</h2>
+        <Modal onClose={() => setGeneratedPassword(null)} ariaLabel="Password Reset">
+          <h2 className="text-base font-semibold text-ink">Password Reset</h2>
           <p className="mt-2 text-sm text-ink-muted">
-            Share this with {generatedPassword.student.name} directly (chat, in person, etc.). It will not be
-            shown again.
+            {generatedPassword.wasCustom
+              ? `${generatedPassword.student.name}'s password has been updated to the value below.`
+              : `Share this with ${generatedPassword.student.name} directly (chat, in person, etc.). It will not be shown again.`}
           </p>
           <div className="mt-4 flex items-center gap-2">
             <code className="flex-1 rounded-md border border-surface-border bg-surface-subtle px-3 py-2 text-sm text-ink">

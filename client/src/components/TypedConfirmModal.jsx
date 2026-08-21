@@ -4,7 +4,7 @@ import Modal from "./Modal";
 // Shared "type X to confirm" pattern for destructive admin actions -
 // forces the admin to consciously re-read and type the specific thing
 // they're about to destroy, rather than a plain click-through confirm.
-function TypedConfirmModal({ title, warning, expectedText, confirmLabel, onConfirm, onClose }) {
+function TypedConfirmModal({ title, warning, expectedText, confirmLabel, onConfirm, onClose, children, disableConfirm }) {
   const [input, setInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -26,6 +26,8 @@ function TypedConfirmModal({ title, warning, expectedText, confirmLabel, onConfi
     <Modal onClose={onClose} ariaLabel={title}>
       <h2 className="text-base font-semibold text-ink">{title}</h2>
       <p className="mt-2 text-sm text-danger">{warning}</p>
+
+      {children}
 
       <label htmlFor="typed-confirm-input" className="mt-4 block text-sm text-ink-muted">
         Type <span className="font-mono font-semibold text-ink">{expectedText}</span> to confirm.
@@ -52,7 +54,7 @@ function TypedConfirmModal({ title, warning, expectedText, confirmLabel, onConfi
         <button
           type="button"
           onClick={handleConfirm}
-          disabled={!matches || submitting}
+          disabled={!matches || disableConfirm || submitting}
           className="flex-1 rounded-md bg-danger px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-danger/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? "Working..." : confirmLabel}

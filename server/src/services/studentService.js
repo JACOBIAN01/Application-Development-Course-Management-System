@@ -44,17 +44,19 @@ async function removeStudent(studentId) {
 
 // Admin-initiated password reset (Phase 26 — replaces the emailed-link
 // approach, which required a verified custom domain in Resend that isn't
-// available here). Generates a random password, hashes it, overwrites the
+// available here). Either generates a random password or uses the one the
+// admin typed in (validated by the controller), hashes it, overwrites the
 // student's passwordHash, and returns the plaintext once so the admin can
 // relay it to the student directly (chat, in person, etc.). Never stored
 // or logged in plaintext.
-async function resetStudentPassword(studentId) {
+async function resetStudentPassword(studentId, customPassword) {
   const student = await User.findOne({ _id: studentId, role: ROLES.STUDENT });
   if (!student) {
     throw new AppError("Student not found.", 404);
   }
 
-  const newPassword = crypto.randomBytes(GENERATED_PASSWORD_LENGTH).toString("base64url").slice(0, GENERATED_PASSWORD_LENGTH);
+  const newPassword =
+    customPassword || crypto.randomBytes(GENERATED_PASSWORD_LENGTH).toString("base64url").slice(0, GENERATED_PASSWORD_LENGTH);
   student.passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
   await student.save();
 
