@@ -39,6 +39,12 @@ function StudentListPage() {
           user?.role === "admin" && (
             <>
               <Link
+                to="/admin/users"
+                className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
+              >
+                All Users
+              </Link>
+              <Link
                 to="/admin/analytics"
                 className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
               >
