@@ -276,8 +276,10 @@ blank one to reappear on next load) — this fully resets it in place.
 Response `200`: `{ project }`
 
 ### `POST /api/students/:studentId/reset-password`
-Requires auth, **admin only** (Phase 26). Generates a random password,
-overwrites the student's password hash with it, and returns the
+Requires auth, **admin only** (Phase 26). Body: `{ newPassword }`
+(optional). If provided, it must be ≥ 8 characters (400 otherwise) and
+is used as-is; if omitted, a random password is generated instead.
+Either way, overwrites the student's password hash and returns the
 plaintext exactly once — it is never stored or logged. The admin is
 responsible for relaying it to the student out of band (chat, in
 person, etc.); there is no emailed link. Replaces the earlier

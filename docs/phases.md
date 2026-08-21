@@ -709,34 +709,47 @@ generates a brand-new random password for a student and relays it to
 them directly (chat, in person, etc.) — no email, no self-service
 "forgot password" at all.
 
-- `studentService.resetStudentPassword(studentId)` — looks up the
-  student (404 if not found or not a student), generates a random
-  12-character password (`crypto.randomBytes` → base64url, Node's
-  built-in `crypto`, no new dependency), hashes it with the same
+- `studentService.resetStudentPassword(studentId, customPassword)` —
+  looks up the student (404 if not found or not a student). If
+  `customPassword` is given, uses it as-is (already validated by the
+  controller); otherwise generates a random 12-character password
+  (`crypto.randomBytes` → base64url, Node's built-in `crypto`, no new
+  dependency). Either way, hashes it with the same
   `bcryptjs`/`SALT_ROUNDS` pattern used everywhere else, overwrites
   `passwordHash`, and returns the plaintext exactly once. Never logged
   or stored in plaintext — only a log line noting *that* a reset
   happened, not the password itself.
 - `POST /api/students/:studentId/reset-password` — admin only (same
   `requireRole(ROLES.ADMIN)` gate as the other Phase 25 destructive
-  actions; teachers don't get this). Returns `{ password }`.
-- Frontend: `StudentListPage` gets a "Reset Password" action next to
-  "Remove", using the same `TypedConfirmModal` pattern (type the
-  student's email to confirm) established in Phase 25 — this
-  immediately invalidates the student's current password, so it
-  deserves the same deliberate confirmation as the other destructive
-  actions. On confirm, a follow-up modal shows the generated password
-  once with a "Copy" button, clearly labeled as not being shown again.
+  actions; teachers don't get this). Body: `{ newPassword }`, optional;
+  400 if given but under 8 characters. Returns `{ password }`.
+- Frontend: `StudentListPage`'s "Reset Password" action, using the same
+  `TypedConfirmModal` pattern (type the student's email to confirm)
+  established in Phase 25 — this immediately invalidates the student's
+  current password, so it deserves the same deliberate confirmation as
+  the other destructive actions. `TypedConfirmModal` gained two small,
+  backward-compatible additions to support this: an optional `children`
+  slot rendered between the warning and the confirm-typing input, and
+  an optional `disableConfirm` prop to gate the confirm button on
+  something beyond just the typed text matching. Inside that slot,
+  admin picks "Generate a random password" (default) or "Set a
+  specific password" (reveals a text input, ≥ 8 characters enforced
+  client-side via `disableConfirm` and server-side via the 400 above).
+  On confirm, a follow-up modal shows the resulting password once with
+  a "Copy" button — phrased as "share this, won't be shown again" for
+  the generated case, or "updated to the value below" for the
+  custom case (still shown/copyable, since the admin may want to paste
+  it into a message to the student either way).
 - `LoginPage`'s "Forgot password?" link is removed entirely (there is
   no self-service path anymore) and replaced with plain text: "Forgot
   your password? Contact your course administrator."
 
-**Verified:** server modules load cleanly; client production build
-(`vite build`) succeeds with no errors. Not yet exercised against a
-live/seeded student account in this pass — recommend a quick manual
-check (reset a test student's password via the admin UI, confirm they
-can log in with the new one) before relying on this in front of real
-students.
+**Verified live** against the real dev DB with throwaway accounts
+(cleaned up afterward, real accounts untouched): a too-short custom
+password is rejected with 400; a valid custom password is accepted,
+echoed back, and works for login; omitting `newPassword` still falls
+back to a random generated password. Client production build (`vite
+build`) succeeds with no errors.
 
 ## Phase 27 — All-Users Admin View
 **Status:** Done
