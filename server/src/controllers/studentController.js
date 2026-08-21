@@ -104,10 +104,25 @@ async function removeStudent(req, res, next) {
   }
 }
 
+async function resetPassword(req, res, next) {
+  try {
+    const { studentId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(studentId)) {
+      throw new AppError("Student not found.", 404);
+    }
+
+    const password = await studentService.resetStudentPassword(studentId);
+    res.json({ password });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   listStudents,
   getStudentProjects,
   clearProjectRepository,
   resetProject,
   removeStudent,
+  resetPassword,
 };

@@ -91,24 +91,6 @@ async function login(req, res, next) {
   }
 }
 
-async function resetPassword(req, res, next) {
-  try {
-    const { email, newPassword } = req.body;
-
-    if (!email || !EMAIL_REGEX.test(email)) {
-      throw new AppError("A valid email is required.", 400);
-    }
-    if (!newPassword || newPassword.length < MIN_PASSWORD_LENGTH) {
-      throw new AppError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, 400);
-    }
-
-    await authService.resetPassword(email, newPassword);
-    res.status(204).send();
-  } catch (error) {
-    next(error);
-  }
-}
-
 function logout(req, res) {
   res.clearCookie("token", authCookieOptions());
   res.status(204).send();
@@ -118,4 +100,4 @@ function me(req, res) {
   res.json({ user: toPublicUser(req.user) });
 }
 
-module.exports = { register, login, logout, me, resetPassword };
+module.exports = { register, login, logout, me };

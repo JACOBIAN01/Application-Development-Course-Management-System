@@ -28,6 +28,7 @@ router.post(
   requireRole(ROLES.ADMIN),
   studentController.resetProject
 );
+router.post("/:studentId/reset-password", requireAuth, requireRole(ROLES.ADMIN), studentController.resetPassword);
 router.delete("/:studentId", requireAuth, requireRole(ROLES.ADMIN), studentController.removeStudent);
 
 module.exports = router;
