@@ -5,24 +5,7 @@ import { getMyVivaMarks } from "../api/viva";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import CampusBadge from "../components/CampusBadge";
-
-const PROJECT_MARK_ROWS = [
-  { key: "majorProject", label: "Major Project", max: 15 },
-  { key: "terminalProject", label: "Terminal Application", max: 5 },
-  { key: "desktopProject", label: "Desktop Application", max: 5 },
-  { key: "mobileProject", label: "Mobile Application", max: 5 },
-];
-
-const VIVA_MARK_ROWS = [
-  { key: "viva1", label: "Viva 1", max: 10 },
-  { key: "viva2", label: "Viva 2", max: 10 },
-];
-
-const GRAND_TOTAL_MAX = [...PROJECT_MARK_ROWS, ...VIVA_MARK_ROWS].reduce((sum, row) => sum + row.max, 0);
-
-function formatMark(mark) {
-  return mark === null || mark === undefined ? "Not Evaluated" : mark;
-}
+import { PROJECT_MARK_ROWS, VIVA_MARK_ROWS, GRAND_TOTAL_MAX, formatMark, computeGrandTotal } from "../utils/marks";
 
 function MarksPortalPage() {
   const navigate = useNavigate();
@@ -49,10 +32,7 @@ function MarksPortalPage() {
   const projectRows = marks ? PROJECT_MARK_ROWS.map((row) => ({ ...row, value: marks[row.key] })) : null;
   const vivaRows = viva ? VIVA_MARK_ROWS.map((row) => ({ ...row, value: viva[row.key] })) : null;
   const allRows = projectRows && vivaRows ? [...projectRows, ...vivaRows] : null;
-  const grandTotal =
-    allRows && allRows.every((row) => row.value !== null && row.value !== undefined)
-      ? allRows.reduce((sum, row) => sum + row.value, 0)
-      : null;
+  const grandTotal = computeGrandTotal(marks, viva);
 
   return (
     <div className="min-h-screen bg-surface-subtle">

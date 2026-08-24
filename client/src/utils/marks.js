@@ -1,0 +1,28 @@
+export const PROJECT_MARK_ROWS = [
+  { key: "majorProject", label: "Major Project", max: 15 },
+  { key: "terminalProject", label: "Terminal Application", max: 5 },
+  { key: "desktopProject", label: "Desktop Application", max: 5 },
+  { key: "mobileProject", label: "Mobile Application", max: 5 },
+];
+
+export const VIVA_MARK_ROWS = [
+  { key: "viva1", label: "Viva 1", max: 10 },
+  { key: "viva2", label: "Viva 2", max: 10 },
+];
+
+export const GRAND_TOTAL_MAX = [...PROJECT_MARK_ROWS, ...VIVA_MARK_ROWS].reduce((sum, row) => sum + row.max, 0);
+
+export function formatMark(mark) {
+  return mark === null || mark === undefined ? "Not Evaluated" : mark;
+}
+
+// null until every project mark and every viva mark has been entered -
+// matches the "Not Evaluated" semantics shown per-row on the Marks Portal.
+export function computeGrandTotal(marks, viva) {
+  if (!marks || !viva) {
+    return null;
+  }
+  const values = [...PROJECT_MARK_ROWS.map((row) => marks[row.key]), ...VIVA_MARK_ROWS.map((row) => viva[row.key])];
+  const allEvaluated = values.every((value) => value !== null && value !== undefined);
+  return allEvaluated ? values.reduce((sum, value) => sum + value, 0) : null;
+}
