@@ -9,7 +9,7 @@ const marksPortalService = require("./marksPortalService");
 const SALT_ROUNDS = 10;
 const TOKEN_EXPIRY = "7d";
 
-async function registerStudent({ name, email, password, urn }) {
+async function registerStudent({ name, email, password, urn, campus }) {
   // urn is optional (see authController.isUrnRequired) - only include it in
   // the duplicate check when actually provided, otherwise `{ urn: undefined }`
   // would match every account that also has no urn set.
@@ -30,6 +30,7 @@ async function registerStudent({ name, email, password, urn }) {
     name,
     email,
     urn,
+    campus,
     passwordHash,
     role: ROLES.STUDENT,
   });

@@ -1,4 +1,6 @@
 const authService = require("../services/authService");
+const campusService = require("../services/campusService");
+const User = require("../models/User");
 const AppError = require("../utils/AppError");
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -38,6 +40,7 @@ function toPublicUser(user) {
     email: user.email,
     urn: user.urn || null,
     role: user.role,
+    campus: user.campus?.name || null,
   };
 }
 
@@ -58,15 +61,24 @@ async function register(req, res, next) {
       throw new AppError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, 400);
     }
 
+    // Registration is never rejected for an unmatched email domain - a
+    // student whose email doesn't match any active campus simply
+    // registers with no campus assigned, the same as teacher/admin
+    // accounts. Campus is a routing convenience (which problem statement
+    // pool a student draws from), not a registration gate.
+    const campus = await campusService.findActiveCampusByEmail(email);
+
     const user = await authService.registerStudent({
       name,
       email,
       password,
       urn: urn && urn.trim() ? urn.trim() : undefined,
+      campus: campus ? campus._id : null,
     });
     const token = authService.generateToken(user);
     setAuthCookie(res, token);
 
+    await user.populate("campus", "name");
     res.status(201).json({ user: toPublicUser(user) });
   } catch (error) {
     next(error);
@@ -85,6 +97,7 @@ async function login(req, res, next) {
     const token = authService.generateToken(user);
     setAuthCookie(res, token);
 
+    await user.populate("campus", "name");
     res.json({ user: toPublicUser(user) });
   } catch (error) {
     next(error);
@@ -96,8 +109,17 @@ function logout(req, res) {
   res.status(204).send();
 }
 
-function me(req, res) {
-  res.json({ user: toPublicUser(req.user) });
+// req.user (set by the auth middleware) intentionally keeps campus as a
+// raw ObjectId, since business logic elsewhere (e.g. problem statement
+// selection) compares/stores it directly. A separate populated fetch here
+// keeps that untouched while still surfacing the campus name for display.
+async function me(req, res, next) {
+  try {
+    const user = await User.findById(req.user._id).populate("campus", "name");
+    res.json({ user: toPublicUser(user) });
+  } catch (error) {
+    next(error);
+  }
 }
 
 module.exports = { register, login, logout, me };
