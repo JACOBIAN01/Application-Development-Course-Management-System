@@ -43,9 +43,11 @@ function SettingsPage() {
       .catch((err) => setLoadError(err.message));
   }, []);
 
-  if (user && user.role !== "admin") {
+  if (user && user.role !== "admin" && user.role !== "teacher") {
     return <Navigate to="/" replace />;
   }
+
+  const canEditFrequency = user?.role === "admin";
 
   async function handleSave(event) {
     event.preventDefault();
@@ -111,42 +113,44 @@ function SettingsPage() {
                 <p className="mt-1 text-xs text-ink-muted">{formatLastSweep(lastSweep)}</p>
               </div>
 
-              <form onSubmit={handleSave} className="mt-5">
-                <label htmlFor="syncFrequency" className="text-sm font-medium text-ink">
-                  Commit synchronization frequency
-                </label>
-                <select
-                  id="syncFrequency"
-                  value={selected}
-                  onChange={(event) => setSelected(event.target.value)}
-                  className="mt-2 block w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
-                >
-                  {availableFrequencies.map((frequency) => (
-                    <option key={frequency} value={frequency}>
-                      {FREQUENCY_LABELS[frequency] || frequency}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-2 text-xs text-ink-muted">
-                  This only controls which projects are considered "due" when a sync runs — it
-                  does not change how often syncing is triggered. The trigger itself (a GitHub
-                  Actions scheduled workflow) runs on its own fixed schedule and is not affected
-                  by changing this setting.
-                </p>
+              {canEditFrequency && (
+                <form onSubmit={handleSave} className="mt-5">
+                  <label htmlFor="syncFrequency" className="text-sm font-medium text-ink">
+                    Commit synchronization frequency
+                  </label>
+                  <select
+                    id="syncFrequency"
+                    value={selected}
+                    onChange={(event) => setSelected(event.target.value)}
+                    className="mt-2 block w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                  >
+                    {availableFrequencies.map((frequency) => (
+                      <option key={frequency} value={frequency}>
+                        {FREQUENCY_LABELS[frequency] || frequency}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-2 text-xs text-ink-muted">
+                    This only controls which projects are considered "due" when a sync runs — it
+                    does not change how often syncing is triggered. The trigger itself (a GitHub
+                    Actions scheduled workflow) runs on its own fixed schedule and is not affected
+                    by changing this setting.
+                  </p>
 
-                {saveError && <p className="mt-3 text-sm text-danger">{saveError}</p>}
-                {saveSuccess && (
-                  <p className="mt-3 text-sm text-success">Sync frequency updated successfully.</p>
-                )}
+                  {saveError && <p className="mt-3 text-sm text-danger">{saveError}</p>}
+                  {saveSuccess && (
+                    <p className="mt-3 text-sm text-success">Sync frequency updated successfully.</p>
+                  )}
 
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
-                >
-                  {saving ? "Saving..." : "Save"}
-                </button>
-              </form>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                  >
+                    {saving ? "Saving..." : "Save"}
+                  </button>
+                </form>
+              )}
 
               <div className="mt-5 border-t border-surface-border pt-5">
                 <p className="text-sm font-medium text-ink">Manual synchronization</p>

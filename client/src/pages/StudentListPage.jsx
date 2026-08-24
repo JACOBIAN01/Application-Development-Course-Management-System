@@ -44,14 +44,16 @@ function StudentListPage() {
     <div className="min-h-screen bg-surface-subtle">
       <AppHeader
         actions={
-          user?.role === "admin" && (
+          (user?.role === "admin" || user?.role === "teacher") && (
             <>
-              <Link
-                to="/admin/users"
-                className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
-              >
-                All Users
-              </Link>
+              {user?.role === "admin" && (
+                <Link
+                  to="/admin/users"
+                  className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
+                >
+                  All Users
+                </Link>
+              )}
               <Link
                 to="/admin/analytics"
                 className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
@@ -64,12 +66,14 @@ function StudentListPage() {
               >
                 Sync Settings
               </Link>
-              <Link
-                to="/admin/campuses"
-                className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
-              >
-                Campuses
-              </Link>
+              {user?.role === "admin" && (
+                <Link
+                  to="/admin/campuses"
+                  className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
+                >
+                  Campuses
+                </Link>
+              )}
             </>
           )
         }

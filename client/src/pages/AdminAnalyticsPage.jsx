@@ -197,7 +197,7 @@ function AdminAnalyticsPage() {
       .catch((err) => setError(err.message));
   }, []);
 
-  if (user && user.role !== "admin") {
+  if (user && user.role !== "admin" && user.role !== "teacher") {
     return <Navigate to="/" replace />;
   }
 
