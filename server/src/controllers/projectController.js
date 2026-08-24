@@ -30,7 +30,13 @@ function toPublicProject(project, commitCount) {
 }
 
 function toPublicStudent(student) {
-  return { id: student._id, name: student.name, email: student.email, urn: student.urn || null };
+  return {
+    id: student._id,
+    name: student.name,
+    email: student.email,
+    urn: student.urn || null,
+    campus: student.campus?.name || null,
+  };
 }
 
 async function listMyProjects(req, res, next) {
@@ -47,7 +53,7 @@ async function listMyProjects(req, res, next) {
 async function getProject(req, res, next) {
   try {
     const { project, commitCount } = await projectService.recalculateStatus(req.project);
-    await project.populate("student", "name email urn");
+    await project.populate({ path: "student", select: "name email urn campus", populate: { path: "campus", select: "name" } });
     res.json({ project: toPublicProject(project, commitCount), student: toPublicStudent(project.student) });
   } catch (error) {
     next(error);

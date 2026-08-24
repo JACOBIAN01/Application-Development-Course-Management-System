@@ -10,12 +10,18 @@ const { ROLES } = require("../constants");
 const MIN_PASSWORD_LENGTH = 8;
 
 function toPublicStudent(student) {
-  return { id: student._id, name: student.name, email: student.email, urn: student.urn || null };
+  return {
+    id: student._id,
+    name: student.name,
+    email: student.email,
+    urn: student.urn || null,
+    campus: student.campus?.name || null,
+  };
 }
 
 async function listStudents(req, res, next) {
   try {
-    const students = await User.find({ role: ROLES.STUDENT }).sort({ name: 1 });
+    const students = await User.find({ role: ROLES.STUDENT }).sort({ name: 1 }).populate("campus", "name");
     res.json({ students: students.map(toPublicStudent) });
   } catch (error) {
     next(error);
@@ -30,7 +36,7 @@ async function getStudentProjects(req, res, next) {
       throw new AppError("Student not found.", 404);
     }
 
-    const student = await User.findOne({ _id: studentId, role: ROLES.STUDENT });
+    const student = await User.findOne({ _id: studentId, role: ROLES.STUDENT }).populate("campus", "name");
     if (!student) {
       throw new AppError("Student not found.", 404);
     }
