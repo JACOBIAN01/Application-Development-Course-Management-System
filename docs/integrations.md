@@ -176,6 +176,22 @@ separate sheets, so nothing is hardcoded to one ID):
 - **`updateRange(spreadsheetId, range, values)`** → `spreadsheets.values.update`
   with `valueInputOption: "RAW"`.
 
+**Throttling and retry (all four functions, all three sheets):** Google
+enforces separate per-minute quotas for reads and writes. All calls are
+routed through one of two in-process `RateLimiter` queues (one for reads,
+one for writes; 50/minute each, conservative relative to Google's default
+60/minute-per-user), which release one call every `60000ms / maxPerMinute`
+regardless of how many arrive at once - the actual mechanism that keeps a
+burst (several registrations at once, a backfill script) under quota,
+rather than reacting after the fact. Each call is additionally wrapped in
+`withRetry`, which retries a retryable failure (HTTP 429/503, or a "quota
+exceeded" message) up to 4 times with exponential backoff and jitter
+before giving up. This was added after a real incident: a bulk backfill
+script hit the write quota mid-run, and because every write in this file
+is already best-effort (caught and logged, never thrown to the caller —
+see "Failure handling" below), the dropped writes failed completely
+silently until someone noticed a sheet was missing rows.
+
 ### Problem Statements
 
 **Service:** `server/src/services/problemStatementService.js`
@@ -227,8 +243,15 @@ it.
   together, one card per component — there's no separate dashboard card
   for viva marks any more), not something the backend needs to represent
   specially.
-- Marks are **read-only** through the application — there is no endpoint,
-  for any role, that writes to the Viva Marks sheet. Students cannot modify
+- **`ensureRosterRow({ urn, name })`** — called from
+  `authService.registerUser` for every new student **with a URN**, same
+  best-effort/idempotent convention as the Marks Portal roster row below
+  (appends only if no row exists yet for that URN; never fails
+  registration if the write fails). Only URN and name are written -
+  `viva1`/`viva2` are left blank for faculty to fill in later.
+- Beyond that one roster-creation write, marks themselves are
+  **read-only** through the application — there is no endpoint, for any
+  role, that writes viva scores to this sheet. Students cannot modify
   their own marks by any path.
 - **URN as the join key** was a deliberate decision (via `AskUserQuestion`
   in Phase 12): the viva sheet has no email column, so a `urn` field was
@@ -249,7 +272,7 @@ Unlike the other two sheets, this one is also **written to** by normal
 application flows, not just mirrored:
 
 - **`ensureRosterRow({ urn, name, email })`** — called from
-  `authService.registerStudent` for every new student **with a URN**
+  `authService.registerUser` for every new student **with a URN**
   (URN-less students have no key to write a row against, same reasoning
   as Viva Marks). Best-effort and idempotent: appends a new row only if
   one doesn't already exist for that URN; never fails registration if the
