@@ -21,6 +21,10 @@ function toProblemStatement(row, index) {
     sheetId,
     title,
     description: row[COLUMN.DESCRIPTION] || "",
+    // Informational only - a single global cell, last-writer-wins across
+    // campuses. Real exclusivity is per-campus and enforced in MongoDB
+    // (see projectService.selectProblemStatement); this is never used to
+    // decide whether a problem statement is available to pick.
     status: row[COLUMN.STATUS] || NOT_CHOSEN,
     rowNumber: index + 2, // data starts at row 2; header is row 1
   };
@@ -34,11 +38,6 @@ async function readAll() {
     throw new AppError("Unable to load problem statements right now. Please try again.", 502);
   }
   return rows.map(toProblemStatement).filter(Boolean);
-}
-
-async function listAvailable() {
-  const all = await readAll();
-  return all.filter((ps) => ps.status !== CHOSEN);
 }
 
 async function findBySheetId(sheetId) {
@@ -84,4 +83,4 @@ async function releaseChosen(previousSheetId) {
   }
 }
 
-module.exports = { listAvailable, findBySheetId, markChosen, releaseChosen, CHOSEN, NOT_CHOSEN };
+module.exports = { readAll, findBySheetId, markChosen, releaseChosen };

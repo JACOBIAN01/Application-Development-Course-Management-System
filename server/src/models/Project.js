@@ -25,6 +25,12 @@ const projectSchema = new mongoose.Schema(
       sheetId: { type: String, default: null },
       title: { type: String, default: null },
       description: { type: String, default: null },
+      // Snapshot of the selecting student's campus at selection time - not
+      // re-derived if that student's own campus is later reassigned. This
+      // is what makes a problem statement exclusive per campus rather than
+      // globally (see the compound index below), and is treated as
+      // immutable historical evidence, like the rest of this snapshot.
+      campus: { type: mongoose.Schema.Types.ObjectId, ref: "Campus", default: null },
       selectedAt: { type: Date, default: null },
       // Null until the student's one allowed change (after the initial
       // selection) has been used. Set once, never cleared.
@@ -53,10 +59,12 @@ const projectSchema = new mongoose.Schema(
 // A student has exactly one project per type (Major, Minor 1-3).
 projectSchema.index({ student: 1, type: 1 }, { unique: true });
 
-// A problem statement is exclusive to one project. Partial index so the
-// countless not-yet-selected projects (sheetId: null) don't collide.
+// A problem statement is exclusive to one project per campus - the same
+// sheet row may be held by one project per campus at a time, but not
+// twice within the same campus. Partial index so the countless
+// not-yet-selected projects (sheetId: null) don't collide.
 projectSchema.index(
-  { "problemStatement.sheetId": 1 },
+  { "problemStatement.sheetId": 1, "problemStatement.campus": 1 },
   { unique: true, partialFilterExpression: { "problemStatement.sheetId": { $type: "string" } } }
 );
 

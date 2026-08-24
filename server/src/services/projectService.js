@@ -66,6 +66,13 @@ async function recalculateStatus(project) {
 // A student may select a problem statement, then change that selection
 // exactly once (problemStatement.changedAt tracks whether that one change
 // has been used). A further attempt after that is rejected.
+//
+// Exclusivity is per-campus, not global: the Google Sheet's own
+// STATUS/URN columns are a single global cell and can't represent "chosen
+// by campus A but not campus B", so they are not used to gate selection
+// here (only as a best-effort informational mirror via markChosen /
+// releaseChosen below). Mongo's compound (sheetId, campus) unique index is
+// the real, authoritative lock.
 async function selectProblemStatement(project, sheetId, student) {
   const isChange = Boolean(project.problemStatement?.sheetId);
 
@@ -77,7 +84,12 @@ async function selectProblemStatement(project, sheetId, student) {
   }
 
   const problemStatement = await problemStatementService.findBySheetId(sheetId);
-  if (problemStatement.status === problemStatementService.CHOSEN) {
+
+  const alreadyTakenInCampus = await Project.exists({
+    "problemStatement.sheetId": sheetId,
+    "problemStatement.campus": student.campus,
+  });
+  if (alreadyTakenInCampus) {
     throw new AppError("This problem statement has already been selected by another student.", 409);
   }
 
@@ -87,6 +99,7 @@ async function selectProblemStatement(project, sheetId, student) {
     sheetId: problemStatement.sheetId,
     title: problemStatement.title,
     description: problemStatement.description,
+    campus: student.campus,
     selectedAt: new Date(),
     changedAt: isChange ? new Date() : null,
   };
@@ -94,9 +107,10 @@ async function selectProblemStatement(project, sheetId, student) {
   try {
     await project.save();
   } catch (error) {
-    // The partial unique index on problemStatement.sheetId is the real
-    // concurrency guard: two students racing on the same sheet row can both
-    // pass the check above, but only one save() here can win.
+    // The compound partial unique index on (problemStatement.sheetId,
+    // problemStatement.campus) is the real concurrency guard: two students
+    // from the same campus racing on the same sheet row can both pass the
+    // check above, but only one save() here can win.
     if (error.code === 11000) {
       throw new AppError("This problem statement has already been selected by another student.", 409);
     }
@@ -219,6 +233,7 @@ async function resetProject(project, student) {
         sheetId: null,
         title: null,
         description: null,
+        campus: null,
         selectedAt: null,
         changedAt: null,
       };
@@ -244,6 +259,17 @@ async function resetProject(project, student) {
   return { project, commitCount: 0 };
 }
 
+// Which sheetIds are currently held by projects belonging to the given
+// campus. Used to compute a campus-scoped "available problem statements"
+// list, since the Sheet's own STATUS column is global and can't represent
+// per-campus exclusivity (see selectProblemStatement above).
+async function getChosenSheetIdsForCampus(campusId) {
+  return Project.find({
+    "problemStatement.campus": campusId,
+    "problemStatement.sheetId": { $type: "string" },
+  }).distinct("problemStatement.sheetId");
+}
+
 async function listStudentProjects(studentId) {
   await ensureStudentProjects(studentId);
 
@@ -266,4 +292,5 @@ module.exports = {
   clearRepository,
   resetProject,
   listStudentProjects,
+  getChosenSheetIdsForCampus,
 };
