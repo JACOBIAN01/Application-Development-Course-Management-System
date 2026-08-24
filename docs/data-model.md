@@ -48,7 +48,7 @@ statements — see below.
 | `name` | String | required, trimmed |
 | `email` | String | required, unique, lowercase, trimmed |
 | `passwordHash` | String | required; bcrypt, 10 salt rounds |
-| `role` | String enum | `student` \| `teacher` \| `admin`, required |
+| `role` | String enum | `student` \| `teacher` \| `admin`, required. `teacher` is displayed as "Instructor" in the UI (display-only relabel, no schema change) - registrants with an `@newtonschool.co` email get this role automatically instead of `student`. Role is decided once at registration and never re-evaluated (e.g. a student editing their own email never changes their role) |
 | `urn` | String | trimmed; required at the registration boundary only for `@adypu.edu.in` emails (not schema-wide) — optional for every other student, and absent for teacher/admin accounts |
 | `campus` | ObjectId ref `Campus` \| null | auto-derived at registration from the student's email domain against active campuses; left `null` if no active campus matches (registration is never rejected for this - see `docs/product-requirements.md` §5a). Also `null` for teacher/admin accounts, which aren't scoped to a campus |
 

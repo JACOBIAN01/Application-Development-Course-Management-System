@@ -39,9 +39,12 @@ Students cannot:
 - Access another student's projects
 - Modify project ownership
 
-### Teacher / Faculty
+### Teacher / Faculty ("Instructor")
 
-Teachers can:
+Displayed in the UI as "Instructor" (the stored role value remains
+`teacher` - this is a display-only relabel, not a new role).
+
+Teachers/Instructors can:
 
 - View student projects
 - View selected problem statements
@@ -50,6 +53,18 @@ Teachers can:
 - View captured commits
 - Inspect code changes
 - Evaluate student progress
+- View course-wide analytics
+- Trigger a manual GitHub sync ("Sync Now")
+
+Teachers/Instructors cannot:
+
+- View or manage campuses
+- View the full Users list
+- Edit the automatic sync frequency
+- Perform any other write/destructive action (reset a student's password, remove a student, clear/reset a project) - these remain Administrator-only
+
+Registrants with an `@newtonschool.co` email are automatically registered
+as Teacher/Instructor instead of Student (see §27).
 
 ### Administrator
 
@@ -150,6 +165,12 @@ exclusivity (§5). It does **not** restrict teacher/administrator visibility
 — teachers and admins continue to see all students and projects across
 every campus (§18, §19). Wherever a student's identity is shown to staff,
 their campus is displayed alongside it.
+
+A student can edit their own email from their Profile page. If they have
+no campus, a warning is shown in the top navigation prompting them to
+update their email to their official campus email. Editing email
+re-derives campus the same way registration does, but **never** changes
+the student's role — role is decided once, at registration.
 
 ---
 
@@ -657,6 +678,9 @@ Environment variables should be used for sensitive configuration.
 16. Problem statement selection is exclusive per campus, not globally — the same problem statement may be held by one student in each campus at a time.
 17. Teacher/administrator visibility is not scoped by campus.
 18. An admin-designated "Shared" problem statement may be selected by unlimited students and is restricted to Minor Projects.
+19. A registrant with an `@newtonschool.co` email is automatically registered as Teacher/Instructor instead of Student; this is decided once, at registration.
+20. A student may edit their own email; doing so re-derives their campus but never changes their role.
+21. Teacher/Instructor access is read-only except for triggering a manual GitHub sync ("Sync Now"); editing sync frequency, managing campuses, and viewing the full Users list remain Administrator-only.
 
 ---
 
