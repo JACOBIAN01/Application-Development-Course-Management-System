@@ -90,7 +90,7 @@ function RegisterPage() {
               className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
             <p className="mt-1 text-xs text-ink-muted">
-              Required for @{URN_REQUIRED_EMAIL_DOMAIN} email addresses. Optional otherwise.
+              Required for university email ID addresses. Optional otherwise.
             </p>
           </div>
 
@@ -134,8 +134,8 @@ function RegisterPage() {
         <Modal onClose={() => setShowUrnRequiredModal(false)} ariaLabel="URN Number Required">
           <h2 className="text-base font-semibold text-ink">URN Number Required</h2>
           <p className="mt-2 text-sm text-ink-muted">
-            A URN Number is required for @{URN_REQUIRED_EMAIL_DOMAIN} email addresses. Please enter
-            your URN Number to continue.
+            A URN Number is required for university email ID addresses. Please enter your URN
+            Number to continue.
           </p>
           <button
             onClick={() => setShowUrnRequiredModal(false)}
