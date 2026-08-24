@@ -5,6 +5,7 @@ const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
 const projectService = require("./projectService");
 const marksPortalService = require("./marksPortalService");
+const vivaService = require("./vivaService");
 
 const SALT_ROUNDS = 10;
 const TOKEN_EXPIRY = "7d";
@@ -41,6 +42,7 @@ async function registerUser({ name, email, password, urn, campus, role }) {
   if (role === ROLES.STUDENT) {
     await projectService.ensureStudentProjects(user._id);
     await marksPortalService.ensureRosterRow({ urn: user.urn, name: user.name, email: user.email });
+    await vivaService.ensureRosterRow({ urn: user.urn, name: user.name });
   }
 
   return user;
