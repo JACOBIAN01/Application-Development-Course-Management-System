@@ -1,5 +1,6 @@
 import { useAuth } from "../context/AuthContext";
 import RoleBadge from "./RoleBadge";
+import CampusBadge from "./CampusBadge";
 
 function AppHeader({ back, actions }) {
   const { user, logout } = useAuth();
@@ -18,6 +19,7 @@ function AppHeader({ back, actions }) {
                   {user?.name} · {user?.email}
                 </span>
                 <RoleBadge role={user?.role} />
+                <CampusBadge campus={user?.campus} />
               </p>
             </>
           )}

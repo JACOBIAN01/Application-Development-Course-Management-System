@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { listUsers } from "../api/users";
 import AppHeader from "../components/AppHeader";
 import RoleBadge from "../components/RoleBadge";
+import CampusBadge from "../components/CampusBadge";
 
 function UserListPage() {
   const navigate = useNavigate();
@@ -55,7 +56,12 @@ function UserListPage() {
               <tbody>
                 {users.map((u) => (
                   <tr key={u.id} className="border-b border-surface-border last:border-0">
-                    <td className="px-4 py-3 text-ink">{u.name}</td>
+                    <td className="px-4 py-3 text-ink">
+                      <div className="flex items-center gap-2">
+                        {u.name}
+                        <CampusBadge campus={u.campus} />
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-ink-muted">{u.email}</td>
                     <td className="px-4 py-3">
                       <RoleBadge role={u.role} />

@@ -5,6 +5,7 @@ import AppHeader from "../components/AppHeader";
 import StatusBadge from "../components/StatusBadge";
 import Timeline from "../components/Timeline";
 import CommitDetailModal from "../components/CommitDetailModal";
+import CampusBadge from "../components/CampusBadge";
 
 function ProjectDetailPage() {
   const { projectId } = useParams();
@@ -56,7 +57,10 @@ function ProjectDetailPage() {
             {student && (
               <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
                 <h2 className="text-sm font-semibold text-ink">Student</h2>
-                <p className="mt-2 text-sm font-medium text-ink">{student.name}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <p className="text-sm font-medium text-ink">{student.name}</p>
+                  <CampusBadge campus={student.campus} />
+                </div>
                 <p className="mt-1 text-xs text-ink-muted">
                   {student.email} · URN {student.urn || "—"}
                 </p>

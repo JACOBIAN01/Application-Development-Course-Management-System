@@ -4,6 +4,7 @@ import { getMyMarks } from "../api/marks";
 import { getMyVivaMarks } from "../api/viva";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
+import CampusBadge from "../components/CampusBadge";
 
 const PROJECT_MARK_ROWS = [
   { key: "majorProject", label: "Major Project", max: 15 },
@@ -71,7 +72,10 @@ function MarksPortalPage() {
 
         <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Student</p>
-          <p className="mt-2 text-sm font-medium text-ink">{user?.name}</p>
+          <div className="mt-2 flex items-center gap-2">
+            <p className="text-sm font-medium text-ink">{user?.name}</p>
+            <CampusBadge campus={user?.campus} />
+          </div>
           <p className="mt-0.5 text-xs text-ink-muted">{user?.email}</p>
         </section>
 

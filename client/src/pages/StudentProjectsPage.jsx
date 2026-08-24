@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import ProjectCard from "../components/ProjectCard";
 import TypedConfirmModal from "../components/TypedConfirmModal";
+import CampusBadge from "../components/CampusBadge";
 
 function StudentProjectsPage() {
   const { studentId } = useParams();
@@ -54,7 +55,10 @@ function StudentProjectsPage() {
 
         {data && (
           <>
-            <h1 className="text-xl font-semibold text-ink">{data.student.name}</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-semibold text-ink">{data.student.name}</h1>
+              <CampusBadge campus={data.student.campus} />
+            </div>
             <p className="mt-1 text-sm text-ink-muted">
               {data.student.email} · URN {data.student.urn || "—"}
             </p>

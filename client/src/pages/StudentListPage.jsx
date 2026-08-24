@@ -5,6 +5,7 @@ import { listStudents, removeStudent, resetStudentPassword } from "../api/studen
 import AppHeader from "../components/AppHeader";
 import Modal from "../components/Modal";
 import TypedConfirmModal from "../components/TypedConfirmModal";
+import CampusBadge from "../components/CampusBadge";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -63,6 +64,12 @@ function StudentListPage() {
               >
                 Sync Settings
               </Link>
+              <Link
+                to="/admin/campuses"
+                className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
+              >
+                Campuses
+              </Link>
             </>
           )
         }
@@ -90,7 +97,12 @@ function StudentListPage() {
               <tbody>
                 {students.map((student) => (
                   <tr key={student.id} className="border-b border-surface-border last:border-0">
-                    <td className="px-4 py-3 text-ink">{student.name}</td>
+                    <td className="px-4 py-3 text-ink">
+                      <div className="flex items-center gap-2">
+                        {student.name}
+                        <CampusBadge campus={student.campus} />
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-ink-muted">{student.email}</td>
                     <td className="px-4 py-3 text-ink-muted">{student.urn || "—"}</td>
                     <td className="px-4 py-3 text-right">
