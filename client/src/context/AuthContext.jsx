@@ -32,8 +32,14 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const updateEmail = useCallback(async (email) => {
+    const data = await authApi.updateEmail(email);
+    setUser(data.user);
+    return data.user;
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateEmail }}>
       {children}
     </AuthContext.Provider>
   );

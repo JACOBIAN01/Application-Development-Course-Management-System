@@ -12,6 +12,7 @@ import AdminAnalyticsPage from "./pages/AdminAnalyticsPage";
 import MarksPortalPage from "./pages/MarksPortalPage";
 import UserListPage from "./pages/UserListPage";
 import CampusListPage from "./pages/CampusListPage";
+import ProfilePage from "./pages/ProfilePage";
 
 function App() {
   return (
@@ -94,6 +95,14 @@ function App() {
           element={
             <ProtectedRoute>
               <MarksPortalPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
             </ProtectedRoute>
           }
         />

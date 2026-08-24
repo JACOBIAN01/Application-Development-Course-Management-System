@@ -21,3 +21,10 @@ export function logout() {
 export function getMe() {
   return request("/auth/me");
 }
+
+export function updateEmail(email) {
+  return request("/auth/email", {
+    method: "PUT",
+    body: JSON.stringify({ email }),
+  });
+}
