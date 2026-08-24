@@ -120,6 +120,13 @@ not allowed.
 problem statement may be selected independently by one student from each
 campus at a time, but not twice within the same campus. See §5a.
 
+**Exception: "Shared" problem statements.** An admin may designate a
+specific problem statement as `Shared` (via the sheet's `STATUS` column).
+A shared problem statement can be selected by any number of students at
+once — no exclusivity applies, per campus or otherwise. Shared problem
+statements are restricted to Minor Projects (Terminal/Desktop/Mobile
+Application) and cannot be selected for a Major Project.
+
 Problem statement selection must be enforced by the backend.
 
 ---
@@ -649,6 +656,7 @@ Environment variables should be used for sensitive configuration.
 15. A student is auto-assigned to a campus by email domain at registration; if no active campus matches, registration still succeeds with no campus assigned.
 16. Problem statement selection is exclusive per campus, not globally — the same problem statement may be held by one student in each campus at a time.
 17. Teacher/administrator visibility is not scoped by campus.
+18. An admin-designated "Shared" problem statement may be selected by unlimited students and is restricted to Minor Projects.
 
 ---
 

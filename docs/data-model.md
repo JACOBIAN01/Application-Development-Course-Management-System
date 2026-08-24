@@ -73,6 +73,7 @@ Sheet (Phase 12) — the sheet has no email column to join on, only URN.
 | `problemStatement.title` | String \| null | snapshot at selection time |
 | `problemStatement.description` | String \| null | snapshot at selection time |
 | `problemStatement.campus` | ObjectId ref `Campus` \| null | snapshot of the selecting student's campus at selection time — frozen, not re-derived if that student's own campus is later reassigned; this is what makes a problem statement exclusive per campus rather than globally |
+| `problemStatement.shared` | Boolean | default `false`; snapshot of whether this was an admin-designated "Shared" problem statement (sheet `STATUS` = `Shared`) at selection time — selectable by unlimited students, exempted from the exclusivity index below, restricted to Minor Project types at the selection boundary |
 | `problemStatement.selectedAt` | Date \| null | |
 | `problemStatement.changedAt` | Date \| null | null until the student's one allowed change (after the initial selection) has been used; set once, never cleared |
 | `repository.url` | String \| null | canonical `https://github.com/{owner}/{name}` |
@@ -97,11 +98,14 @@ call for a page load.
 **Indexes:**
 - `(student, type)` unique — a student has exactly one project per type.
 - `(problemStatement.sheetId, problemStatement.campus)` unique, **partial**
-  (`$type: "string"` filter on `sheetId`) — a problem statement is exclusive
-  to one project *per campus* (the same sheet row may be held by one project
-  in each campus at a time, but not twice within the same campus); the
-  partial filter lets the many not-yet-selected projects (`sheetId: null`)
-  coexist without colliding on the index. This compound index is the real,
+  (`$type: "string"` filter on `sheetId`, plus `problemStatement.shared` not
+  `true`) — a problem statement is exclusive to one project *per campus*
+  (the same sheet row may be held by one project in each campus at a time,
+  but not twice within the same campus); the partial filter lets the many
+  not-yet-selected projects (`sheetId: null`) coexist without colliding on
+  the index, and excludes admin-designated "Shared" problem statements
+  entirely, since those are meant to be held by unlimited projects at once.
+  This compound index is the real,
   authoritative concurrency guard for selection — see
   `projectService.selectProblemStatement`. The Problem Statements Google
   Sheet's own `STATUS`/`URN` columns are a single global cell per row and
