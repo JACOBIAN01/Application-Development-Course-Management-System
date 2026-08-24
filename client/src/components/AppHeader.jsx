@@ -1,9 +1,11 @@
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import RoleBadge from "./RoleBadge";
 import CampusBadge from "./CampusBadge";
 
 function AppHeader({ back, actions }) {
   const { user, logout } = useAuth();
+  const needsCampusEmail = user?.role === "student" && !user?.campus;
 
   return (
     <header className="border-b border-surface-border bg-white">
@@ -34,6 +36,17 @@ function AppHeader({ back, actions }) {
           </button>
         </div>
       </div>
+
+      {needsCampusEmail && (
+        <div className="border-t border-warning/30 bg-warning/10 px-6 py-2">
+          <p className="mx-auto flex max-w-5xl items-center justify-center gap-2 text-xs font-medium text-warning">
+            Please edit your email to your official campus email.
+            <Link to="/profile" className="underline hover:no-underline">
+              Update Email
+            </Link>
+          </p>
+        </div>
+      )}
     </header>
   );
 }
