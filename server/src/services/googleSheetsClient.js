@@ -17,34 +17,130 @@ function getSheetsClient() {
   return sheetsClient;
 }
 
+// Google enforces separate per-minute quotas for reads and writes. Every
+// call funnels through one of these two queues, which release one call
+// every `intervalMs` regardless of how many arrive at once - this is what
+// actually keeps us under quota during a burst (several registrations at
+// once, a backfill script, etc.), rather than reacting after the fact.
+class RateLimiter {
+  constructor(maxPerMinute) {
+    this.intervalMs = 60000 / maxPerMinute;
+    this.queue = [];
+    this.draining = false;
+  }
+
+  schedule(fn) {
+    return new Promise((resolve, reject) => {
+      this.queue.push({ fn, resolve, reject });
+      this._startDraining();
+    });
+  }
+
+  _startDraining() {
+    if (this.draining) {
+      return;
+    }
+    this.draining = true;
+    this._runNext();
+  }
+
+  _runNext() {
+    const job = this.queue.shift();
+    if (!job) {
+      this.draining = false;
+      return;
+    }
+
+    Promise.resolve()
+      .then(job.fn)
+      .then(job.resolve, job.reject)
+      .finally(() => {
+        setTimeout(() => this._runNext(), this.intervalMs);
+      });
+  }
+}
+
+// Conservative relative to Google's default 60/minute-per-user quota,
+// leaving headroom for anything else sharing it (manual sheet edits,
+// Apps Script triggers).
+const MAX_READS_PER_MINUTE = 50;
+const MAX_WRITES_PER_MINUTE = 50;
+
+const readLimiter = new RateLimiter(MAX_READS_PER_MINUTE);
+const writeLimiter = new RateLimiter(MAX_WRITES_PER_MINUTE);
+
+const RETRY_MAX_ATTEMPTS = 4;
+const RETRY_BASE_DELAY_MS = 1000;
+
+function isRetryableError(error) {
+  const status = error?.code || error?.response?.status;
+  return status === 429 || status === 503 || /quota exceeded/i.test(error?.message || "");
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Throttling (the rate limiters above) keeps us under quota in the common
+// case; this catches what still slips through (e.g. quota shared with
+// something outside our own limiters, like a manual edit or an Apps
+// Script trigger) rather than failing on the first transient error.
+async function withRetry(fn) {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fn();
+    } catch (error) {
+      attempt += 1;
+      if (!isRetryableError(error) || attempt >= RETRY_MAX_ATTEMPTS) {
+        throw error;
+      }
+      const delay = RETRY_BASE_DELAY_MS * 2 ** (attempt - 1) + Math.random() * 250;
+      await sleep(delay);
+    }
+  }
+}
+
 async function readRange(spreadsheetId, range) {
-  const sheets = getSheetsClient();
-  const response = await sheets.spreadsheets.values.get({ spreadsheetId, range });
-  return response.data.values || [];
+  return readLimiter.schedule(() =>
+    withRetry(async () => {
+      const sheets = getSheetsClient();
+      const response = await sheets.spreadsheets.values.get({ spreadsheetId, range });
+      return response.data.values || [];
+    })
+  );
 }
 
 async function updateRange(spreadsheetId, range, values) {
-  const sheets = getSheetsClient();
-  await sheets.spreadsheets.values.update({
-    spreadsheetId,
-    range,
-    valueInputOption: "RAW",
-    requestBody: { values },
-  });
+  return writeLimiter.schedule(() =>
+    withRetry(async () => {
+      const sheets = getSheetsClient();
+      await sheets.spreadsheets.values.update({
+        spreadsheetId,
+        range,
+        valueInputOption: "RAW",
+        requestBody: { values },
+      });
+    })
+  );
 }
 
 // Appends after the last row with data in the range, rather than
 // overwriting a specific row - used for adding a brand-new roster row
 // where the target row number isn't known in advance.
 async function appendRow(spreadsheetId, range, values) {
-  const sheets = getSheetsClient();
-  await sheets.spreadsheets.values.append({
-    spreadsheetId,
-    range,
-    valueInputOption: "RAW",
-    insertDataOption: "INSERT_ROWS",
-    requestBody: { values },
-  });
+  return writeLimiter.schedule(() =>
+    withRetry(async () => {
+      const sheets = getSheetsClient();
+      await sheets.spreadsheets.values.append({
+        spreadsheetId,
+        range,
+        valueInputOption: "RAW",
+        insertDataOption: "INSERT_ROWS",
+        requestBody: { values },
+      });
+    })
+  );
 }
 
 // Blanks out cells in the given range without deleting the row/shifting
@@ -52,8 +148,12 @@ async function appendRow(spreadsheetId, range, values) {
 // (used by admin cleanup actions) without the risk of a real row
 // deletion shifting other rows' indexes out from under a concurrent read.
 async function clearRange(spreadsheetId, range) {
-  const sheets = getSheetsClient();
-  await sheets.spreadsheets.values.clear({ spreadsheetId, range });
+  return writeLimiter.schedule(() =>
+    withRetry(async () => {
+      const sheets = getSheetsClient();
+      await sheets.spreadsheets.values.clear({ spreadsheetId, range });
+    })
+  );
 }
 
 module.exports = { readRange, updateRange, appendRow, clearRange };
