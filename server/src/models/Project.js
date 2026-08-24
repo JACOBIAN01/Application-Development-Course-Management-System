@@ -31,6 +31,12 @@ const projectSchema = new mongoose.Schema(
       // globally (see the compound index below), and is treated as
       // immutable historical evidence, like the rest of this snapshot.
       campus: { type: mongoose.Schema.Types.ObjectId, ref: "Campus", default: null },
+      // Snapshot of whether this was an admin-designated "Shared" problem
+      // statement at selection time (see problemStatementService.SHARED) -
+      // selectable by unlimited students, exempted from the exclusivity
+      // index below. Restricted to Minor Project types at the selection
+      // boundary (projectService.selectProblemStatement).
+      shared: { type: Boolean, default: false },
       selectedAt: { type: Date, default: null },
       // Null until the student's one allowed change (after the initial
       // selection) has been used. Set once, never cleared.
@@ -62,10 +68,21 @@ projectSchema.index({ student: 1, type: 1 }, { unique: true });
 // A problem statement is exclusive to one project per campus - the same
 // sheet row may be held by one project per campus at a time, but not
 // twice within the same campus. Partial index so the countless
-// not-yet-selected projects (sheetId: null) don't collide.
+// not-yet-selected projects (sheetId: null) don't collide, and so that
+// admin-designated "Shared" problem statements (unlimited picks) are
+// excluded from the index entirely rather than colliding with each other.
 projectSchema.index(
   { "problemStatement.sheetId": 1, "problemStatement.campus": 1 },
-  { unique: true, partialFilterExpression: { "problemStatement.sheetId": { $type: "string" } } }
+  {
+    unique: true,
+    // $ne isn't allowed in a partial index filter - $eq: false is the
+    // supported equivalent, given `shared` always has an explicit boolean
+    // value (schema default false, backfilled onto pre-existing records).
+    partialFilterExpression: {
+      "problemStatement.sheetId": { $type: "string" },
+      "problemStatement.shared": { $eq: false },
+    },
+  }
 );
 
 module.exports = mongoose.model("Project", projectSchema);

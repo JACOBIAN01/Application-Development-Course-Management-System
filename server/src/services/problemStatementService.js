@@ -8,6 +8,10 @@ const SPREADSHEET_ID = process.env.GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID;
 const COLUMN = { PS_NUMBER: 0, TITLE: 1, DESCRIPTION: 2, STATUS: 3, URN: 4 };
 const CHOSEN = "Chosen";
 const NOT_CHOSEN = "Not Chosen";
+// Admin-set, manual designation (not written by the app) marking a problem
+// statement as unlimited - selectable by any number of students at once,
+// bypassing per-campus exclusivity entirely. See projectService.selectProblemStatement.
+const SHARED = "Shared";
 
 function toProblemStatement(row, index) {
   const sheetId = row[COLUMN.PS_NUMBER];
@@ -21,10 +25,11 @@ function toProblemStatement(row, index) {
     sheetId,
     title,
     description: row[COLUMN.DESCRIPTION] || "",
-    // Informational only - a single global cell, last-writer-wins across
-    // campuses. Real exclusivity is per-campus and enforced in MongoDB
-    // (see projectService.selectProblemStatement); this is never used to
-    // decide whether a problem statement is available to pick.
+    // Mostly informational (a single global cell, last-writer-wins across
+    // campuses - real exclusivity is per-campus and enforced in MongoDB,
+    // see projectService.selectProblemStatement). The one value that IS
+    // authoritative is "Shared": an admin sets it manually to mark a row
+    // as unlimited, and the app never overwrites it with Chosen/Not Chosen.
     status: row[COLUMN.STATUS] || NOT_CHOSEN,
     rowNumber: index + 2, // data starts at row 2; header is row 1
   };
@@ -83,4 +88,4 @@ async function releaseChosen(previousSheetId) {
   }
 }
 
-module.exports = { readAll, findBySheetId, markChosen, releaseChosen };
+module.exports = { readAll, findBySheetId, markChosen, releaseChosen, SHARED };

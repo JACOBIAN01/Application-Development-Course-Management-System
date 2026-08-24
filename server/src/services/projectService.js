@@ -84,22 +84,35 @@ async function selectProblemStatement(project, sheetId, student) {
   }
 
   const problemStatement = await problemStatementService.findBySheetId(sheetId);
+  const isShared = problemStatement.status === problemStatementService.SHARED;
 
-  const alreadyTakenInCampus = await Project.exists({
-    "problemStatement.sheetId": sheetId,
-    "problemStatement.campus": student.campus,
-  });
-  if (alreadyTakenInCampus) {
-    throw new AppError("This problem statement has already been selected by another student.", 409);
+  if (isShared && project.type === PROJECT_TYPES.MAJOR_PROJECT) {
+    throw new AppError("This problem statement is only available for Minor Projects.", 400);
+  }
+
+  // Shared problem statements are admin-designated as unlimited - any
+  // number of students may hold one at once, so exclusivity is skipped
+  // entirely (see the partial unique index on Project for the matching
+  // exemption).
+  if (!isShared) {
+    const alreadyTakenInCampus = await Project.exists({
+      "problemStatement.sheetId": sheetId,
+      "problemStatement.campus": student.campus,
+    });
+    if (alreadyTakenInCampus) {
+      throw new AppError("This problem statement has already been selected by another student.", 409);
+    }
   }
 
   const previousSheetId = project.problemStatement?.sheetId || null;
+  const previousWasShared = Boolean(project.problemStatement?.shared);
 
   project.problemStatement = {
     sheetId: problemStatement.sheetId,
     title: problemStatement.title,
     description: problemStatement.description,
     campus: student.campus,
+    shared: isShared,
     selectedAt: new Date(),
     changedAt: isChange ? new Date() : null,
   };
@@ -110,7 +123,8 @@ async function selectProblemStatement(project, sheetId, student) {
     // The compound partial unique index on (problemStatement.sheetId,
     // problemStatement.campus) is the real concurrency guard: two students
     // from the same campus racing on the same sheet row can both pass the
-    // check above, but only one save() here can win.
+    // check above, but only one save() here can win. Shared picks are
+    // excluded from that index entirely, so this can't fire for them.
     if (error.code === 11000) {
       throw new AppError("This problem statement has already been selected by another student.", 409);
     }
@@ -118,11 +132,14 @@ async function selectProblemStatement(project, sheetId, student) {
   }
 
   // Free up the previously chosen row for other students before claiming
-  // the new one - best-effort, same rationale as markChosen below.
-  if (previousSheetId) {
+  // the new one - best-effort, same rationale as markChosen below. Shared
+  // rows were never locked, so there's nothing to release/mark for them.
+  if (previousSheetId && !previousWasShared) {
     await problemStatementService.releaseChosen(previousSheetId);
   }
-  await problemStatementService.markChosen(problemStatement, student.email);
+  if (!isShared) {
+    await problemStatementService.markChosen(problemStatement, student.email);
+  }
 
   return recalculateStatus(project);
 }
@@ -221,6 +238,7 @@ async function clearRepository(project, student) {
 // explicit admin wipe of the whole project.
 async function resetProject(project, student) {
   const previousSheetId = project.problemStatement?.sheetId || null;
+  const previousWasShared = Boolean(project.problemStatement?.shared);
   let deletedCount = 0;
 
   const session = await mongoose.startSession();
@@ -234,6 +252,7 @@ async function resetProject(project, student) {
         title: null,
         description: null,
         campus: null,
+        shared: false,
         selectedAt: null,
         changedAt: null,
       };
@@ -249,7 +268,7 @@ async function resetProject(project, student) {
 
   console.log(`Admin reset project ${project._id}: deleted ${deletedCount} commit(s).`);
 
-  if (previousSheetId) {
+  if (previousSheetId && !previousWasShared) {
     await problemStatementService.releaseChosen(previousSheetId);
   }
   if (student.urn) {
@@ -262,11 +281,14 @@ async function resetProject(project, student) {
 // Which sheetIds are currently held by projects belonging to the given
 // campus. Used to compute a campus-scoped "available problem statements"
 // list, since the Sheet's own STATUS column is global and can't represent
-// per-campus exclusivity (see selectProblemStatement above).
+// per-campus exclusivity (see selectProblemStatement above). Shared
+// problem statements are excluded - they're unlimited, so they should
+// never disappear from anyone's list no matter how many have picked them.
 async function getChosenSheetIdsForCampus(campusId) {
   return Project.find({
     "problemStatement.campus": campusId,
     "problemStatement.sheetId": { $type: "string" },
+    "problemStatement.shared": { $ne: true },
   }).distinct("problemStatement.sheetId");
 }
 
