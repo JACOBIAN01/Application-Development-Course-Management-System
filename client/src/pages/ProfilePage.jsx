@@ -1,30 +1,45 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { listProjects } from "../api/projects";
+import { getMyMarks } from "../api/marks";
+import { getMyVivaMarks } from "../api/viva";
+import { GRAND_TOTAL_MAX, formatMark, computeGrandTotal } from "../utils/marks";
 import AppHeader from "../components/AppHeader";
+import RoleBadge from "../components/RoleBadge";
+import CampusBadge from "../components/CampusBadge";
+import EmailEditModal from "../components/EmailEditModal";
 
 function ProfilePage() {
   const navigate = useNavigate();
-  const { user, updateEmail } = useAuth();
-  const [email, setEmail] = useState(user?.email || "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(false);
+  const { user } = useAuth();
+  const isStudent = user?.role === "student";
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    setSaving(true);
-    setError(null);
-    setSuccess(false);
-    try {
-      await updateEmail(email.trim());
-      setSuccess(true);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [projects, setProjects] = useState(null);
+  const [projectsError, setProjectsError] = useState(null);
+  const [marks, setMarks] = useState(null);
+  const [viva, setViva] = useState(null);
+  const [marksError, setMarksError] = useState(null);
+
+  useEffect(() => {
+    if (!isStudent) {
+      return;
     }
-  }
+
+    listProjects()
+      .then((data) => setProjects(data.projects))
+      .catch((err) => setProjectsError(err.message));
+
+    Promise.all([getMyMarks(), getMyVivaMarks()])
+      .then(([marksData, vivaData]) => {
+        setMarks(marksData.marks);
+        setViva(vivaData.viva);
+      })
+      .catch((err) => setMarksError(err.message));
+  }, [isStudent]);
+
+  const grandTotal = computeGrandTotal(marks, viva);
 
   return (
     <div className="min-h-screen bg-surface-subtle">
@@ -37,42 +52,88 @@ function ProfilePage() {
       />
 
       <main className="mx-auto max-w-2xl px-6 py-8">
-        <h1 className="text-lg font-semibold text-ink">Profile</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          {user?.role === "student"
-            ? "If your email doesn't match your official campus email, you won't be assigned a campus. Update it below to fix that."
-            : "Update your account email."}
-        </p>
+        <div className="space-y-8">
+          <section className="rounded-md border border-surface-border bg-white p-6">
+            <h1 className="text-xl font-semibold text-ink">{user?.name}</h1>
+            <p className="mt-1 text-sm text-ink-muted">{user?.email}</p>
 
-        <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-ink">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-              />
+            <div className="mt-4 flex items-center gap-2">
+              <RoleBadge role={user?.role} />
+              {isStudent && <CampusBadge campus={user?.campus} />}
             </div>
 
-            {error && <p className="text-sm text-danger">{error}</p>}
-            {success && <p className="text-sm text-success">Email updated successfully.</p>}
+            {isStudent && !user?.campus && (
+              <p className="mt-3 text-xs font-medium text-warning">
+                Please edit your email to your official campus email.
+              </p>
+            )}
 
             <button
-              type="submit"
-              disabled={saving}
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+              type="button"
+              onClick={() => setShowEmailModal(true)}
+              className="mt-5 rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
             >
-              {saving ? "Saving..." : "Save"}
+              Edit Email
             </button>
-          </form>
-        </section>
+          </section>
+
+          {isStudent && (
+            <section className="rounded-md border border-surface-border bg-white p-6">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Projects</h2>
+
+              {projectsError && (
+                <p className="mt-3 text-sm text-danger">Unable to load projects. Please try again.</p>
+              )}
+              {!projectsError && !projects && <p className="mt-3 text-sm text-ink-muted">Loading projects...</p>}
+
+              {projects && (
+                <ul className="mt-2 divide-y divide-surface-border">
+                  {projects.map((project) => (
+                    <li key={project.id}>
+                      <Link
+                        to={`/projects/${project.id}`}
+                        className="flex items-center justify-between py-3 text-sm transition-colors hover:text-accent"
+                      >
+                        <span className="text-ink">{project.type}</span>
+                        <span className="text-ink-muted">
+                          {project.commitCount} commit{project.commitCount === 1 ? "" : "s"}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {isStudent && (
+            <section className="rounded-md border border-surface-border bg-white p-6">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Marks</h2>
+
+              {marksError && <p className="mt-3 text-sm text-danger">Unable to load marks. Please try again.</p>}
+              {!marksError && (!marks || !viva) && (
+                <p className="mt-3 text-sm text-ink-muted">Loading marks...</p>
+              )}
+
+              {marks && viva && (
+                <div className="mt-3 flex items-center justify-between">
+                  <span className="text-sm font-medium text-ink">Total</span>
+                  <span className="text-sm font-semibold text-ink">
+                    {formatMark(grandTotal)}
+                    {grandTotal !== null ? ` / ${GRAND_TOTAL_MAX}` : ""}
+                  </span>
+                </div>
+              )}
+
+              <Link to="/marks" className="mt-4 inline-block text-sm font-medium text-accent hover:underline">
+                View Full Marks Portal →
+              </Link>
+            </section>
+          )}
+        </div>
       </main>
+
+      {showEmailModal && <EmailEditModal onClose={() => setShowEmailModal(false)} />}
     </div>
   );
 }
