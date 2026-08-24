@@ -6,6 +6,8 @@ the background — see the "Index initialization" note at the end of this
 document.
 
 ```text
+Campus (admin-managed)
+  ↑ (campus ref)
 User
   ↓ (student ref)
 Project ── (problemStatement snapshot, from Google Sheets)
@@ -14,6 +16,28 @@ Commit
 ```
 
 `Settings` is a standalone singleton, unrelated to the above.
+
+## Campus
+
+`server/src/models/Campus.js`
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | String | required, unique, trimmed |
+| `emailDomain` | String | required, unique, lowercase, trimmed; the domain (no `@`) that auto-assigns a registering student to this campus |
+| `isActive` | Boolean | default `true`; soft-delete flag — an inactive campus is excluded from registration matching but its students keep their existing `campus` reference |
+
+Admin-managed reference data (`campusService.js` / `campusController.js`,
+routes under `/api/campuses`, admin-only). Not a fixed enum — admins can add
+campuses beyond the initial two (seeded by `server/scripts/backfillCampus.js`
+as `RU` / `nst.rishihood.edu.in` and `ADYPU` / `adypu.edu.in`).
+
+Editing a campus's `emailDomain` triggers `campusService.reassignStudentCampuses()`,
+which re-matches every student's stored email against the current active
+campuses and updates `User.campus` where it has changed (including clearing
+it if no active campus matches anymore). This does **not** retroactively
+touch `Project.problemStatement.campus` on already-selected problem
+statements — see below.
 
 ## User
 
@@ -26,6 +50,7 @@ Commit
 | `passwordHash` | String | required; bcrypt, 10 salt rounds |
 | `role` | String enum | `student` \| `teacher` \| `admin`, required |
 | `urn` | String | trimmed; required at the registration boundary only for `@adypu.edu.in` emails (not schema-wide) — optional for every other student, and absent for teacher/admin accounts |
+| `campus` | ObjectId ref `Campus` \| null | auto-derived at registration from the student's email domain against active campuses; left `null` if no active campus matches (registration is never rejected for this - see `docs/product-requirements.md` §5a). Also `null` for teacher/admin accounts, which aren't scoped to a campus |
 
 **Indexes:** `email` unique (schema-level `unique: true`); `urn` unique but
 **sparse** — only enforced among documents where `urn` is actually set, so
@@ -47,6 +72,7 @@ Sheet (Phase 12) — the sheet has no email column to join on, only URN.
 | `problemStatement.sheetId` | String \| null | row identifier in the Problem Statements sheet |
 | `problemStatement.title` | String \| null | snapshot at selection time |
 | `problemStatement.description` | String \| null | snapshot at selection time |
+| `problemStatement.campus` | ObjectId ref `Campus` \| null | snapshot of the selecting student's campus at selection time — frozen, not re-derived if that student's own campus is later reassigned; this is what makes a problem statement exclusive per campus rather than globally |
 | `problemStatement.selectedAt` | Date \| null | |
 | `problemStatement.changedAt` | Date \| null | null until the student's one allowed change (after the initial selection) has been used; set once, never cleared |
 | `repository.url` | String \| null | canonical `https://github.com/{owner}/{name}` |
@@ -70,10 +96,17 @@ call for a page load.
 
 **Indexes:**
 - `(student, type)` unique — a student has exactly one project per type.
-- `problemStatement.sheetId` unique, **partial** (`$type: "string"` filter)
-  — a problem statement is exclusive to one project, but the partial filter
-  lets the many not-yet-selected projects (`sheetId: null`) coexist without
-  colliding on the index.
+- `(problemStatement.sheetId, problemStatement.campus)` unique, **partial**
+  (`$type: "string"` filter on `sheetId`) — a problem statement is exclusive
+  to one project *per campus* (the same sheet row may be held by one project
+  in each campus at a time, but not twice within the same campus); the
+  partial filter lets the many not-yet-selected projects (`sheetId: null`)
+  coexist without colliding on the index. This compound index is the real,
+  authoritative concurrency guard for selection — see
+  `projectService.selectProblemStatement`. The Problem Statements Google
+  Sheet's own `STATUS`/`URN` columns are a single global cell per row and
+  cannot represent "chosen by campus A but not campus B"; they are kept only
+  as a best-effort, informational mirror (see `docs/integrations.md`).
 
 **Status derivation:** `status` is never set directly by a single action.
 `projectService.deriveStatus` recomputes it from actual state (has a

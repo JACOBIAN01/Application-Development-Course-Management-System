@@ -183,9 +183,10 @@ separate sheets, so nothing is hardcoded to one ID):
 description, status (`Chosen` / `Not Chosen`), URN of the student who chose
 it.
 
-- **`listAvailable()`** — reads all rows, filters out malformed rows (no
-  PS number or title), returns only rows not yet `Chosen`. Backs
-  `GET /api/problem-statements`.
+- **`readAll()`** — reads all rows, filters out malformed rows (no PS
+  number or title). Backs `GET /api/problem-statements`, composed with a
+  per-campus "already taken" check (see below) to build the actual
+  available list.
 - **`findBySheetId(sheetId)`** — 404 `AppError` if not found. Used when a
   student selects a problem statement, to fetch the authoritative
   title/description to snapshot onto their `Project`.
@@ -193,13 +194,23 @@ it.
   and the student's email back into that row's status/URN columns. This is
   a **best-effort mirror**: by the time this runs, the student's selection
   is already the authoritative record in MongoDB (protected by the
-  partial-unique-index concurrency guard — see `docs/data-model.md`), so a
-  Sheets write failure here is logged and swallowed rather than failing the
-  student's request.
-- **Exclusivity decision:** problem statements are exclusive (one student
-  per statement) and the choice is written back to the Sheet — this was an
-  explicit product decision (not assumed) made via `AskUserQuestion` during
-  Phase 7.
+  compound partial-unique-index concurrency guard — see
+  `docs/data-model.md`), so a Sheets write failure here is logged and
+  swallowed rather than failing the student's request.
+- **Exclusivity decision:** problem statements are exclusive **per
+  campus** (one student per campus per statement, not one student
+  platform-wide) — see `docs/data-model.md`'s `Project` index. The
+  choice is still written back to the Sheet, an explicit product decision
+  made via `AskUserQuestion` during Phase 7, before multi-campus support
+  existed.
+- **Known limitation:** the Sheet's `status`/URN columns are a single
+  global cell per row. With per-campus exclusivity, two different
+  campuses can legitimately hold the same problem statement at once, but
+  that cell can only ever reflect whichever campus's student most
+  recently selected or released it. This is why `status` is no longer used
+  to decide availability (that's computed from MongoDB per campus instead)
+  — it remains purely informational, last-writer-wins, for anyone glancing
+  at the Sheet directly.
 
 ### Viva Marks
 

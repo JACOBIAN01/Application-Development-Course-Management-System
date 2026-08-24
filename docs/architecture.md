@@ -181,9 +181,13 @@ client/src/
 - Role-based routing: `HomePage.jsx` renders `DashboardPage` for
   `role === "student"` and `StudentListPage` for teacher/admin. There is no
   separate admin-specific landing page — admins get the same read-only
-  student browser as teachers, plus an additional "Sync Settings" link
-  (`AppHeader`'s `actions` slot) and access to `/admin/settings`
-  (`SettingsPage`), both gated server-side by `requireRole(ROLES.ADMIN)`.
+  student browser as teachers, plus additional "Sync Settings" and
+  "Campuses" links (`AppHeader`'s `actions` slot) and access to
+  `/admin/settings` (`SettingsPage`) and `/admin/campuses`
+  (`CampusListPage`), all gated server-side by `requireRole(ROLES.ADMIN)`.
+  Campus scoping (see `docs/product-requirements.md` §5a) only affects
+  problem statement selection exclusivity — it does not restrict this
+  read-only visibility, which stays global across all campuses.
 - `ProjectCard` is role-agnostic: it only renders the "Select Problem
   Statement" / "Submit Repository" action buttons when the corresponding
   callback prop is passed, so the same component serves the student

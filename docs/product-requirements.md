@@ -116,7 +116,33 @@ A project can have only one selected problem statement at a time. A student
 may change their selection exactly once per project; further changes are
 not allowed.
 
+**Problem statement exclusivity is per campus, not global.** The same
+problem statement may be selected independently by one student from each
+campus at a time, but not twice within the same campus. See §5a.
+
 Problem statement selection must be enforced by the backend.
+
+---
+
+## 5a. Campus Management
+
+Students belong to a campus (e.g. RU, ADYPU), auto-assigned at registration
+from their email domain. Campuses are administrator-managed, not a fixed
+list — administrators can add campuses beyond the initial two, edit a
+campus's name or email domain, and deactivate (not delete) a campus that
+already has students.
+
+Registration is never rejected for an unmatched email domain — a student
+whose email doesn't match any active campus simply registers as a normal
+student with no campus assigned (the same as teacher/admin accounts).
+Campus determines which problem statement pool a student draws from; it is
+not a registration gate.
+
+Campus scoping applies specifically to problem statement selection
+exclusivity (§5). It does **not** restrict teacher/administrator visibility
+— teachers and admins continue to see all students and projects across
+every campus (§18, §19). Wherever a student's identity is shown to staff,
+their campus is displayed alongside it.
 
 ---
 
@@ -420,6 +446,7 @@ Administrators should be able to:
 * View timelines
 * View project progress
 * Configure GitHub synchronization frequency
+* Manage campuses (create, edit, deactivate/activate) — see §5a
 
 The admin interface should remain simple and focused on course management.
 
@@ -619,6 +646,9 @@ Environment variables should be used for sensitive configuration.
 12. Google Sheets credentials must never be exposed to the frontend.
 13. Historical captured commits must remain available.
 14. Project progress should remain simple and understandable.
+15. A student is auto-assigned to a campus by email domain at registration; if no active campus matches, registration still succeeds with no campus assigned.
+16. Problem statement selection is exclusive per campus, not globally — the same problem statement may be held by one student in each campus at a time.
+17. Teacher/administrator visibility is not scoped by campus.
 
 ---
 
@@ -656,6 +686,7 @@ The platform must support:
 * Timeline viewing
 * Progress viewing
 * Synchronization configuration
+* Campus management
 
 ### Integrations
 
