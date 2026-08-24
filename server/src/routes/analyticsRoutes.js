@@ -6,6 +6,6 @@ const analyticsController = require("../controllers/analyticsController");
 
 const router = express.Router();
 
-router.get("/weekly", requireAuth, requireRole(ROLES.ADMIN), analyticsController.getWeeklyAnalytics);
+router.get("/weekly", requireAuth, requireRole(ROLES.ADMIN, ROLES.TEACHER), analyticsController.getWeeklyAnalytics);
 
 module.exports = router;
