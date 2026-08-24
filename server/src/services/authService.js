@@ -9,7 +9,7 @@ const marksPortalService = require("./marksPortalService");
 const SALT_ROUNDS = 10;
 const TOKEN_EXPIRY = "7d";
 
-async function registerStudent({ name, email, password, urn, campus }) {
+async function registerUser({ name, email, password, urn, campus, role }) {
   // urn is optional (see authController.isUrnRequired) - only include it in
   // the duplicate check when actually provided, otherwise `{ urn: undefined }`
   // would match every account that also has no urn set.
@@ -32,11 +32,16 @@ async function registerStudent({ name, email, password, urn, campus }) {
     urn,
     campus,
     passwordHash,
-    role: ROLES.STUDENT,
+    role,
   });
 
-  await projectService.ensureStudentProjects(user._id);
-  await marksPortalService.ensureRosterRow({ urn: user.urn, name: user.name, email: user.email });
+  // Project slots and a marks roster row only make sense for students -
+  // an instructor account (role: teacher, registered via a staff email
+  // domain) has neither.
+  if (role === ROLES.STUDENT) {
+    await projectService.ensureStudentProjects(user._id);
+    await marksPortalService.ensureRosterRow({ urn: user.urn, name: user.name, email: user.email });
+  }
 
   return user;
 }
@@ -61,4 +66,4 @@ function generateToken(user) {
   });
 }
 
-module.exports = { registerStudent, authenticate, generateToken };
+module.exports = { registerUser, authenticate, generateToken };

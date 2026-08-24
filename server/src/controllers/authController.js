@@ -2,6 +2,7 @@ const authService = require("../services/authService");
 const campusService = require("../services/campusService");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
+const { ROLES } = require("../constants");
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
@@ -14,6 +15,17 @@ const URN_REQUIRED_EMAIL_DOMAIN = "adypu.edu.in";
 
 function isUrnRequired(email) {
   return email.toLowerCase().endsWith(`@${URN_REQUIRED_EMAIL_DOMAIN}`);
+}
+
+// Registrants from this domain are course staff (evaluators), not
+// students - they get the existing read-only "teacher" role (displayed
+// as "Instructor" in the UI), expanded with Analytics/Sync Now access.
+// This is only ever consulted at registration - see authController.updateEmail
+// for why an email edit must never re-trigger this and change someone's role.
+const INSTRUCTOR_EMAIL_DOMAIN = "newtonschool.co";
+
+function isInstructorEmail(email) {
+  return email.toLowerCase().endsWith(`@${INSTRUCTOR_EMAIL_DOMAIN}`);
 }
 
 // In production the frontend (Vercel) and backend (Render) are on different
@@ -54,7 +66,12 @@ async function register(req, res, next) {
     if (!email || !EMAIL_REGEX.test(email)) {
       throw new AppError("A valid email is required.", 400);
     }
-    if (isUrnRequired(email) && (!urn || !urn.trim())) {
+
+    const role = isInstructorEmail(email) ? ROLES.TEACHER : ROLES.STUDENT;
+
+    // URN and campus are both student-only concerns - an instructor
+    // account needs neither.
+    if (role === ROLES.STUDENT && isUrnRequired(email) && (!urn || !urn.trim())) {
       throw new AppError(`URN Number is required for @${URN_REQUIRED_EMAIL_DOMAIN} email addresses.`, 400);
     }
     if (!password || password.length < MIN_PASSWORD_LENGTH) {
@@ -66,14 +83,15 @@ async function register(req, res, next) {
     // registers with no campus assigned, the same as teacher/admin
     // accounts. Campus is a routing convenience (which problem statement
     // pool a student draws from), not a registration gate.
-    const campus = await campusService.findActiveCampusByEmail(email);
+    const campus = role === ROLES.STUDENT ? await campusService.findActiveCampusByEmail(email) : null;
 
-    const user = await authService.registerStudent({
+    const user = await authService.registerUser({
       name,
       email,
       password,
-      urn: urn && urn.trim() ? urn.trim() : undefined,
+      urn: role === ROLES.STUDENT && urn && urn.trim() ? urn.trim() : undefined,
       campus: campus ? campus._id : null,
+      role,
     });
     const token = authService.generateToken(user);
     setAuthCookie(res, token);
@@ -122,4 +140,38 @@ async function me(req, res, next) {
   }
 }
 
-module.exports = { register, login, logout, me };
+// Lets a logged-in user correct their own email - most relevantly a
+// student who registered with a personal address and has no campus as a
+// result. Re-derives campus for students since it's domain-driven, but
+// deliberately never re-evaluates role: role is decided once, at
+// registration (see isInstructorEmail above). If this also re-ran that
+// check, a student could rename their own email to an instructor domain
+// and silently self-promote - a privilege escalation bug.
+async function updateEmail(req, res, next) {
+  try {
+    const { email } = req.body;
+    if (!email || !EMAIL_REGEX.test(email)) {
+      throw new AppError("A valid email is required.", 400);
+    }
+    const normalized = email.toLowerCase().trim();
+
+    const existing = await User.findOne({ email: normalized, _id: { $ne: req.user._id } });
+    if (existing) {
+      throw new AppError("An account with this email already exists.", 409);
+    }
+
+    req.user.email = normalized;
+    if (req.user.role === ROLES.STUDENT) {
+      const campus = await campusService.findActiveCampusByEmail(normalized);
+      req.user.campus = campus ? campus._id : null;
+    }
+    await req.user.save();
+    await req.user.populate("campus", "name");
+
+    res.json({ user: toPublicUser(req.user) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { register, login, logout, me, updateEmail };
