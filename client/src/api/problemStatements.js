@@ -1,7 +1,8 @@
 import request from "./client";
 
-export function listProblemStatements() {
-  return request("/problem-statements");
+export function listProblemStatements(type) {
+  const query = type ? `?type=${encodeURIComponent(type)}` : "";
+  return request(`/problem-statements${query}`);
 }
 
 export function selectProblemStatement(projectId, sheetId) {

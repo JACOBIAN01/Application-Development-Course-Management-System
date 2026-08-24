@@ -8,12 +8,25 @@ function ProblemStatementModal({ project, onClose, onSelected }) {
   const [loadError, setLoadError] = useState(null);
   const [selectingId, setSelectingId] = useState(null);
   const [selectError, setSelectError] = useState(null);
+  const [expandedIds, setExpandedIds] = useState(new Set());
 
   useEffect(() => {
-    listProblemStatements()
+    listProblemStatements(project.type)
       .then((data) => setProblemStatements(data.problemStatements))
       .catch((err) => setLoadError(err.message));
-  }, []);
+  }, [project.type]);
+
+  function toggleDescription(sheetId) {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(sheetId)) {
+        next.delete(sheetId);
+      } else {
+        next.add(sheetId);
+      }
+      return next;
+    });
+  }
 
   async function handleSelect(sheetId) {
     setSelectError(null);
@@ -66,23 +79,40 @@ function ProblemStatementModal({ project, onClose, onSelected }) {
 
       {problemStatements && problemStatements.length > 0 && (
         <ul className="mt-4 space-y-3">
-          {problemStatements.map((ps) => (
-            <li key={ps.sheetId} className="rounded-md border border-surface-border p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-sm font-semibold text-ink">{ps.title}</h3>
-                  <p className="mt-1 text-sm text-ink-muted">{ps.description}</p>
+          {problemStatements.map((ps) => {
+            const isExpanded = expandedIds.has(ps.sheetId);
+            return (
+              <li key={ps.sheetId} className="rounded-md border border-surface-border p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-semibold text-ink">{ps.title}</h3>
+                      {ps.shared && (
+                        <span className="inline-flex items-center whitespace-nowrap rounded border border-success/20 bg-success/10 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-success">
+                          Open to Everyone
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleDescription(ps.sheetId)}
+                      className="mt-1 text-xs font-medium text-accent hover:underline"
+                    >
+                      {isExpanded ? "Hide Description" : "Read Description"}
+                    </button>
+                    {isExpanded && <p className="mt-2 text-sm text-ink-muted">{ps.description}</p>}
+                  </div>
+                  <button
+                    onClick={() => handleSelect(ps.sheetId)}
+                    disabled={selectingId !== null}
+                    className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                  >
+                    {selectingId === ps.sheetId ? "Selecting..." : "Select"}
+                  </button>
                 </div>
-                <button
-                  onClick={() => handleSelect(ps.sheetId)}
-                  disabled={selectingId !== null}
-                  className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
-                >
-                  {selectingId === ps.sheetId ? "Selecting..." : "Select"}
-                </button>
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
     </Modal>
