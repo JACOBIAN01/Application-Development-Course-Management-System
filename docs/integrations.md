@@ -162,8 +162,11 @@ or deleted.
 
 **Low-level client:** `server/src/services/googleSheetsClient.js`
 **Config:** `GOOGLE_SHEETS_CLIENT_EMAIL`, `GOOGLE_SHEETS_PRIVATE_KEY` (a
-service account), plus one spreadsheet ID per sheet:
-`GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID`, `GOOGLE_SHEETS_VIVA_MARKS_ID`.
+service account), `GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID` for Problem
+Statements, plus one spreadsheet ID **per campus** for Marks Portal and
+Viva Marks (`GOOGLE_SHEETS_MARKS_PORTAL_ID_ADYPU`,
+`GOOGLE_SHEETS_MARKS_PORTAL_ID_RU`, `GOOGLE_SHEETS_VIVA_MARKS_ID_ADYPU`,
+`GOOGLE_SHEETS_VIVA_MARKS_ID_RU`) — see "Per-campus sheets" below.
 
 `getSheetsClient()` builds a single cached `google.auth.JWT` client
 (googleapis v10 object-form constructor: `new google.auth.JWT({ email, key,
@@ -191,6 +194,36 @@ script hit the write quota mid-run, and because every write in this file
 is already best-effort (caught and logged, never thrown to the caller —
 see "Failure handling" below), the dropped writes failed completely
 silently until someone noticed a sheet was missing rows.
+
+### Per-campus sheets (Marks Portal, Viva Marks)
+
+Both sheets are split **one spreadsheet per campus** rather than one
+shared spreadsheet for every student — a student only ever appears in
+their own campus's pair of sheets, never in another campus's. The
+spreadsheet id for a given campus and sheet type is resolved by
+`server/src/config/sheetsConfig.js`'s `getSpreadsheetId(envPrefix,
+campusName)`, which looks up `` `${envPrefix}_${campusName.toUpperCase()}` ``
+(e.g. `GOOGLE_SHEETS_MARKS_PORTAL_ID_ADYPU`) — no campus list is
+hardcoded, so a new `Campus` document just needs a matching env var pair.
+
+Every exported function on `marksPortalService`/`vivaService` takes a
+`campusName` (resolved by the caller from `campusService.getCampusNameById
+(student.campus)`, since call sites only ever have the campus id, not its
+name). No campus name, or no configured env var for it, makes every write
+a silent no-op and every read return the same "not evaluated" empty shape
+as a missing URN — a student without a matching campus is never uploaded
+to any sheet at all, by design.
+
+**Moving a student between campuses (self-service email edit,
+`authController.updateEmail`):** since marks/viva scores are only ever
+entered directly into a sheet by faculty and never stored in MongoDB,
+they can't be recovered if a row is dropped — so a campus change reads
+the student's full existing row (if any) before clearing it, and carries
+every column over into the new campus's sheet with just
+URN/NAME(/EMAIL) refreshed (`moveRosterRow` on both services). An email
+edit that doesn't change campus instead just updates the EMAIL cell in
+place (`marksPortalService.updateEmailForUrn`) without touching marks or
+repo-link columns at all.
 
 ### Problem Statements
 
@@ -231,28 +264,36 @@ it.
 ### Viva Marks
 
 **Service:** `server/src/services/vivaService.js`
-**Sheet:** `'Viva Marks'!A2:D` — columns: URN, name, viva1, viva2. A
-**separate spreadsheet** from Problem Statements, keyed by student URN
-(there's no email column to join on in this sheet).
+**Sheet (per campus):** `'Viva Marks'!A2:D` — columns: URN, name, viva1,
+viva2. **Separate spreadsheets** from Problem Statements and from Marks
+Portal, one per campus (see "Per-campus sheets" above), keyed by student
+URN (there's no email column to join on in this sheet).
 
-- **`getVivaMarks(urn)`** — a student with no `urn` set, or one not found
-  in the sheet, simply returns `{ viva1: null, viva2: null }` — this is not
-  an error condition; "Not Evaluated" is a **display** concern handled by
-  the frontend (`formatMark` in `MarksPortalPage.jsx`, which fetches this
-  alongside the Marks Portal sheet's project marks and displays both
-  together, one card per component — there's no separate dashboard card
-  for viva marks any more), not something the backend needs to represent
-  specially.
-- **`ensureRosterRow({ urn, name })`** — called from
-  `authService.registerUser` for every new student **with a URN**, same
-  best-effort/idempotent convention as the Marks Portal roster row below
-  (appends only if no row exists yet for that URN; never fails
-  registration if the write fails). Only URN and name are written -
-  `viva1`/`viva2` are left blank for faculty to fill in later.
-- Beyond that one roster-creation write, marks themselves are
-  **read-only** through the application — there is no endpoint, for any
-  role, that writes viva scores to this sheet. Students cannot modify
-  their own marks by any path.
+- **`getVivaMarks(urn, campusName)`** — a student with no `urn` set, no
+  matching campus, or one not found in the sheet, simply returns
+  `{ viva1: null, viva2: null }` — this is not an error condition; "Not
+  Evaluated" is a **display** concern handled by the frontend
+  (`formatMark` in `MarksPortalPage.jsx`, which fetches this alongside the
+  Marks Portal sheet's project marks and displays both together, one card
+  per component — there's no separate dashboard card for viva marks any
+  more), not something the backend needs to represent specially.
+- **`ensureRosterRow({ urn, name, campusName })`** — called from
+  `authService.registerUser` for every new student **with a URN and a
+  matching campus**, same best-effort/idempotent convention as the Marks
+  Portal roster row below (appends only if no row exists yet for that URN
+  in that campus's sheet; never fails registration if the write fails).
+  Only URN and name are written - `viva1`/`viva2` are left blank for
+  faculty to fill in later.
+- **`clearRosterRow(urn, campusName)`** — admin cleanup counterpart
+  (student removal), blanks the row via `clearRange` rather than deleting
+  it (an actual deletion would shift every row below it).
+- **`moveRosterRow({ urn, name, fromCampusName, toCampusName })`** — used
+  when a student's campus changes via self-service email edit; see
+  "Per-campus sheets" above.
+- Beyond roster-creation/movement, marks themselves are **read-only**
+  through the application — there is no endpoint, for any role, that
+  writes viva scores to this sheet. Students cannot modify their own
+  marks by any path.
 - **URN as the join key** was a deliberate decision (via `AskUserQuestion`
   in Phase 12): the viva sheet has no email column, so a `urn` field was
   added to `User`, required at student registration, to bridge identity
@@ -261,41 +302,50 @@ it.
 ### Marks Portal (Phase 23)
 
 **Service:** `server/src/services/marksPortalService.js`
-**Sheet:** `'Sheet1'!A2:N` — columns: URN, name, email, 4 repo links (major/
-terminal/desktop/mobile), 4 project marks, 2 unused columns (originally
-viva marks, dropped per an explicit product decision — viva marks stay
-solely on the dedicated Viva Marks sheet above, never combined into one
-total), total marks. A **third separate spreadsheet**, also keyed by URN,
-env var `GOOGLE_SHEETS_MARKS_PORTAL_ID`.
+**Sheet (per campus):** `'Sheet1'!A2:N` — columns: URN, name, email, 4
+repo links (major/terminal/desktop/mobile), 4 project marks, 2 columns the
+app never writes/reads (labeled "Viva 1/2 Marks" on the live sheet for
+faculty's own reference — the dedicated Viva Marks sheet above remains
+the sole authoritative viva source, never combined into one total here),
+total marks. **Separate spreadsheets** from Problem Statements and Viva
+Marks, one per campus (see "Per-campus sheets" above), also keyed by URN.
 
-Unlike the other two sheets, this one is also **written to** by normal
-application flows, not just mirrored:
+Unlike Viva Marks and Problem Statements, this one is also **written to**
+by normal application flows in more places, not just a roster-creation
+mirror:
 
-- **`ensureRosterRow({ urn, name, email })`** — called from
-  `authService.registerUser` for every new student **with a URN**
-  (URN-less students have no key to write a row against, same reasoning
-  as Viva Marks). Best-effort and idempotent: appends a new row only if
-  one doesn't already exist for that URN; never fails registration if the
-  Sheets write fails.
-- **`updateRepositoryLink({ urn, name, email, projectType, repoUrl })`** —
-  called from `projectService.submitRepository` on every submission *and*
-  on the one-time repository change (Phase 19). **Self-healing:** if no
-  row exists yet for that URN (a prior registration-time write failed, or
-  the account predates this sheet), it creates one first via
-  `ensureRosterRow` rather than silently dropping the repo link.
-- **`getMarksForUrn(urn)`** — read-only, backs `GET /api/marks/me`. Same
-  "no URN / not listed → nulls, not an error" convention as Viva Marks.
-  `total` is read verbatim from the sheet's own TOTAL MARKS column, never
-  recomputed from the other four — the sheet is the authoritative record.
-- **`clearRepositoryLink({ urn, projectType })`** and
-  **`clearRosterRow(urn)`** (Phase 25) — admin cleanup counterparts to
-  the two write functions above, used by the admin-only "Clear
-  Repository"/"Reset Project"/"Remove Student" actions. Both blank cells
-  via `googleSheetsClient.clearRange` (a `values.clear` call) rather than
-  deleting the row outright — an actual row deletion would shift every
-  row below it, risking a race with any concurrent read/write against
-  row numbers found moments earlier. Same best-effort, never-throws
-  convention as the writes above.
+- **`ensureRosterRow({ urn, name, email, campusName })`** — called from
+  `authService.registerUser` for every new student **with a URN and a
+  matching campus** (URN-less or campus-less students have no key/no
+  sheet to write a row against, same reasoning as Viva Marks). Best-effort
+  and idempotent: appends a new row only if one doesn't already exist for
+  that URN in that campus's sheet; never fails registration if the Sheets
+  write fails.
+- **`updateRepositoryLink({ urn, name, email, projectType, repoUrl,
+  campusName })`** — called from `projectService.submitRepository` on
+  every submission *and* on the one-time repository change (Phase 19).
+  **Self-healing:** if no row exists yet for that URN (a prior
+  registration-time write failed, or the account predates this sheet), it
+  creates one first via `ensureRosterRow` rather than silently dropping
+  the repo link.
+- **`getMarksForUrn(urn, campusName)`** — read-only, backs
+  `GET /api/marks/me`. Same "no URN/no campus/not listed → nulls, not an
+  error" convention as Viva Marks. `total` is read verbatim from the
+  sheet's own TOTAL MARKS column, never recomputed from the other four —
+  the sheet is the authoritative record.
+- **`clearRepositoryLink({ urn, projectType, campusName })`** and
+  **`clearRosterRow(urn, campusName)`** (Phase 25) — admin cleanup
+  counterparts to the two write functions above, used by the admin-only
+  "Clear Repository"/"Reset Project"/"Remove Student" actions. Both blank
+  cells via `googleSheetsClient.clearRange` (a `values.clear` call)
+  rather than deleting the row outright — an actual row deletion would
+  shift every row below it, risking a race with any concurrent
+  read/write against row numbers found moments earlier. Same best-effort,
+  never-throws convention as the writes above.
+- **`updateEmailForUrn(urn, email, campusName)`** and **`moveRosterRow({
+  urn, name, email, fromCampusName, toCampusName })`** — used by
+  `authController.updateEmail` for a self-service email correction; see
+  "Per-campus sheets" above.
 
 **A hard-won range-formatting lesson, verified live against the real
 sheet:** Google's `values.append` API aligns new row data against the

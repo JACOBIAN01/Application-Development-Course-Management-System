@@ -39,6 +39,13 @@ it if no active campus matches anymore). This does **not** retroactively
 touch `Project.problemStatement.campus` on already-selected problem
 statements — see below.
 
+A student's `campus` also determines which pair of external sheets
+(Marks Portal, Viva Marks) their roster row lives in — see
+`docs/integrations.md`'s "Per-campus sheets" section. A campus change via
+the student's own self-service email edit (`PUT /api/auth/email`) moves
+that roster row to the new campus's sheets, preserving any marks already
+entered, rather than duplicating it.
+
 ## User
 
 `server/src/models/User.js`
