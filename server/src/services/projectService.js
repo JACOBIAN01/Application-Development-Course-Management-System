@@ -6,6 +6,7 @@ const AppError = require("../utils/AppError");
 const problemStatementService = require("./problemStatementService");
 const githubService = require("./githubService");
 const marksPortalService = require("./marksPortalService");
+const campusService = require("./campusService");
 
 const PROJECT_TYPE_ORDER = Object.values(PROJECT_TYPES);
 
@@ -191,6 +192,7 @@ async function submitRepository(project, url, student) {
     email: student.email,
     projectType: project.type,
     repoUrl: canonicalUrl,
+    campusName: await campusService.getCampusNameById(student.campus),
   });
 
   return recalculateStatus(project);
@@ -222,7 +224,11 @@ async function clearRepository(project, student) {
   console.log(`Admin cleared repository for project ${project._id}: deleted ${deletedCount} commit(s).`);
 
   if (student.urn) {
-    await marksPortalService.clearRepositoryLink({ urn: student.urn, projectType: project.type });
+    await marksPortalService.clearRepositoryLink({
+      urn: student.urn,
+      projectType: project.type,
+      campusName: await campusService.getCampusNameById(student.campus),
+    });
   }
 
   return recalculateStatus(project);
@@ -272,7 +278,11 @@ async function resetProject(project, student) {
     await problemStatementService.releaseChosen(previousSheetId);
   }
   if (student.urn) {
-    await marksPortalService.clearRepositoryLink({ urn: student.urn, projectType: project.type });
+    await marksPortalService.clearRepositoryLink({
+      urn: student.urn,
+      projectType: project.type,
+      campusName: await campusService.getCampusNameById(student.campus),
+    });
   }
 
   return { project, commitCount: 0 };
