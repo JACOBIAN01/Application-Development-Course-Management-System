@@ -97,6 +97,18 @@ async function findActiveCampusByEmail(email) {
   return Campus.findOne({ emailDomain: domain, isActive: true });
 }
 
+// The Sheets integration only ever has a campus id in hand (student.campus,
+// req.user.campus) and needs the campus's name to route to the right
+// per-campus sheet - this is the one lookup every one of those call sites
+// shares.
+async function getCampusNameById(campusId) {
+  if (!campusId) {
+    return null;
+  }
+  const campus = await Campus.findById(campusId).select("name");
+  return campus?.name || null;
+}
+
 // Re-matches every student's stored email against the current set of
 // active campuses and updates their assignment where it has changed
 // (including clearing it if no active campus matches anymore). Run
@@ -127,5 +139,6 @@ module.exports = {
   updateCampus,
   setActive,
   findActiveCampusByEmail,
+  getCampusNameById,
   reassignStudentCampuses,
 };
