@@ -10,7 +10,7 @@ const vivaService = require("./vivaService");
 const SALT_ROUNDS = 10;
 const TOKEN_EXPIRY = "7d";
 
-async function registerUser({ name, email, password, urn, campus, role }) {
+async function registerUser({ name, email, password, urn, campus, campusName, role }) {
   // urn is optional (see authController.isUrnRequired) - only include it in
   // the duplicate check when actually provided, otherwise `{ urn: undefined }`
   // would match every account that also has no urn set.
@@ -41,8 +41,8 @@ async function registerUser({ name, email, password, urn, campus, role }) {
   // domain) has neither.
   if (role === ROLES.STUDENT) {
     await projectService.ensureStudentProjects(user._id);
-    await marksPortalService.ensureRosterRow({ urn: user.urn, name: user.name, email: user.email });
-    await vivaService.ensureRosterRow({ urn: user.urn, name: user.name });
+    await marksPortalService.ensureRosterRow({ urn: user.urn, name: user.name, email: user.email, campusName });
+    await vivaService.ensureRosterRow({ urn: user.urn, name: user.name, campusName });
   }
 
   return user;

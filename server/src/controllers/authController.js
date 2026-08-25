@@ -1,5 +1,7 @@
 const authService = require("../services/authService");
 const campusService = require("../services/campusService");
+const marksPortalService = require("../services/marksPortalService");
+const vivaService = require("../services/vivaService");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
@@ -91,6 +93,7 @@ async function register(req, res, next) {
       password,
       urn: role === ROLES.STUDENT && urn && urn.trim() ? urn.trim() : undefined,
       campus: campus ? campus._id : null,
+      campusName: campus?.name || null,
       role,
     });
     const token = authService.generateToken(user);
@@ -147,6 +150,15 @@ async function me(req, res, next) {
 // registration (see isInstructorEmail above). If this also re-ran that
 // check, a student could rename their own email to an instructor domain
 // and silently self-promote - a privilege escalation bug.
+//
+// A student's Marks Portal / Viva Marks roster row lives in whichever
+// campus's sheet matches their email - so a campus change here must move
+// that row (moveRosterRow, which preserves any marks already entered),
+// and even an email correction that doesn't change campus still needs the
+// EMAIL cell in the existing row refreshed (updateEmailForUrn). Both are
+// best-effort and never throw, matching every other Sheets write in this
+// app - a Sheets failure must never block the student's actual email
+// change.
 async function updateEmail(req, res, next) {
   try {
     const { email } = req.body;
@@ -160,13 +172,40 @@ async function updateEmail(req, res, next) {
       throw new AppError("An account with this email already exists.", 409);
     }
 
+    const previousCampusName =
+      req.user.role === ROLES.STUDENT ? await campusService.getCampusNameById(req.user.campus) : null;
+
     req.user.email = normalized;
+    let campusChanged = false;
     if (req.user.role === ROLES.STUDENT) {
       const campus = await campusService.findActiveCampusByEmail(normalized);
-      req.user.campus = campus ? campus._id : null;
+      const nextCampusId = campus ? campus._id : null;
+      campusChanged = String(req.user.campus || "") !== String(nextCampusId || "");
+      req.user.campus = nextCampusId;
     }
     await req.user.save();
     await req.user.populate("campus", "name");
+
+    if (req.user.role === ROLES.STUDENT && req.user.urn) {
+      const newCampusName = req.user.campus?.name || null;
+      if (campusChanged) {
+        await marksPortalService.moveRosterRow({
+          urn: req.user.urn,
+          name: req.user.name,
+          email: normalized,
+          fromCampusName: previousCampusName,
+          toCampusName: newCampusName,
+        });
+        await vivaService.moveRosterRow({
+          urn: req.user.urn,
+          name: req.user.name,
+          fromCampusName: previousCampusName,
+          toCampusName: newCampusName,
+        });
+      } else if (newCampusName) {
+        await marksPortalService.updateEmailForUrn(req.user.urn, normalized, newCampusName);
+      }
+    }
 
     res.json({ user: toPublicUser(req.user) });
   } catch (error) {

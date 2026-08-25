@@ -7,6 +7,8 @@ const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
 const problemStatementService = require("./problemStatementService");
 const marksPortalService = require("./marksPortalService");
+const vivaService = require("./vivaService");
+const campusService = require("./campusService");
 
 const SALT_ROUNDS = 10;
 const GENERATED_PASSWORD_LENGTH = 12;
@@ -38,7 +40,9 @@ async function removeStudent(studentId) {
     await problemStatementService.releaseChosen(sheetId);
   }
   if (student.urn) {
-    await marksPortalService.clearRosterRow(student.urn);
+    const campusName = await campusService.getCampusNameById(student.campus);
+    await marksPortalService.clearRosterRow(student.urn, campusName);
+    await vivaService.clearRosterRow(student.urn, campusName);
   }
 }
 
