@@ -9,6 +9,7 @@ function ProblemStatementModal({ project, onClose, onSelected }) {
   const [selectingId, setSelectingId] = useState(null);
   const [selectError, setSelectError] = useState(null);
   const [expandedIds, setExpandedIds] = useState(new Set());
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     listProblemStatements(project.type)
@@ -27,6 +28,16 @@ function ProblemStatementModal({ project, onClose, onSelected }) {
       return next;
     });
   }
+
+  const filteredProblemStatements = problemStatements
+    ? problemStatements.filter((ps) => {
+        const query = searchQuery.trim().toLowerCase();
+        if (!query) return true;
+        return (
+          ps.title.toLowerCase().includes(query) || ps.description.toLowerCase().includes(query)
+        );
+      })
+    : null;
 
   async function handleSelect(sheetId) {
     setSelectError(null);
@@ -78,14 +89,35 @@ function ProblemStatementModal({ project, onClose, onSelected }) {
       )}
 
       {problemStatements && problemStatements.length > 0 && (
+        <div className="mt-4">
+          <label htmlFor="problem-statement-search" className="sr-only">
+            Search problem statements
+          </label>
+          <input
+            id="problem-statement-search"
+            type="text"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search by title or description"
+            className="w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+      )}
+
+      {filteredProblemStatements && filteredProblemStatements.length === 0 && problemStatements.length > 0 && (
+        <p className="mt-4 text-sm text-ink-muted">No problem statements match your search.</p>
+      )}
+
+      {filteredProblemStatements && filteredProblemStatements.length > 0 && (
         <ul className="mt-4 space-y-3">
-          {problemStatements.map((ps) => {
+          {filteredProblemStatements.map((ps, index) => {
             const isExpanded = expandedIds.has(ps.sheetId);
             return (
               <li key={ps.sheetId} className="rounded-md border border-surface-border p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-ink-muted">{index + 1}.</span>
                       <h3 className="text-sm font-semibold text-ink">{ps.title}</h3>
                       {ps.shared && (
                         <span className="inline-flex items-center whitespace-nowrap rounded border border-success/20 bg-success/10 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-success">
