@@ -1,4 +1,9 @@
+const mongoose = require("mongoose");
 const User = require("../models/User");
+const AppError = require("../utils/AppError");
+const userService = require("../services/userService");
+
+const MIN_PASSWORD_LENGTH = 8;
 
 function toPublicUser(user) {
   return {
@@ -20,4 +25,22 @@ async function listUsers(req, res, next) {
   }
 }
 
-module.exports = { listUsers };
+async function resetPassword(req, res, next) {
+  try {
+    const { userId } = req.params;
+    const { newPassword } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      throw new AppError("User not found.", 404);
+    }
+    if (newPassword && newPassword.length < MIN_PASSWORD_LENGTH) {
+      throw new AppError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, 400);
+    }
+
+    const password = await userService.resetUserPassword(req.user, userId, newPassword || undefined);
+    res.json({ password });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { listUsers, resetPassword };

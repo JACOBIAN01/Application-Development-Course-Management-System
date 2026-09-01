@@ -10,4 +10,8 @@ const router = express.Router();
 // GET /api/students which is student-only and also open to teachers.
 router.get("/", requireAuth, requireRole(ROLES.ADMIN), userController.listUsers);
 
+// Admin only - resets an admin's or teacher's password (never the acting
+// admin's own, never a student's - see userService.resetUserPassword).
+router.post("/:userId/reset-password", requireAuth, requireRole(ROLES.ADMIN), userController.resetPassword);
+
 module.exports = router;

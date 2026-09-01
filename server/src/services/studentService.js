@@ -1,17 +1,13 @@
-const crypto = require("crypto");
-const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const Project = require("../models/Project");
 const Commit = require("../models/Commit");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
+const { generateRandomPassword, hashPassword } = require("../utils/password");
 const problemStatementService = require("./problemStatementService");
 const marksPortalService = require("./marksPortalService");
 const vivaService = require("./vivaService");
 const campusService = require("./campusService");
-
-const SALT_ROUNDS = 10;
-const GENERATED_PASSWORD_LENGTH = 12;
 
 // Admin-only cleanup (Phase 25): hard-deletes a student account and
 // everything under it. No soft-delete/undo - deliberately, since the
@@ -59,9 +55,8 @@ async function resetStudentPassword(studentId, customPassword) {
     throw new AppError("Student not found.", 404);
   }
 
-  const newPassword =
-    customPassword || crypto.randomBytes(GENERATED_PASSWORD_LENGTH).toString("base64url").slice(0, GENERATED_PASSWORD_LENGTH);
-  student.passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  const newPassword = customPassword || generateRandomPassword();
+  student.passwordHash = await hashPassword(newPassword);
   await student.save();
 
   console.log(`Admin reset password for student ${studentId} (${student.email}).`);
