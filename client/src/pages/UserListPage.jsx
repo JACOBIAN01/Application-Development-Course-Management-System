@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { listUsers } from "../api/users";
+import { listUsers, resetUserPassword } from "../api/users";
 import AppHeader from "../components/AppHeader";
 import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
+import PasswordResetFlow from "../components/PasswordResetFlow";
 
 function UserListPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [users, setUsers] = useState(null);
   const [error, setError] = useState(null);
+  const [resettingUser, setResettingUser] = useState(null);
 
   useEffect(() => {
     listUsers()
@@ -51,6 +53,7 @@ function UserListPage() {
                   <th className="px-4 py-3 font-medium">Email</th>
                   <th className="px-4 py-3 font-medium">Role</th>
                   <th className="px-4 py-3 font-medium">URN</th>
+                  <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody>
@@ -67,6 +70,16 @@ function UserListPage() {
                       <RoleBadge role={u.role} />
                     </td>
                     <td className="px-4 py-3 text-ink-muted">{u.urn || "—"}</td>
+                    <td className="px-4 py-3 text-right">
+                      {(u.role === "admin" || u.role === "teacher") && u.id !== user?.id && (
+                        <button
+                          onClick={() => setResettingUser(u)}
+                          className="text-xs font-medium text-accent hover:underline"
+                        >
+                          Reset Password
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -74,6 +87,12 @@ function UserListPage() {
           </div>
         )}
       </main>
+
+      <PasswordResetFlow
+        target={resettingUser}
+        onClose={() => setResettingUser(null)}
+        onReset={(target, newPassword) => resetUserPassword(target.id, newPassword)}
+      />
     </div>
   );
 }
