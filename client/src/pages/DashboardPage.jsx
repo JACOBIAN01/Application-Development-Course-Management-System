@@ -5,12 +5,14 @@ import AppHeader from "../components/AppHeader";
 import ProjectCard from "../components/ProjectCard";
 import ProblemStatementModal from "../components/ProblemStatementModal";
 import RepositoryModal from "../components/RepositoryModal";
+import AiChatHistoryLinkModal from "../components/AiChatHistoryLinkModal";
 
 function DashboardPage() {
   const [projects, setProjects] = useState(null);
   const [error, setError] = useState(null);
   const [selectingProject, setSelectingProject] = useState(null);
   const [submittingRepoProject, setSubmittingRepoProject] = useState(null);
+  const [submittingAiChatLinkProject, setSubmittingAiChatLinkProject] = useState(null);
 
   useEffect(() => {
     listProjects()
@@ -30,6 +32,11 @@ function DashboardPage() {
   function handleRepositorySubmitted(updatedProject) {
     updateProject(updatedProject);
     setSubmittingRepoProject(null);
+  }
+
+  function handleAiChatLinkSubmitted(updatedProject) {
+    updateProject(updatedProject);
+    setSubmittingAiChatLinkProject(null);
   }
 
   return (
@@ -71,6 +78,7 @@ function DashboardPage() {
                 project={project}
                 onSelectProblemStatement={setSelectingProject}
                 onSubmitRepository={setSubmittingRepoProject}
+                onSubmitAiChatHistoryLink={setSubmittingAiChatLinkProject}
               />
             ))}
           </div>
@@ -90,6 +98,14 @@ function DashboardPage() {
           project={submittingRepoProject}
           onClose={() => setSubmittingRepoProject(null)}
           onSubmitted={handleRepositorySubmitted}
+        />
+      )}
+
+      {submittingAiChatLinkProject && (
+        <AiChatHistoryLinkModal
+          project={submittingAiChatLinkProject}
+          onClose={() => setSubmittingAiChatLinkProject(null)}
+          onSubmitted={handleAiChatLinkSubmitted}
         />
       )}
     </div>

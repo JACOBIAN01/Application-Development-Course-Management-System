@@ -19,6 +19,13 @@ export function submitRepository(projectId, url) {
   });
 }
 
+export function submitAiChatHistoryLink(projectId, url) {
+  return request(`/projects/${projectId}/ai-chat-history-link`, {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  });
+}
+
 export function verifyRepository(projectId, url) {
   return request(`/projects/${projectId}/repository/verify`, {
     method: "POST",

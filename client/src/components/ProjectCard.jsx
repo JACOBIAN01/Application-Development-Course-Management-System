@@ -1,7 +1,13 @@
 import { Link } from "react-router-dom";
 import StatusBadge from "./StatusBadge";
 
-function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository, adminActions }) {
+function ProjectCard({
+  project,
+  onSelectProblemStatement,
+  onSubmitRepository,
+  onSubmitAiChatHistoryLink,
+  adminActions,
+}) {
   return (
     <div className="flex h-full flex-col rounded border border-surface-border bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -64,6 +70,38 @@ function ProjectCard({ project, onSelectProblemStatement, onSubmitRepository, ad
             </button>
           ) : (
             <p className="text-sm text-ink-muted">No repository submitted yet</p>
+          )}
+        </div>
+
+        <div className="mt-2">
+          {project.aiChatHistoryLink ? (
+            <div className="flex items-start justify-between gap-2">
+              <a
+                href={project.aiChatHistoryLink.url}
+                target="_blank"
+                rel="noreferrer"
+                className="block truncate text-sm text-accent hover:underline"
+              >
+                AI Chat History Link
+              </a>
+              {onSubmitAiChatHistoryLink && (
+                <button
+                  onClick={() => onSubmitAiChatHistoryLink(project)}
+                  className="shrink-0 text-xs font-medium text-accent hover:underline"
+                >
+                  Update
+                </button>
+              )}
+            </div>
+          ) : onSubmitAiChatHistoryLink ? (
+            <button
+              onClick={() => onSubmitAiChatHistoryLink(project)}
+              className="inline-block rounded border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+            >
+              Submit AI Chat History Link
+            </button>
+          ) : (
+            <p className="text-sm text-ink-muted">No AI chat history link submitted yet</p>
           )}
         </div>
 

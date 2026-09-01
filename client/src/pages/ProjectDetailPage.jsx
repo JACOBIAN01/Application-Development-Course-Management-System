@@ -107,6 +107,22 @@ function ProjectDetailPage() {
             </section>
 
             <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
+              <h2 className="text-sm font-semibold text-ink">AI Chat History</h2>
+              {project.aiChatHistoryLink ? (
+                <a
+                  href={project.aiChatHistoryLink.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 block text-sm text-accent hover:underline"
+                >
+                  {project.aiChatHistoryLink.url}
+                </a>
+              ) : (
+                <p className="mt-2 text-sm text-ink-muted">No AI chat history link submitted yet.</p>
+              )}
+            </section>
+
+            <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
               <h2 className="text-sm font-semibold text-ink">Official Timeline</h2>
               {timelineError && (
                 <p className="mt-2 text-sm text-danger">Unable to load the timeline. Please try again.</p>
