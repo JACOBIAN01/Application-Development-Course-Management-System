@@ -7,6 +7,15 @@ import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
 import PasswordResetFlow from "../components/PasswordResetFlow";
 
+function StatCard({ label, value }) {
+  return (
+    <div className="rounded-md border border-surface-border bg-white p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{label}</p>
+      <p className="mt-1 text-xl font-semibold text-ink">{value}</p>
+    </div>
+  );
+}
+
 function UserListPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -43,6 +52,27 @@ function UserListPage() {
         {error && <p className="mt-6 text-sm text-danger">Unable to load users. Please try again.</p>}
         {!error && !users && <p className="mt-6 text-sm text-ink-muted">Loading users...</p>}
         {users && users.length === 0 && <p className="mt-6 text-sm text-ink-muted">No users yet.</p>}
+
+        {users && users.length > 0 && (
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatCard label="Total Users" value={users.length} />
+            <StatCard label="Students" value={users.filter((u) => u.role === "student").length} />
+            <StatCard label="Instructors" value={users.filter((u) => u.role === "teacher").length} />
+            <StatCard label="Admins" value={users.filter((u) => u.role === "admin").length} />
+            {Object.entries(
+              users.reduce((counts, u) => {
+                if (u.campus) {
+                  counts[u.campus] = (counts[u.campus] || 0) + 1;
+                }
+                return counts;
+              }, {})
+            )
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([campus, count]) => (
+                <StatCard key={campus} label={campus} value={count} />
+              ))}
+          </div>
+        )}
 
         {users && users.length > 0 && (
           <div className="mt-6 overflow-x-auto rounded-md border border-surface-border bg-white">
