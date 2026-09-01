@@ -55,6 +55,10 @@ const projectSchema = new mongoose.Schema(
       // and only at the owning student's own request.
       changedAt: { type: Date, default: null },
     },
+    aiChatHistoryLink: {
+      url: { type: String, default: null },
+      submittedAt: { type: Date, default: null },
+    },
     lastSyncedAt: { type: Date, default: null },
     lastSyncStatus: { type: String, enum: ["ok", "error"], default: null },
     lastSyncError: { type: String, default: null },

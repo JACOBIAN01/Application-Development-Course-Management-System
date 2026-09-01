@@ -198,6 +198,27 @@ async function submitRepository(project, url, student) {
   return recalculateStatus(project);
 }
 
+function isValidHttpUrl(value) {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+// Unlike the repository/problem statement fields, this is a plain
+// self-reported link with no external verification and no change limit -
+// a student may resubmit it as often as needed.
+async function submitAiChatHistoryLink(project, url) {
+  if (!isValidHttpUrl(url)) {
+    throw new AppError("A valid http or https URL is required.", 400);
+  }
+  project.aiChatHistoryLink = { url, submittedAt: new Date() };
+  await project.save();
+  return recalculateStatus(project);
+}
+
 // Admin-only cleanup (Phase 25): fully undoes a repository submission -
 // same commit-deletion mechanics as the student's own one-time change
 // above, but not gated by "already used their one change," and resets
@@ -321,6 +342,7 @@ module.exports = {
   recalculateStatus,
   selectProblemStatement,
   submitRepository,
+  submitAiChatHistoryLink,
   clearRepository,
   resetProject,
   listStudentProjects,

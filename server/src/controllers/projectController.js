@@ -22,6 +22,9 @@ function toPublicProject(project, commitCount) {
           canChange: !project.repository.changedAt,
         }
       : null,
+    aiChatHistoryLink: project.aiChatHistoryLink?.submittedAt
+      ? { url: project.aiChatHistoryLink.url, submittedAt: project.aiChatHistoryLink.submittedAt }
+      : null,
     lastSyncedAt: project.lastSyncedAt,
     lastSyncStatus: project.lastSyncStatus,
     lastSyncError: project.lastSyncStatus === "error" ? project.lastSyncError : null,
@@ -92,6 +95,20 @@ async function submitRepository(req, res, next) {
   }
 }
 
+async function submitAiChatHistoryLink(req, res, next) {
+  try {
+    const { url } = req.body;
+    if (!url || typeof url !== "string") {
+      throw new AppError("An AI chat history link is required.", 400);
+    }
+
+    const { project, commitCount } = await projectService.submitAiChatHistoryLink(req.project, url);
+    res.json({ project: toPublicProject(project, commitCount) });
+  } catch (error) {
+    next(error);
+  }
+}
+
 // Read-only check: parses and verifies a candidate repository URL against
 // GitHub without persisting anything, so the frontend can confirm
 // accessibility (and that it's public) before the student commits to
@@ -130,6 +147,7 @@ module.exports = {
   getProject,
   selectProblemStatement,
   submitRepository,
+  submitAiChatHistoryLink,
   verifyRepository,
   toPublicProject,
 };
