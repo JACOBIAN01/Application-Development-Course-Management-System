@@ -7,5 +7,11 @@ const analyticsController = require("../controllers/analyticsController");
 const router = express.Router();
 
 router.get("/weekly", requireAuth, requireRole(ROLES.ADMIN, ROLES.TEACHER), analyticsController.getWeeklyAnalytics);
+router.get(
+  "/project-health",
+  requireAuth,
+  requireRole(ROLES.ADMIN, ROLES.TEACHER),
+  analyticsController.getProjectHealth
+);
 
 module.exports = router;

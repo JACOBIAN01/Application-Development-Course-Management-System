@@ -9,4 +9,13 @@ async function getWeeklyAnalytics(req, res, next) {
   }
 }
 
-module.exports = { getWeeklyAnalytics };
+async function getProjectHealth(req, res, next) {
+  try {
+    const health = await analyticsService.getProjectHealth();
+    res.json(health);
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { getWeeklyAnalytics, getProjectHealth };
