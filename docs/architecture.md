@@ -154,9 +154,17 @@ update project.lastSyncedAt / lastSyncStatus / lastSyncError
 items into 1-indexed weeks relative to an arbitrary reference date.
 `timelineService.js` (Phase 10) calls it with a single project's first
 commit as the reference, producing per-project relative weeks. This was
-deliberately extracted rather than inlined so the planned Phase 17
-cross-student aggregation dashboard can call the same utility with a shared
-global reference date, without reworking Phase 10.
+deliberately extracted rather than inlined so the cross-student
+aggregation dashboard (`analyticsService.getWeeklyAnalytics`, Phase 17)
+could call the same utility with a shared global reference date — the
+earliest commit system-wide — without reworking Phase 10. That
+forward-compatibility bet paid off with no changes needed to either
+`timelineService.js` or `weekGrouping.js` itself.
+
+The Analytics Dashboard this powers has since grown well beyond the
+original weekly trend view — see `docs/api.md` → Analytics for the
+current `/api/analytics/weekly` and `/api/analytics/project-health`
+response shapes, and `docs/phases.md` (Phase 17, 21, 31, and 32) for how it evolved.
 
 ## Frontend structure
 

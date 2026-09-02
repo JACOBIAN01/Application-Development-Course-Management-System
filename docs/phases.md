@@ -775,7 +775,206 @@ non-admin gets 403, and an admin's response includes the real admin
 account correctly alongside a throwaway test admin/teacher/student
 created for the check, all cleaned up afterward.
 
-## Phase 28 — Effort, Risk & Completion Analytics (Planned)
+## Phase 28 — AI Chat History Link
+
+New per-project field: a link to the student's AI chat history (e.g. a
+ChatGPT/Claude share link), alongside the existing `repository` field.
+
+- `Project.aiChatHistoryLink: { url, submittedAt }` — same `{url,
+  submittedAt}` shape convention as `repository`, minus `owner`/`name`
+  (no parsing) and minus `changedAt` — **unlike** problem statement and
+  repository, this field has no one-time-change limit; a student may
+  resubmit it anytime.
+- `projectService.submitAiChatHistoryLink(project, url)` — validates
+  `url` as a generic `http`/`https` URL (`new URL()` + protocol check,
+  no domain allowlist, no external verification), saves, and runs
+  through `recalculateStatus` purely for response-shape consistency with
+  every other project mutator — this field does not feed status
+  derivation.
+- `POST /api/projects/:projectId/ai-chat-history-link` — same
+  `requireProjectOwner` gate as repository submission.
+- Frontend: new `AiChatHistoryLinkModal` (a small single-field form, not
+  the verify-then-submit flow `RepositoryModal` needs, since there's no
+  external API to check against), wired into `DashboardPage` alongside
+  `RepositoryModal`. Displayed/editable on `ProjectCard`, read-only on
+  `ProjectDetailPage` (editing only happens from the dashboard card).
+
+**Verified via `npm run build`**; no live-browser confirmation was
+performed for this phase.
+
+## Phase 29 — Extend Admin Password Reset to Admin/Teacher Accounts
+
+Phase 26 let an admin reset a *student's* password. This phase extends
+the same admin-manual-reset pattern to **admin and teacher** accounts —
+never the acting admin's own account, and never a student's through this
+new path (students keep their Phase 26 endpoint).
+
+- Extracted `server/src/utils/password.js`
+  (`generateRandomPassword`/`hashPassword`) out of
+  `studentService.resetStudentPassword` — a pure, behavior-preserving
+  lift (same random-byte length, same salt rounds) so the new admin/
+  teacher flow doesn't duplicate the exact same security-sensitive
+  logic. `studentService.js` now imports these instead of redefining
+  them.
+- New `userService.resetUserPassword(actingAdmin, targetUserId,
+  customPassword)` — 400 if `targetUserId` is the acting admin's own id;
+  404 if it doesn't resolve to an account with `role: {admin, teacher}`
+  (re-scoped server-side the same way `resetStudentPassword` re-scopes
+  to `role: student`, so a client can never smuggle a student id through
+  this endpoint).
+- `POST /api/users/:userId/reset-password` — admin only.
+- Frontend: extracted the "type email to confirm → reveal password once"
+  UX out of `StudentListPage` into a shared `PasswordResetFlow`
+  component (built from the existing `Modal` + `TypedConfirmModal`),
+  since `UserListPage` is now a second call site for the exact same
+  flow. `StudentListPage` was refactored to consume it (mechanical,
+  behavior-preserving). `UserListPage` gained a "Reset Password" action
+  per row, shown only for admin/teacher rows that aren't the acting
+  admin's own.
+
+**Verified via `npm run build`**; no live-browser confirmation was
+performed for this phase.
+
+## Phase 30 — Admin List Pages: Search, Filters & Summary Stats
+
+Batches three related usability fixes to the admin-facing list views —
+all were becoming unwieldy as real data volume grew (162+ accounts):
+
+1. **Problem Statement modal** (`ProblemStatementModal`, student-facing)
+   — added a serial number (`index + 1`, positional display order — not
+   tied to `sheetId`, which is admin-controlled and not guaranteed
+   sequential) and a client-side search box filtering by title/
+   description. No backend change (the modal already fetches the full
+   list in one call).
+2. **Students page** (`StudentListPage`) — added a name/email search box
+   and a campus filter dropdown (options derived client-side from the
+   fetched roster, same pattern as below), widened the page container
+   and made the action-cell text `whitespace-nowrap` so "View Projects"
+   no longer requires horizontal scrolling.
+3. **All Users page** (`UserListPage`) — added the same search-box
+   pattern plus **two** filter dropdowns (role, campus); added summary
+   stat cards above the table (Total Users, Students, Instructors,
+   Admins, and a card per campus) via a new shared
+   `client/src/components/StatCard.jsx` (label + value tile, with an
+   optional `tone` prop for a colored left-border health signal, reused
+   again in Phase 31's Analytics Dashboard); same table-width fix as
+   Students.
+
+All filtering/search is client-side against data these pages already
+fetch in full — no new backend endpoints or query params.
+
+**Verified via `npm run build`**; no live-browser confirmation was
+performed for this phase.
+
+## Phase 31 — Analytics Dashboard Redesign: Tabs, Campus Filter & Project Health
+
+The single-view Analytics page (Phase 17 → Phase 21) is rebuilt into a
+4-tab dashboard so a non-technical lead can evaluate course health and
+student engagement at a glance, with a global campus filter scoping
+every tab.
+
+**Backend:**
+- `GET /api/analytics/weekly` widened: every per-student entry across
+  `studentsWithNoCommitsEver`/`studentsCommitted`/`studentsNotCommitted`/
+  `comparedToPreviousWeek` now carries `campus`; `studentsCommitted`
+  entries gained `additions`/`deletions`/`filesChanged`; each week
+  gained `totalAdditions`/`totalDeletions`/`totalFilesChanged`; the
+  response gained a top-level `roster` (full current student list,
+  independent of commit activity — needed for a campus-scoped "Total
+  Students" count even when there are zero weeks of data yet). All
+  additive — same two queries, just wider `.select()`s and one more
+  field threaded through the existing JS-side grouping (no aggregation
+  pipeline; this codebase has none, and the collections are small
+  enough that plain `find`/`populate` + in-memory grouping stays cheap).
+- New `GET /api/analytics/project-health` (`analyticsService.
+  getProjectHealth`) — one `Project.find().populate(...)` pass, grouped
+  in JS by the owning student's current campus into `overall` +
+  `byCampus` buckets: `statusCounts` (all 5 `PROJECT_STATUSES`),
+  `repositorySubmittedCount`, `aiChatHistoryLinkSubmittedCount`,
+  `syncErrorCount` (+ a flat `syncErrors` list for an actionable UI),
+  `problemStatementsClaimed`. Problem-statement claims are grouped by
+  the campus **snapshotted at selection time**
+  (`problemStatement.campus`), not the student's current campus, for
+  consistency with `projectService.getChosenSheetIdsForCampus`. Also
+  returns `problemStatementBankSize` — one `problemStatementService.
+  readAll()` call, global (not per-campus, since the sheet is one
+  shared pool even though claim exclusivity is per-campus); a Sheets
+  failure here is caught and reported as `null` rather than failing the
+  whole endpoint (error isolation — see `docs/integrations.md`).
+
+**Frontend** (`AdminAnalyticsPage`, full rebuild):
+- Extended the page's existing 2-button Bar/Line segmented-control
+  pattern into a 4-tab bar: **Overview**, **Commit Activity**,
+  **Project Health**, **Students**. First tabbed UI anywhere in this
+  app.
+- Active tab reflected in the URL (`?tab=`, via `useSearchParams` — this
+  app's first use of it) for shareable/bookmarkable links.
+- One global campus filter (`<select>`, default "All Campuses") scopes
+  every tab — no refetch on change; every number is re-derived
+  client-side from the one already-fetched payload (filtering the
+  weekly-payload arrays by `campus`, switching between
+  `overall`/`byCampus[name]` for project health).
+- **Overview**: `StatCard` KPI grid (Total Students, Engaged This Week,
+  Never Committed %, Projects Completed %, Repository/AI-chat-link
+  submission %, Sync Health, Problem Statements Claimed) + a
+  status-distribution bar (plain divs, no new charting dependency,
+  reusing `StatusBadge`'s exported `STATUS_STYLES`/`PROJECT_STATUS_ORDER`
+  color mapping for consistency).
+- **Commit Activity**: existing trend chart/week-filter/`WeekCard` flow
+  preserved; `WeekCard` gained Lines Changed/Files Changed stats and a
+  Top Contributor line.
+- **Project Health** (new): status breakdown, submission-rate cards,
+  problem-statement bank size, and a Sync Errors list linking to each
+  affected student's projects.
+- **Students** (upgraded from a bare "no commits ever" name list): a
+  searchable, campus-badged roster table with an engagement label
+  (Committed this week / Inactive this week / Never committed, derived
+  client-side), linking to each student's projects.
+
+**Verified via `npm run build`.** No live-browser confirmation was
+possible during initial development — the user's own dev servers were
+already running against real production data (162 real accounts), and
+no test admin credentials were available to drive a browser check
+safely. The user then exercised the dashboard
+themselves against that live instance and reported the fixes captured
+in Phase 32 below.
+
+## Phase 32 — Analytics Dashboard Refinements
+
+Follow-up fixes from the user's own live use of the Phase 31 dashboard
+(screenshots against the real dev instance), all confined to
+`AdminAnalyticsPage`:
+
+- **Tab navigation was polluting browser history.** Each tab click
+  called `setSearchParams(...)`, which pushes a new history entry by
+  default — so the header's "← Back" button (`navigate(-1)`) had to
+  step back through every previously-visited tab before actually
+  leaving the page. Fixed by passing `{ replace: true }`, so tab
+  switches replace the current history entry instead of stacking one;
+  the URL still updates for bookmarking/sharing.
+- **Weekly Detail showed every week's card at once**, each with an
+  unbounded ~162-student list, forcing a lot of scrolling. Changed to
+  show exactly **one** week at a time via the existing week dropdown
+  (defaulting to the most recent week; the "All Weeks" option — added
+  back in Phase 21 — was removed, since it's what caused the multi-card
+  grid). Within that single card: `Top Contributor` and
+  `Week-over-Week Activity` promoted above `Commits per Student`; both
+  `Week-over-Week Activity` and `Commits per Student` became fixed-
+  height (`max-h-64`/`max-h-72`), internally-scrollable panels, and
+  `Commits per Student` gained a name-search box. The card also dropped
+  its leftover `max-w-2xl` cap (a remnant of the old side-by-side grid)
+  to use the full page width.
+- **Students tab roster had no height limit either** — same fix
+  pattern: the table is now a fixed-height (`max-h-[32rem]`) scrollable
+  panel with a sticky `<thead>`, plus a new Engagement filter dropdown
+  (All / Committed this week / Inactive this week / Never committed)
+  next to the existing name search.
+
+**Verified**: build passes after each change; the user confirmed the
+underlying issues (via screenshots against the live dev instance) both
+before and after each fix in this phase.
+
+## Phase 33 — Effort, Risk & Completion Analytics (Planned)
 **Status:** Planned — scoping only, no implementation yet
 
 Came out of a feasibility review of what student/batch analytics can
@@ -796,10 +995,13 @@ nothing below has been implemented.
       with a repo already submitted, AND/OR status stuck past the
       batch's median time for that stage, AND/OR low/no marks.
       Produces a ranked list for outreach, not a hunch.
-- [ ] **Project completion funnel** — snapshot count of all 480
+- [x] **Project completion funnel** — snapshot count of all 480
       projects (120 students × 4) by `status`: Not Started → Problem
       Selected → Repository Submitted → In Progress → Completed.
-      Shows exactly where the batch is bottlenecked right now.
+      Shows exactly where the batch is bottlenecked right now. **Done —
+      Phase 31's Project Health tab / Overview status-distribution bar**,
+      via `GET /api/analytics/project-health`'s `statusCounts`, both
+      overall and per campus.
 - [ ] **Major vs. Minor comparison** — average of the 3 Minor project
       marks vs. the Major project mark, per student and batch-wide.
       Flags students coasting on Minors but stalling on the Major, or
@@ -823,7 +1025,11 @@ nothing below has been implemented.
 - [ ] **Commit size distribution / mega-dump flag** — per-project
       distribution of commit `additions`/`deletions`/`filesChanged`;
       flags a single commit responsible for most of a project's total
-      diff, especially one dated within 48h of submission.
+      diff, especially one dated within 48h of submission. **Partially
+      done:** Phase 31 surfaced the raw `additions`/`deletions`/
+      `filesChanged` totals (system-wide and per-student, per week) in
+      the Commit Activity tab, but the distribution/mega-dump-flag
+      analysis itself is still unbuilt.
 
 **Deliberately deferred/skipped** (weak or gameable signal, revisit
 only if the above proves genuinely useful in practice):
@@ -833,10 +1039,10 @@ detection (legitimate GitHub accounts commonly use multiple/noreply
 emails, so this needs careful framing as "worth a look," not an alert,
 before it's worth building).
 
-## Phase 29 — Course Health Metrics (Planned)
+## Phase 34 — Course Health Metrics (Planned)
 **Status:** Planned — scoping only, no implementation yet
 
-Distinct from Phase 28: these answer "is the course working," not "how
+Distinct from Phase 33: these answer "is the course working," not "how
 is this student doing" — cohort/course-level signals, still built
 entirely from data already captured, no new integrations.
 
@@ -860,12 +1066,15 @@ entirely from data already captured, no new integrations.
       project marks, weak viva) is a course-integrity/understanding
       signal worth watching at the cohort level, before it's ever used
       to flag an individual.
-- [ ] **Sync/data-health rate** — % of projects currently sitting at
+- [x] **Sync/data-health rate** — % of projects currently sitting at
       `lastSyncStatus = "error"`. The one purely operational metric
       here: tells the instructor how much of the batch is actually
       invisible right now (deleted/renamed/access-revoked repo) versus
       genuinely inactive. Near-zero computation — the field already
-      exists, just needs aggregating.
+      exists, just needs aggregating. **Done — Phase 31's** Project
+      Health tab (`syncErrorCount` + Overview's Sync Health card) and
+      the actionable `syncErrors` list linking to each affected
+      student's projects.
 - [ ] **Cumulative completion curve** — % of all 480 projects that
       have reached `Completed`, tracked weekly across the term (a
       trend line, not a snapshot). Shows whether the course as a whole

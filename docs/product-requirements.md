@@ -24,6 +24,7 @@ Students can:
 - View their four projects
 - Select problem statements
 - Submit GitHub repositories
+- Submit a link to their AI chat history, per project
 - View project status
 - View captured commits
 - View the official project timeline
@@ -77,6 +78,14 @@ Administrators can:
 - View project timelines
 - View project progress
 - Configure GitHub synchronization frequency
+- Manage campuses (create, edit, deactivate/activate) — see §5a
+- View the full list of every account regardless of role
+- Reset a student's password
+- Reset another administrator's or a teacher's password — never their
+  own account, and never a student's through this path (students use
+  the dedicated student-reset action above)
+- Remove a student account, or clear/reset one of their projects
+- View the course-wide Analytics Dashboard, filterable by campus
 
 ---
 
@@ -197,6 +206,7 @@ Each project dashboard should display:
 * Selected problem statement
 * Project status
 * GitHub repository
+* AI chat history link
 * Last synchronization time
 * Commit count
 * Official project timeline
@@ -222,6 +232,25 @@ captured commit history, and the student must be clearly warned before
 confirming.
 
 The application does not need to become a full GitHub clone.
+
+---
+
+## 8a. AI Chat History Link
+
+Students can submit a link to their AI chat history (e.g. a ChatGPT or
+Claude share link) for each project, alongside the GitHub repository.
+
+The system must:
+
+* Validate the link as a generic `http`/`https` URL
+* Store the link
+* Display the submitted link
+* Allow the student to update it at any time
+
+Unlike the GitHub repository and problem statement fields, there is no
+one-time-change restriction — a student may resubmit this link as often
+as needed. The link is not verified against any external service (no
+platform allowlist, no existence check).
 
 ---
 
@@ -463,6 +492,34 @@ The system should make project progress easy to evaluate.
 
 ---
 
+## 18a. Course Analytics Dashboard
+
+Teachers and administrators have access to a tabbed Analytics Dashboard
+for evaluating course health and student engagement, filterable by
+campus (a single filter scopes every tab; teacher/admin visibility
+itself remains global regardless of campus — see §27, rule 17):
+
+* **Overview** — at-a-glance KPIs: total students, students engaged in
+  the most recent week, students who have never committed, project
+  completion rate, repository/AI-chat-history-link submission rates,
+  GitHub sync health, and problem statements claimed.
+* **Commit Activity** — week-by-week commit trend (chart), and a
+  detailed view of one selected week at a time: total commits, students
+  committed, lines/files changed, top contributor, week-over-week
+  activity, and a per-student commit breakdown.
+* **Project Health** — project status breakdown, repository/AI-chat-
+  history-link submission rates, a list of projects currently failing
+  to synchronize (linking to the affected student), and problem
+  statement claim counts.
+* **Students** — a searchable roster showing each student's campus and
+  engagement status (committed this week / inactive this week / never
+  committed).
+
+The dashboard must not require a full page reload to switch tabs or
+change the campus filter.
+
+---
+
 ## 19. Administrator
 
 Administrators should be able to:
@@ -475,6 +532,12 @@ Administrators should be able to:
 * View project progress
 * Configure GitHub synchronization frequency
 * Manage campuses (create, edit, deactivate/activate) — see §5a
+* View the full list of every account, regardless of role
+* Reset a student's password, or another administrator's or teacher's
+  password (never their own, and never a student's through the
+  admin/teacher reset action)
+* Remove a student account, or clear/reset one of their projects
+* View the course-wide Analytics Dashboard — see §18a
 
 The admin interface should remain simple and focused on course management.
 
@@ -680,7 +743,9 @@ Environment variables should be used for sensitive configuration.
 18. An admin-designated "Shared" problem statement may be selected by unlimited students and is restricted to Minor Projects.
 19. A registrant with an `@newtonschool.co` email is automatically registered as Teacher/Instructor instead of Student; this is decided once, at registration.
 20. A student may edit their own email; doing so re-derives their campus but never changes their role.
-21. Teacher/Instructor access is read-only except for triggering a manual GitHub sync ("Sync Now"); editing sync frequency, managing campuses, and viewing the full Users list remain Administrator-only.
+21. Teacher/Instructor access is read-only except for triggering a manual GitHub sync ("Sync Now"); editing sync frequency, managing campuses, viewing the full Users list, and resetting any account's password remain Administrator-only.
+22. A student may submit or update their AI chat history link for a project at any time — unlike the problem statement and repository fields, there is no one-time-change restriction, and the link is not externally verified.
+23. An administrator may reset another administrator's or a teacher's password, but never their own account's password, and never a student's password through that same action — students have their own dedicated reset action.
 
 ---
 
@@ -694,6 +759,7 @@ The platform must support:
 * Four projects
 * Problem statement selection
 * GitHub repository submission
+* AI chat history link submission
 * Project status
 * Commit history
 * Official timeline
@@ -708,6 +774,7 @@ The platform must support:
 * Timeline inspection
 * Commit inspection
 * Code/change inspection
+* Course analytics dashboard
 
 ### Administrator
 
@@ -719,6 +786,10 @@ The platform must support:
 * Progress viewing
 * Synchronization configuration
 * Campus management
+* Full account list (all roles)
+* Password reset (students, and other administrators/teachers)
+* Student removal, project clear/reset
+* Course analytics dashboard
 
 ### Integrations
 
@@ -758,6 +829,7 @@ A student can:
 * View all four projects
 * Select a problem statement
 * Submit a GitHub repository
+* Submit or update an AI chat history link
 * View project status
 * View synchronized commits
 * View the official timeline
@@ -775,6 +847,7 @@ A teacher can:
 * Inspect commits
 * Inspect code changes
 * Understand project progress
+* View the course Analytics Dashboard, filtered by campus
 
 ### Administrator
 
@@ -787,6 +860,11 @@ An administrator can:
 * View timelines
 * View project progress
 * Configure synchronization frequency
+* View the full list of every account, regardless of role
+* Reset a student's password, or another administrator's/teacher's
+  password (never their own, and never a student's through that action)
+* Remove a student account, or clear/reset one of their projects
+* View the course Analytics Dashboard, filtered by campus
 
 ### Security
 
@@ -798,4 +876,10 @@ Students cannot:
 * Delete captured commits
 * Create fake timeline entries
 * Modify viva marks
+
+Administrators cannot:
+
+* Reset their own password through the admin/teacher reset action
+* Reset a student's password through the admin/teacher reset action
+  (only through the dedicated student reset action)
 

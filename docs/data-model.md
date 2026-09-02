@@ -88,6 +88,8 @@ Sheet (Phase 12) — the sheet has no email column to join on, only URN.
 | `repository.name` | String \| null | |
 | `repository.submittedAt` | Date \| null | |
 | `repository.changedAt` | Date \| null | null until the student's one allowed change (after the initial submission) has been used; set once, never cleared |
+| `aiChatHistoryLink.url` | String \| null | student-submitted link to their AI chat history (e.g. a ChatGPT/Claude share link); validated only as a generic `http`/`https` URL, no platform allowlist |
+| `aiChatHistoryLink.submittedAt` | Date \| null | |
 | `lastSyncedAt` | Date \| null | last successful/attempted GitHub sync |
 | `lastSyncStatus` | String enum \| null | `ok` \| `error` |
 | `lastSyncError` | String \| null | message from the last failed sync |
@@ -139,6 +141,12 @@ inside a single MongoDB transaction alongside the repository update, so a
 failure can never leave commits deleted without the repository actually
 having changed. `lastSyncedAt`/`lastSyncStatus`/`lastSyncError` are also
 reset so the new repository syncs fresh from full history.
+
+**AI chat history link has no change restriction:** unlike the problem
+statement and repository fields above, `aiChatHistoryLink` is a plain
+self-reported link with no external verification and no one-time-change
+limit — a student may resubmit it as often as needed
+(`projectService.submitAiChatHistoryLink`).
 
 ## Commit
 

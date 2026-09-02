@@ -45,7 +45,8 @@ Response `204`, no body.
 
 There is no self-service password reset — see
 `POST /api/students/:studentId/reset-password` under Students below
-(Phase 26).
+(Phase 26), or `POST /api/users/:userId/reset-password` under Users
+(admin/teacher targets) below.
 
 ### `GET /api/auth/me`
 Requires auth. Returns the current session's user.
@@ -68,6 +69,7 @@ fixed types. See `docs/data-model.md` for the full shape; the API-facing
   "status": "In Progress",
   "problemStatement": { "title": "...", "description": "...", "selectedAt": "...", "canChange": true } | null,
   "repository": { "url": "...", "submittedAt": "...", "canChange": true } | null,
+  "aiChatHistoryLink": { "url": "...", "submittedAt": "..." } | null,
   "lastSyncedAt": "...",
   "lastSyncStatus": "ok" | "error" | null,
   "lastSyncError": "..." | null,
@@ -131,6 +133,15 @@ the student clearly before they confirm a repository change.
 Also updates the matching repo-link column (by project type) in the
 student's Marks Portal roster row (Phase 23), best-effort — creates the
 row first if one doesn't already exist for that URN (self-healing).
+
+Response `200`: `{ project }`
+
+### `POST /api/projects/:projectId/ai-chat-history-link`
+Requires auth, must be the **owning student**. Body: `{ url }` — validated
+only as a generic `http`/`https` URL (400 otherwise); no domain allowlist,
+no GitHub-style existence check. Unlike problem statement/repository, this
+field has **no one-time-change restriction** — a student may resubmit it
+as often as needed.
 
 Response `200`: `{ project }`
 
@@ -314,6 +325,113 @@ other admins/teachers are, which `GET /api/students` can't show.
 
 Response `200`: `{ users: [{ id, name, email, urn, role }] }`, sorted by
 role then name.
+
+### `POST /api/users/:userId/reset-password`
+Requires auth, **admin only**. Resets the password of another **admin or
+teacher** account — extends the Phase 26 admin-manual-reset pattern to
+non-student roles, sharing its `generateRandomPassword`/`hashPassword`
+helpers (`server/src/utils/password.js`). Body: `{ newPassword }`
+(optional, same ≥ 8 character rule as the student endpoint).
+
+Explicitly rejects two cases the student endpoint doesn't need to worry
+about: 400 if `:userId` is the acting admin's own id ("cannot reset your
+own password from here" — no self-reset via this action), and 404 if
+`:userId` doesn't resolve to an admin or teacher account (re-scoped
+server-side the same way `resetStudentPassword` re-scopes to `role:
+student`, so this endpoint can never be used against a student account
+regardless of what id is passed).
+
+Response `200`: `{ password }`
+
+---
+
+## Analytics — `/api/analytics`
+
+Admin/teacher-only reporting, aggregated across every student and
+project — powers the tabbed Analytics Dashboard (`AdminAnalyticsPage`,
+Phase 17 → Phase 21 → Phase 31). Both endpoints below
+require `requireRole(ROLES.ADMIN, ROLES.TEACHER)`.
+
+### `GET /api/analytics/weekly`
+Cross-student commit activity, bucketed into weeks relative to the
+earliest commit system-wide (`server/src/utils/weekGrouping.js`,
+shared with the per-project timeline).
+
+Response `200`:
+```json
+{
+  "totalStudents": 0,
+  "roster": [{ "id": "...", "name": "...", "campus": "..." | null }],
+  "studentsWithNoCommitsEver": [{ "id": "...", "name": "...", "campus": "..." | null }],
+  "weeks": [
+    {
+      "weekNumber": 1,
+      "startDate": "...",
+      "endDate": "...",
+      "totalCommits": 0,
+      "uniqueStudentsCommitted": 0,
+      "totalAdditions": 0,
+      "totalDeletions": 0,
+      "totalFilesChanged": 0,
+      "studentsCommitted": [
+        { "id": "...", "name": "...", "campus": "..." | null,
+          "commitCount": 0, "additions": 0, "deletions": 0, "filesChanged": 0 }
+      ],
+      "studentsNotCommitted": [{ "id": "...", "name": "...", "campus": "..." | null }],
+      "comparedToPreviousWeek": [
+        { "id": "...", "name": "...", "campus": "..." | null,
+          "previousWeekCount": 0, "thisWeekCount": 0,
+          "trend": "more" | "fewer" | "same" | "new" | "stopped" }
+      ]
+    }
+  ]
+}
+```
+`weeks: []` if no commits have been synced anywhere yet. `roster` is the
+full current student list (independent of commit activity) — needed so
+the frontend can compute a campus-scoped "Total Students" count even when
+`weeks` is empty. Every per-student entry carries `campus` so the
+dashboard's campus filter can recompute every number client-side without
+a second request; `comparedToPreviousWeek` only includes students with
+activity in either the current or previous week (see `trendFor` — a
+student idle in both weeks is omitted, not shown as "same").
+
+### `GET /api/analytics/project-health`
+Project-level status/submission/sync snapshot, grouped by the owning
+student's current campus (except problem-statement claim counts, which
+group by the campus **snapshotted at selection time**,
+`problemStatement.campus`, for consistency with
+`projectService.getChosenSheetIdsForCampus`).
+
+Response `200`:
+```json
+{
+  "overall": {
+    "totalProjects": 0,
+    "statusCounts": { "Not Started": 0, "Problem Selected": 0, "Repository Submitted": 0, "In Progress": 0, "Completed": 0 },
+    "repositorySubmittedCount": 0,
+    "aiChatHistoryLinkSubmittedCount": 0,
+    "syncErrorCount": 0,
+    "problemStatementsClaimed": 0
+  },
+  "byCampus": {
+    "<campusName>": { "...": "same shape as overall" }
+  },
+  "problemStatementBankSize": 0,
+  "syncErrors": [
+    { "projectId": "...", "studentId": "...", "studentName": "...",
+      "campus": "..." | null, "projectType": "...", "lastSyncError": "..." }
+  ]
+}
+```
+`problemStatementBankSize` is one global number (count of non-`Shared`
+rows currently in the Problem Statements sheet) — not per-campus, since
+the row set is a single shared pool even though claim exclusivity is
+per-campus (the same row may be independently claimed once per campus).
+If the Sheets read fails, `problemStatementBankSize` is `null` rather
+than failing the whole request — the rest of the response (all
+Mongo-derived) is unaffected (see `docs/integrations.md` → Failure
+handling).
 
 ---
 
