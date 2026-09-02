@@ -13,9 +13,10 @@ const userSchema = new mongoose.Schema(
     },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: Object.values(ROLES), required: true },
-    // Required for students (enforced at registration, not schema-wide,
-    // since teacher/admin accounts are admin/seed-created and have none).
-    // Matches viva marks in Google Sheets, which are keyed by URN.
+    // Mandatory for students (enforced at registration and via the
+    // self-service update endpoint, not schema-wide, since teacher/admin
+    // accounts are admin/seed-created and have none). Matches viva marks
+    // in Google Sheets, which are keyed by URN.
     urn: { type: String, trim: true },
     // Auto-derived at registration from the student's email domain against
     // active Campus records (see campusService). Not schema-required since

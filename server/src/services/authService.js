@@ -11,7 +11,8 @@ const SALT_ROUNDS = 10;
 const TOKEN_EXPIRY = "7d";
 
 async function registerUser({ name, email, password, urn, campus, campusName, role }) {
-  // urn is optional (see authController.isUrnRequired) - only include it in
+  // urn is only absent for teacher/admin registrants (mandatory for
+  // students, enforced in authController.register) - only include it in
   // the duplicate check when actually provided, otherwise `{ urn: undefined }`
   // would match every account that also has no urn set.
   const duplicateFilters = urn ? [{ email }, { urn }] : [{ email }];

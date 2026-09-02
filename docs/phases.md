@@ -1003,6 +1003,48 @@ Follow-up fixes from the user's own live use of the Phase 31 dashboard
 underlying issues (via screenshots against the live dev instance) both
 before and after each fix in this phase.
 
+## Phase 33 — Mandatory URN, Self-Service Editing & Missing-URN Warning
+**Status:** Done
+
+URN was previously required only for `@adypu.edu.in` registrants (Phase
+20) and, once set, was write-once — no route or UI existed to edit it
+afterward. Three changes, all reusing the existing "no campus assigned"
+warning pattern (Phase 5a/`needsCampusEmail`) rather than inventing a new
+one:
+
+- **URN is now mandatory for every student registration**, not just one
+  email domain. `authController.register`'s check simplified from a
+  separate domain constant (`URN_REQUIRED_EMAIL_DOMAIN` / `isUrnRequired`)
+  to just `role === ROLES.STUDENT` — since role itself already
+  discriminates instructor registrants (`@newtonschool.co`, no URN
+  needed) from everyone else. `RegisterPage` mirrors this client-side the
+  same way it always has (a blocking modal on submit, per the existing
+  Phase 20 decision to not rely on inline/HTML5 validation), just flipped
+  to "required unless the email is the instructor domain."
+- **New self-service edit endpoint**, `PUT /api/auth/urn`
+  (`authController.updateUrn`), modeled directly on the existing
+  `updateEmail`: student-only, validates and trims the URN, does a manual
+  duplicate check for a clean 409 (backed by the schema's existing sparse
+  unique index as the real concurrency guarantee), then best-effort calls
+  `marksPortalService.ensureRosterRow` / `vivaService.ensureRosterRow` so
+  a student adding a URN for the first time is immediately matched into
+  both Sheets rosters instead of waiting on some unrelated write to touch
+  them. Exposed via a new `UrnEditModal` (a near-duplicate of
+  `EmailEditModal`) and an "Add URN" / "Edit URN" button on the Profile
+  page.
+- **Missing-URN warning**, reusing the exact `needsCampusEmail` shape:
+  `AppHeader` computes `needsUrn = role === "student" && !urn` and shows
+  a second warning banner (same styling, "Add URN" link to `/profile`)
+  alongside — not instead of — the existing no-campus banner, since both
+  can independently be true. `ProfilePage` gained the matching inline
+  warning plus a visible `URN: <value or —>` line, which didn't exist on
+  that page before this phase at all.
+
+**Verified**: `npm run build` (client) and a Node `require()` smoke check
+(server) both pass. No admin-facing warning was added to the Students/
+Users list tables — only the affected student sees this, exactly matching
+how the campus-email warning already works.
+
 ## Build Next (Not Yet Started)
 
 Scoped but unbuilt work, kept out of the numbered phase list above —

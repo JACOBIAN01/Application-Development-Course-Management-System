@@ -9,5 +9,6 @@ router.post("/login", authController.login);
 router.post("/logout", authController.logout);
 router.get("/me", requireAuth, authController.me);
 router.put("/email", requireAuth, authController.updateEmail);
+router.put("/urn", requireAuth, authController.updateUrn);
 
 module.exports = router;

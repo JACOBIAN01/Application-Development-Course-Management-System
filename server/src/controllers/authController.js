@@ -10,15 +10,6 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-// Only students from this institution's email domain are required to
-// provide a URN (it's what matches them to viva marks in Google Sheets).
-// Everyone else registers without one - urn stays optional for them.
-const URN_REQUIRED_EMAIL_DOMAIN = "adypu.edu.in";
-
-function isUrnRequired(email) {
-  return email.toLowerCase().endsWith(`@${URN_REQUIRED_EMAIL_DOMAIN}`);
-}
-
 // Registrants from this domain are course staff (evaluators), not
 // students - they get the existing read-only "teacher" role (displayed
 // as "Instructor" in the UI), expanded with Analytics/Sync Now access.
@@ -71,10 +62,12 @@ async function register(req, res, next) {
 
     const role = isInstructorEmail(email) ? ROLES.TEACHER : ROLES.STUDENT;
 
-    // URN and campus are both student-only concerns - an instructor
-    // account needs neither.
-    if (role === ROLES.STUDENT && isUrnRequired(email) && (!urn || !urn.trim())) {
-      throw new AppError(`URN Number is required for @${URN_REQUIRED_EMAIL_DOMAIN} email addresses.`, 400);
+    // Campus is a student-only concern - an instructor account needs
+    // none. URN is mandatory for every student account (it's what
+    // matches them to viva marks/marks portal rows in Google Sheets) -
+    // only instructor accounts skip it entirely.
+    if (role === ROLES.STUDENT && (!urn || !urn.trim())) {
+      throw new AppError("A URN Number is required.", 400);
     }
     if (!password || password.length < MIN_PASSWORD_LENGTH) {
       throw new AppError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, 400);
@@ -213,4 +206,48 @@ async function updateEmail(req, res, next) {
   }
 }
 
-module.exports = { register, login, logout, me, updateEmail };
+// Lets a student self-report a missing or incorrect URN - most relevantly
+// a student who registered before URN was mandatory (see docs/phases.md
+// Phase 20) and has never had one. Mirrors updateEmail's shape: manual
+// duplicate check for a clean error message (the schema's sparse unique
+// index is the real concurrency guarantee), then a best-effort roster-row
+// creation so a student adding their URN for the first time gets matched
+// into the Marks Portal / Viva Marks sheets without waiting on the next
+// unrelated write that happens to touch those sheets.
+async function updateUrn(req, res, next) {
+  try {
+    if (req.user.role !== ROLES.STUDENT) {
+      throw new AppError("Only student accounts have a URN.", 400);
+    }
+
+    const { urn } = req.body;
+    if (!urn || !urn.trim()) {
+      throw new AppError("A URN Number is required.", 400);
+    }
+    const normalized = urn.trim();
+
+    const existing = await User.findOne({ urn: normalized, _id: { $ne: req.user._id } });
+    if (existing) {
+      throw new AppError("An account with this URN already exists.", 409);
+    }
+
+    req.user.urn = normalized;
+    await req.user.save();
+    await req.user.populate("campus", "name");
+
+    const campusName = req.user.campus?.name || null;
+    await marksPortalService.ensureRosterRow({
+      urn: normalized,
+      name: req.user.name,
+      email: req.user.email,
+      campusName,
+    });
+    await vivaService.ensureRosterRow({ urn: normalized, name: req.user.name, campusName });
+
+    res.json({ user: toPublicUser(req.user) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { register, login, logout, me, updateEmail, updateUrn };

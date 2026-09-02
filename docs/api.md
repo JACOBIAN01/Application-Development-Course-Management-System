@@ -21,10 +21,11 @@ Roles: `student`, `teacher`, `admin`.
 Public. Creates a **student** account (teacher/admin accounts are not
 self-service) and its four project slots, sets the auth cookie.
 
-Body: `{ name, email, password, urn }` — `urn` is required only when
-`email` ends in `@adypu.edu.in` (400 otherwise); optional for every other
-domain. `password` must be ≥ 8 characters. 409 if the email or (when
-provided) URN is already taken.
+Body: `{ name, email, password, urn }` — `urn` is required for every
+student registrant (400 otherwise); not required when `email` ends in
+`@newtonschool.co`, which registers a teacher account instead. `password`
+must be ≥ 8 characters. 409 if the email or (when provided) URN is
+already taken.
 
 Response `201`: `{ user: { id, name, email, urn, role } }`
 
@@ -50,6 +51,26 @@ There is no self-service password reset — see
 
 ### `GET /api/auth/me`
 Requires auth. Returns the current session's user.
+
+Response `200`: `{ user: { id, name, email, urn, role } }`
+
+### `PUT /api/auth/email`
+Requires auth. Lets a logged-in user correct their own email — most
+relevantly a student who registered with a personal address and has no
+campus as a result. Body: `{ email }`. 409 if another account already has
+this email. Never re-evaluates role, only campus (student accounts only)
+— see the code comment on `authController.updateEmail` for why re-checking
+role here would be a privilege-escalation bug.
+
+Response `200`: `{ user: { id, name, email, urn, role } }`
+
+### `PUT /api/auth/urn`
+Requires auth, **student** role (400 for teacher/admin). Lets a student
+self-report a missing or incorrect URN — most relevantly a student who
+registered before URN became mandatory (Phase 33) and has never had one.
+Body: `{ urn }`, required. 409 if another account already has this URN.
+Best-effort creates the student's Marks Portal / Viva Marks roster row if
+one doesn't already exist (same self-healing pattern as registration).
 
 Response `200`: `{ user: { id, name, email, urn, role } }`
 

@@ -9,6 +9,7 @@ import AppHeader from "../components/AppHeader";
 import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
 import EmailEditModal from "../components/EmailEditModal";
+import UrnEditModal from "../components/UrnEditModal";
 
 function ProfilePage() {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ function ProfilePage() {
   const isStudent = user?.role === "student";
 
   const [showEmailModal, setShowEmailModal] = useState(false);
+  const [showUrnModal, setShowUrnModal] = useState(false);
   const [projects, setProjects] = useState(null);
   const [projectsError, setProjectsError] = useState(null);
   const [marks, setMarks] = useState(null);
@@ -62,19 +64,37 @@ function ProfilePage() {
               {isStudent && <CampusBadge campus={user?.campus} />}
             </div>
 
+            {isStudent && <p className="mt-3 text-sm text-ink-muted">URN: {user?.urn || "—"}</p>}
+
             {isStudent && !user?.campus && (
               <p className="mt-3 text-xs font-medium text-warning">
                 Please edit your email to your official campus email.
               </p>
             )}
+            {isStudent && !user?.urn && (
+              <p className="mt-1 text-xs font-medium text-warning">
+                Please add your URN Number below.
+              </p>
+            )}
 
-            <button
-              type="button"
-              onClick={() => setShowEmailModal(true)}
-              className="mt-5 rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
-            >
-              Edit Email
-            </button>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setShowEmailModal(true)}
+                className="rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+              >
+                Edit Email
+              </button>
+              {isStudent && (
+                <button
+                  type="button"
+                  onClick={() => setShowUrnModal(true)}
+                  className="rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+                >
+                  {user?.urn ? "Edit URN" : "Add URN"}
+                </button>
+              )}
+            </div>
           </section>
 
           {isStudent && (
@@ -134,6 +154,7 @@ function ProfilePage() {
       </main>
 
       {showEmailModal && <EmailEditModal onClose={() => setShowEmailModal(false)} />}
+      {showUrnModal && <UrnEditModal onClose={() => setShowUrnModal(false)} />}
     </div>
   );
 }

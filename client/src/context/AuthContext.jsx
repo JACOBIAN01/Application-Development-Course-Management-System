@@ -38,8 +38,14 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
+  const updateUrn = useCallback(async (urn) => {
+    const data = await authApi.updateUrn(urn);
+    setUser(data.user);
+    return data.user;
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateEmail }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateEmail, updateUrn }}>
       {children}
     </AuthContext.Provider>
   );

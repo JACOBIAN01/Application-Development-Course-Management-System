@@ -6,6 +6,7 @@ import CampusBadge from "./CampusBadge";
 function AppHeader({ back, actions }) {
   const { user, logout } = useAuth();
   const needsCampusEmail = user?.role === "student" && !user?.campus;
+  const needsUrn = user?.role === "student" && !user?.urn;
 
   return (
     <header className="border-b border-surface-border bg-white">
@@ -43,6 +44,17 @@ function AppHeader({ back, actions }) {
             Please edit your email to your official campus email.
             <Link to="/profile" className="underline hover:no-underline">
               Update Email
+            </Link>
+          </p>
+        </div>
+      )}
+
+      {needsUrn && (
+        <div className="border-t border-warning/30 bg-warning/10 px-6 py-2">
+          <p className="mx-auto flex max-w-5xl items-center justify-center gap-2 text-xs font-medium text-warning">
+            Please add your URN Number to your profile.
+            <Link to="/profile" className="underline hover:no-underline">
+              Add URN
             </Link>
           </p>
         </div>

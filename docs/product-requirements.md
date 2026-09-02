@@ -183,6 +183,24 @@ the student's role — role is decided once, at registration.
 
 ---
 
+## 5b. URN Requirement
+
+A URN (University Registration Number) is mandatory for every student
+account — it is what matches a student to their row in the Marks Portal
+and Viva Marks Google Sheets, which are keyed by URN, not email. It is
+collected at registration and cannot be left blank for a student
+registrant. Teacher/administrator accounts have no URN.
+
+A student without a URN — most relevantly one who registered before this
+requirement existed — sees a warning in the top navigation and on their
+Profile page, prompting them to add it, following the same pattern as the
+"no campus assigned" warning (§5a). A student can add or edit their own
+URN at any time from their Profile page; doing so best-effort creates
+their Marks Portal / Viva Marks roster row if one doesn't already exist,
+the same self-healing behavior registration already relies on.
+
+---
+
 ## 6. Project Status
 
 Projects should use simple statuses:
@@ -746,6 +764,7 @@ Environment variables should be used for sensitive configuration.
 21. Teacher/Instructor access is read-only except for triggering a manual GitHub sync ("Sync Now"); editing sync frequency, managing campuses, viewing the full Users list, and resetting any account's password remain Administrator-only.
 22. A student may submit or update their AI chat history link for a project at any time — unlike the problem statement and repository fields, there is no one-time-change restriction, and the link is not externally verified.
 23. An administrator may reset another administrator's or a teacher's password, but never their own account's password, and never a student's password through that same action — students have their own dedicated reset action.
+24. A URN is mandatory for every student registrant (see §5b); a student without one sees a warning, matching the "no campus assigned" warning pattern (§5a), and may add or edit their own URN at any time from their Profile page.
 
 ---
 

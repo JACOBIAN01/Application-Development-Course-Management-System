@@ -3,10 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Modal from "../components/Modal";
 
-const URN_REQUIRED_EMAIL_DOMAIN = "adypu.edu.in";
+// Mirrors authController.isInstructorEmail server-side: registrants from
+// this domain become instructor accounts and never need a URN. Every
+// other registrant becomes a student account, where URN is mandatory.
+const INSTRUCTOR_EMAIL_DOMAIN = "newtonschool.co";
 
 function isUrnRequired(email) {
-  return email.toLowerCase().trim().endsWith(`@${URN_REQUIRED_EMAIL_DOMAIN}`);
+  return !email.toLowerCase().trim().endsWith(`@${INSTRUCTOR_EMAIL_DOMAIN}`);
 }
 
 function RegisterPage() {
@@ -89,9 +92,7 @@ function RegisterPage() {
               onChange={(event) => setUrn(event.target.value)}
               className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
-            <p className="mt-1 text-xs text-ink-muted">
-              Required for university email ID addresses. Optional otherwise.
-            </p>
+            <p className="mt-1 text-xs text-ink-muted">Required for student accounts.</p>
           </div>
 
           <div>
@@ -134,8 +135,8 @@ function RegisterPage() {
         <Modal onClose={() => setShowUrnRequiredModal(false)} ariaLabel="URN Number Required">
           <h2 className="text-base font-semibold text-ink">URN Number Required</h2>
           <p className="mt-2 text-sm text-ink-muted">
-            A URN Number is required for university email ID addresses. Please enter your URN
-            Number to continue.
+            A URN Number is required to create a student account. Please enter your URN Number to
+            continue.
           </p>
           <button
             onClick={() => setShowUrnRequiredModal(false)}

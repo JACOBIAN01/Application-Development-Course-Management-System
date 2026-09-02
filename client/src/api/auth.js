@@ -28,3 +28,10 @@ export function updateEmail(email) {
     body: JSON.stringify({ email }),
   });
 }
+
+export function updateUrn(urn) {
+  return request("/auth/urn", {
+    method: "PUT",
+    body: JSON.stringify({ urn }),
+  });
+}
