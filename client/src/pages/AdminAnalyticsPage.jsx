@@ -1,8 +1,65 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
-import { getWeeklyAnalytics } from "../api/analytics";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { getWeeklyAnalytics, getProjectHealth } from "../api/analytics";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
+import StatCard from "../components/StatCard";
+import CampusBadge from "../components/CampusBadge";
+import { PROJECT_STATUS_ORDER } from "../components/StatusBadge";
+
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "commits", label: "Commit Activity" },
+  { id: "projects", label: "Project Health" },
+  { id: "students", label: "Students" },
+];
+
+const STATUS_BAR_COLORS = {
+  "Not Started": "bg-surface-border",
+  "Problem Selected": "bg-accent",
+  "Repository Submitted": "bg-primary",
+  "In Progress": "bg-warning",
+  Completed: "bg-success",
+};
+
+const EMPTY_PROJECT_BUCKET = {
+  totalProjects: 0,
+  statusCounts: Object.fromEntries(PROJECT_STATUS_ORDER.map((status) => [status, 0])),
+  repositorySubmittedCount: 0,
+  aiChatHistoryLinkSubmittedCount: 0,
+  syncErrorCount: 0,
+  problemStatementsClaimed: 0,
+};
+
+function pct(count, total) {
+  if (!total) {
+    return "—";
+  }
+  return `${Math.round((count / total) * 100)}%`;
+}
+
+// Recomputes a week's totals from its per-student breakdown, scoped to one
+// campus - "all" returns the week unchanged. Every stat on WeekCard is
+// derived this way so the campus filter never needs a server round trip.
+function deriveWeekForCampus(week, campus) {
+  if (campus === "all") {
+    return week;
+  }
+  const studentsCommitted = week.studentsCommitted.filter((student) => student.campus === campus);
+  const studentsNotCommitted = week.studentsNotCommitted.filter((student) => student.campus === campus);
+  const comparedToPreviousWeek = week.comparedToPreviousWeek.filter((student) => student.campus === campus);
+  return {
+    ...week,
+    studentsCommitted,
+    studentsNotCommitted,
+    comparedToPreviousWeek,
+    totalCommits: studentsCommitted.reduce((sum, student) => sum + student.commitCount, 0),
+    uniqueStudentsCommitted: studentsCommitted.length,
+    totalAdditions: studentsCommitted.reduce((sum, student) => sum + student.additions, 0),
+    totalDeletions: studentsCommitted.reduce((sum, student) => sum + student.deletions, 0),
+    totalFilesChanged: studentsCommitted.reduce((sum, student) => sum + student.filesChanged, 0),
+  };
+}
 
 const TREND_STYLES = {
   more: { label: "↑ More", className: "bg-success/10 text-success" },
@@ -89,13 +146,6 @@ function WeekTrendLineChart({ weeks }) {
   );
 }
 
-function StudentNameList({ students }) {
-  if (students.length === 0) {
-    return <p className="text-sm text-ink-muted">None.</p>;
-  }
-  return <p className="text-sm text-ink">{students.map((student) => student.name).join(", ")}</p>;
-}
-
 // Every roster student for this week, including 0-commit ones, so nobody
 // is reduced to a bare name in a list - everyone gets a bar and a number.
 function StudentCommitBars({ week }) {
@@ -134,6 +184,8 @@ function StudentCommitBars({ week }) {
 }
 
 function WeekCard({ week }) {
+  const topContributor = [...week.studentsCommitted].sort((a, b) => b.commitCount - a.commitCount)[0];
+
   return (
     <div className="rounded-md border border-surface-border bg-white p-5">
       <div className="flex items-baseline justify-between">
@@ -143,7 +195,7 @@ function WeekCard({ week }) {
         </span>
       </div>
 
-      <dl className="mt-3 grid grid-cols-2 gap-3 text-xs text-ink-muted sm:grid-cols-2">
+      <dl className="mt-3 grid grid-cols-2 gap-3 text-xs text-ink-muted sm:grid-cols-4">
         <div>
           <dt className="uppercase tracking-wide">Total Commits</dt>
           <dd className="mt-0.5 text-sm font-medium text-ink">{week.totalCommits}</dd>
@@ -152,12 +204,28 @@ function WeekCard({ week }) {
           <dt className="uppercase tracking-wide">Students Committed</dt>
           <dd className="mt-0.5 text-sm font-medium text-ink">{week.uniqueStudentsCommitted}</dd>
         </div>
+        <div>
+          <dt className="uppercase tracking-wide">Lines Changed</dt>
+          <dd className="mt-0.5 text-sm font-medium text-ink">
+            +{week.totalAdditions} / -{week.totalDeletions}
+          </dd>
+        </div>
+        <div>
+          <dt className="uppercase tracking-wide">Files Changed</dt>
+          <dd className="mt-0.5 text-sm font-medium text-ink">{week.totalFilesChanged}</dd>
+        </div>
       </dl>
 
       <div className="mt-4">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
           Commits per Student
         </h4>
+        {topContributor && (
+          <p className="mt-1 text-xs text-ink-muted">
+            Top contributor: <span className="font-medium text-ink">{topContributor.name}</span> (
+            {topContributor.commitCount} commit{topContributor.commitCount === 1 ? "" : "s"})
+          </p>
+        )}
         <StudentCommitBars week={week} />
       </div>
 
@@ -183,28 +251,370 @@ function WeekCard({ week }) {
   );
 }
 
+function StatusDistributionBar({ statusCounts, total }) {
+  if (!total) {
+    return <p className="mt-3 text-sm text-ink-muted">No projects yet.</p>;
+  }
+
+  return (
+    <>
+      <div className="mt-3 flex h-4 overflow-hidden rounded bg-surface-subtle">
+        {PROJECT_STATUS_ORDER.map((status) => {
+          const count = statusCounts[status] || 0;
+          if (count === 0) {
+            return null;
+          }
+          return (
+            <div
+              key={status}
+              className={STATUS_BAR_COLORS[status]}
+              style={{ width: `${(count / total) * 100}%` }}
+              title={`${status}: ${count}`}
+            />
+          );
+        })}
+      </div>
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
+        {PROJECT_STATUS_ORDER.map((status) => (
+          <li key={status} className="flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${STATUS_BAR_COLORS[status]}`} />
+            {status}: <span className="font-medium text-ink">{statusCounts[status] || 0}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function OverviewTab({ analytics, projectHealth, campus }) {
+  const scopedRoster =
+    campus === "all" ? analytics.roster : analytics.roster.filter((student) => student.campus === campus);
+  const scopedNeverCommitted =
+    campus === "all"
+      ? analytics.studentsWithNoCommitsEver
+      : analytics.studentsWithNoCommitsEver.filter((student) => student.campus === campus);
+  const latestWeek =
+    analytics.weeks.length > 0 ? deriveWeekForCampus(analytics.weeks[analytics.weeks.length - 1], campus) : null;
+  const bucket = campus === "all" ? projectHealth.overall : projectHealth.byCampus[campus] || EMPTY_PROJECT_BUCKET;
+
+  const totalStudents = scopedRoster.length;
+  const neverCommittedShare = totalStudents ? scopedNeverCommitted.length / totalStudents : 0;
+
+  return (
+    <div className="mt-6 space-y-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard label="Total Students" value={totalStudents} />
+        <StatCard label="Engaged This Week" value={latestWeek ? latestWeek.uniqueStudentsCommitted : 0} />
+        <StatCard
+          label="Never Committed"
+          value={`${scopedNeverCommitted.length} (${pct(scopedNeverCommitted.length, totalStudents)})`}
+          tone={neverCommittedShare > 0.3 ? "warning" : "default"}
+        />
+        <StatCard
+          label="Projects Completed"
+          value={pct(bucket.statusCounts.Completed, bucket.totalProjects)}
+          tone="success"
+        />
+        <StatCard
+          label="Repository Submitted"
+          value={pct(bucket.repositorySubmittedCount, bucket.totalProjects)}
+        />
+        <StatCard
+          label="AI Chat History Submitted"
+          value={pct(bucket.aiChatHistoryLinkSubmittedCount, bucket.totalProjects)}
+        />
+        <StatCard
+          label="Sync Health"
+          value={bucket.syncErrorCount > 0 ? `${bucket.syncErrorCount} failing` : "All syncing"}
+          tone={bucket.syncErrorCount > 0 ? "danger" : "success"}
+        />
+        <StatCard label="Problem Statements Claimed" value={bucket.problemStatementsClaimed} />
+      </div>
+
+      <div className="rounded-md border border-surface-border bg-white p-5">
+        <h2 className="text-sm font-semibold text-ink">Project Status Distribution</h2>
+        <StatusDistributionBar statusCounts={bucket.statusCounts} total={bucket.totalProjects} />
+      </div>
+    </div>
+  );
+}
+
+function CommitActivityTab({ analytics, campus }) {
+  const [chartView, setChartView] = useState("bar");
+  const [weekFilter, setWeekFilter] = useState("all");
+
+  if (analytics.weeks.length === 0) {
+    return (
+      <p className="mt-6 text-sm text-ink-muted">No commits have been synchronized yet across any student.</p>
+    );
+  }
+
+  const scopedWeeks = analytics.weeks.map((week) => deriveWeekForCampus(week, campus));
+  const visibleWeeks =
+    weekFilter === "all" ? scopedWeeks : scopedWeeks.filter((week) => String(week.weekNumber) === weekFilter);
+
+  return (
+    <div className="mt-6">
+      <section className="rounded-md border border-surface-border bg-white p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-ink">Commit Activity Trend</h2>
+          <div className="flex gap-1 rounded border border-surface-border p-0.5 text-xs">
+            <button
+              onClick={() => setChartView("bar")}
+              className={`rounded px-2 py-1 font-medium transition-colors ${
+                chartView === "bar" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              Bar
+            </button>
+            <button
+              onClick={() => setChartView("line")}
+              className={`rounded px-2 py-1 font-medium transition-colors ${
+                chartView === "line" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              Line
+            </button>
+          </div>
+        </div>
+        <div className="mt-4">
+          {chartView === "bar" ? (
+            <WeekTrendBarChart weeks={scopedWeeks} />
+          ) : (
+            <WeekTrendLineChart weeks={scopedWeeks} />
+          )}
+        </div>
+      </section>
+
+      <div className="mt-6 flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-ink">Weekly Detail</h2>
+        <div>
+          <label htmlFor="weekFilter" className="sr-only">
+            Filter by week
+          </label>
+          <select
+            id="weekFilter"
+            value={weekFilter}
+            onChange={(event) => setWeekFilter(event.target.value)}
+            className="rounded border border-surface-border px-2 py-1 text-xs text-ink focus:border-accent focus:outline-none"
+          >
+            <option value="all">All Weeks</option>
+            {analytics.weeks.map((week) => (
+              <option key={week.weekNumber} value={String(week.weekNumber)}>
+                Week {week.weekNumber}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {visibleWeeks.map((week) => (
+          <WeekCard key={week.weekNumber} week={week} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProjectHealthTab({ projectHealth, campus }) {
+  const bucket = campus === "all" ? projectHealth.overall : projectHealth.byCampus[campus] || EMPTY_PROJECT_BUCKET;
+  const scopedSyncErrors =
+    campus === "all" ? projectHealth.syncErrors : projectHealth.syncErrors.filter((entry) => entry.campus === campus);
+
+  return (
+    <div className="mt-6 space-y-6">
+      <section className="rounded-md border border-surface-border bg-white p-5">
+        <h2 className="text-sm font-semibold text-ink">Project Status Breakdown</h2>
+        <StatusDistributionBar statusCounts={bucket.statusCounts} total={bucket.totalProjects} />
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard label="Total Projects" value={bucket.totalProjects} />
+        <StatCard
+          label="Repository Submitted"
+          value={`${bucket.repositorySubmittedCount} (${pct(bucket.repositorySubmittedCount, bucket.totalProjects)})`}
+        />
+        <StatCard
+          label="AI Chat History Submitted"
+          value={`${bucket.aiChatHistoryLinkSubmittedCount} (${pct(
+            bucket.aiChatHistoryLinkSubmittedCount,
+            bucket.totalProjects
+          )})`}
+        />
+        <StatCard label="Problem Statements Claimed" value={bucket.problemStatementsClaimed} />
+      </div>
+
+      <StatCard
+        label="Problem Statement Bank (all campuses)"
+        value={projectHealth.problemStatementBankSize ?? "Unavailable"}
+      />
+
+      <section className="rounded-md border border-surface-border bg-white p-5">
+        <h2 className="text-sm font-semibold text-ink">Sync Errors</h2>
+        {scopedSyncErrors.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-muted">No projects are currently failing to sync.</p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {scopedSyncErrors.map((entry) => (
+              <li
+                key={entry.projectId}
+                className="flex items-center justify-between gap-3 rounded border border-danger/20 bg-danger/5 px-3 py-2 text-sm"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-ink">
+                    {entry.studentName} — {entry.projectType}
+                  </p>
+                  <p className="truncate text-xs text-danger">{entry.lastSyncError || "Unknown error"}</p>
+                </div>
+                {entry.studentId && (
+                  <Link
+                    to={`/students/${entry.studentId}/projects`}
+                    className="shrink-0 text-xs font-medium text-accent hover:underline"
+                  >
+                    View →
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+const ENGAGEMENT_STYLES = {
+  success: "bg-success/10 text-success",
+  warning: "bg-warning/10 text-warning",
+  danger: "bg-danger/10 text-danger",
+};
+
+function StudentsTab({ analytics, campus }) {
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const scopedRoster =
+    campus === "all" ? analytics.roster : analytics.roster.filter((student) => student.campus === campus);
+  const neverCommittedIds = new Set(analytics.studentsWithNoCommitsEver.map((student) => student.id));
+  const latestWeek = analytics.weeks.length > 0 ? analytics.weeks[analytics.weeks.length - 1] : null;
+  const committedThisWeekIds = new Set(
+    latestWeek ? latestWeek.studentsCommitted.map((student) => student.id) : []
+  );
+
+  function engagementFor(studentId) {
+    if (committedThisWeekIds.has(studentId)) {
+      return { label: "Committed this week", tone: "success" };
+    }
+    if (neverCommittedIds.has(studentId)) {
+      return { label: "Never committed", tone: "danger" };
+    }
+    return { label: "Inactive this week", tone: "warning" };
+  }
+
+  const query = searchQuery.trim().toLowerCase();
+  const filteredRoster = scopedRoster.filter((student) => !query || student.name.toLowerCase().includes(query));
+
+  return (
+    <div className="mt-6">
+      <label htmlFor="student-engagement-search" className="sr-only">
+        Search students
+      </label>
+      <input
+        id="student-engagement-search"
+        type="text"
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.target.value)}
+        placeholder="Search by name"
+        className="w-full max-w-sm rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+      />
+
+      {filteredRoster.length === 0 ? (
+        <p className="mt-4 text-sm text-ink-muted">No students match your search.</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto rounded-md border border-surface-border bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
+              <tr>
+                <th className="px-4 py-3 font-medium">Name</th>
+                <th className="px-4 py-3 font-medium">Engagement</th>
+                <th className="px-4 py-3" />
+              </tr>
+            </thead>
+            <tbody>
+              {filteredRoster.map((student) => {
+                const engagement = engagementFor(student.id);
+                return (
+                  <tr key={student.id} className="border-b border-surface-border last:border-0">
+                    <td className="px-4 py-3 text-ink">
+                      <div className="flex items-center gap-2">
+                        {student.name}
+                        <CampusBadge campus={student.campus} />
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${
+                          ENGAGEMENT_STYLES[engagement.tone]
+                        }`}
+                      >
+                        {engagement.label}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <Link
+                        to={`/students/${student.id}/projects`}
+                        className="text-xs font-medium text-accent hover:underline"
+                      >
+                        View Projects →
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AdminAnalyticsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [analytics, setAnalytics] = useState(null);
-  const [error, setError] = useState(null);
-  const [chartView, setChartView] = useState("bar");
-  const [weekFilter, setWeekFilter] = useState("all");
+  const [analyticsError, setAnalyticsError] = useState(null);
+  const [projectHealth, setProjectHealth] = useState(null);
+  const [projectHealthError, setProjectHealthError] = useState(null);
+  const [campusFilter, setCampusFilter] = useState("all");
 
   useEffect(() => {
     getWeeklyAnalytics()
       .then(setAnalytics)
-      .catch((err) => setError(err.message));
+      .catch((err) => setAnalyticsError(err.message));
+    getProjectHealth()
+      .then(setProjectHealth)
+      .catch((err) => setProjectHealthError(err.message));
   }, []);
 
   if (user && user.role !== "admin" && user.role !== "teacher") {
     return <Navigate to="/" replace />;
   }
 
-  const visibleWeeks = analytics
-    ? weekFilter === "all"
-      ? analytics.weeks
-      : analytics.weeks.filter((week) => String(week.weekNumber) === weekFilter)
+  const requestedTab = searchParams.get("tab");
+  const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : "overview";
+
+  function setActiveTab(tabId) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set("tab", tabId);
+      return next;
+    });
+  }
+
+  const campusOptions = analytics
+    ? [...new Set(analytics.roster.map((student) => student.campus).filter(Boolean))].sort()
     : [];
 
   return (
@@ -217,94 +627,74 @@ function AdminAnalyticsPage() {
         }
       />
 
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <h1 className="text-lg font-semibold text-ink">Aggregated Timeline</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Week-by-week commit activity across every student, to help evaluate learning and engagement.
-        </p>
+      <main className="mx-auto max-w-6xl px-6 py-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-semibold text-ink">Analytics Dashboard</h1>
+            <p className="mt-1 text-sm text-ink-muted">Course health and student engagement, at a glance.</p>
+          </div>
+          {analytics && (
+            <div>
+              <label htmlFor="dashboardCampusFilter" className="sr-only">
+                Filter by campus
+              </label>
+              <select
+                id="dashboardCampusFilter"
+                value={campusFilter}
+                onChange={(event) => setCampusFilter(event.target.value)}
+                className="rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+              >
+                <option value="all">All Campuses</option>
+                {campusOptions.map((campus) => (
+                  <option key={campus} value={campus}>
+                    {campus}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
 
-        {error && <p className="mt-6 text-sm text-danger">Unable to load analytics. Please try again.</p>}
-        {!error && !analytics && <p className="mt-6 text-sm text-ink-muted">Loading analytics...</p>}
+        {analyticsError && <p className="mt-6 text-sm text-danger">Unable to load analytics. Please try again.</p>}
+        {!analyticsError && !analytics && <p className="mt-6 text-sm text-ink-muted">Loading analytics...</p>}
 
         {analytics && (
           <>
-            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-              <h2 className="text-sm font-semibold text-ink">Students With No Commits Ever</h2>
-              <p className="mt-1 text-xs text-ink-muted">
-                {analytics.studentsWithNoCommitsEver.length} of {analytics.totalStudents} student
-                {analytics.totalStudents === 1 ? "" : "s"}
-              </p>
-              <div className="mt-2">
-                <StudentNameList students={analytics.studentsWithNoCommitsEver} />
-              </div>
-            </section>
+            <div className="mt-6 flex flex-wrap gap-1 rounded border border-surface-border p-0.5 text-xs">
+              {TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex-1 rounded px-3 py-1.5 font-medium transition-colors ${
+                    activeTab === tab.id ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
 
-            {analytics.weeks.length === 0 ? (
-              <p className="mt-6 text-sm text-ink-muted">
-                No commits have been synchronized yet across any student.
-              </p>
-            ) : (
-              <>
-                <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-sm font-semibold text-ink">Commit Activity Trend</h2>
-                    <div className="flex gap-1 rounded border border-surface-border p-0.5 text-xs">
-                      <button
-                        onClick={() => setChartView("bar")}
-                        className={`rounded px-2 py-1 font-medium transition-colors ${
-                          chartView === "bar" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
-                        }`}
-                      >
-                        Bar
-                      </button>
-                      <button
-                        onClick={() => setChartView("line")}
-                        className={`rounded px-2 py-1 font-medium transition-colors ${
-                          chartView === "line" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
-                        }`}
-                      >
-                        Line
-                      </button>
-                    </div>
-                  </div>
-                  <div className="mt-4">
-                    {chartView === "bar" ? (
-                      <WeekTrendBarChart weeks={analytics.weeks} />
-                    ) : (
-                      <WeekTrendLineChart weeks={analytics.weeks} />
-                    )}
-                  </div>
-                </section>
-
-                <div className="mt-6 flex items-center justify-between gap-3">
-                  <h2 className="text-sm font-semibold text-ink">Weekly Detail</h2>
-                  <div>
-                    <label htmlFor="weekFilter" className="sr-only">
-                      Filter by week
-                    </label>
-                    <select
-                      id="weekFilter"
-                      value={weekFilter}
-                      onChange={(event) => setWeekFilter(event.target.value)}
-                      className="rounded border border-surface-border px-2 py-1 text-xs text-ink focus:border-accent focus:outline-none"
-                    >
-                      <option value="all">All Weeks</option>
-                      {analytics.weeks.map((week) => (
-                        <option key={week.weekNumber} value={String(week.weekNumber)}>
-                          Week {week.weekNumber}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                  {visibleWeeks.map((week) => (
-                    <WeekCard key={week.weekNumber} week={week} />
-                  ))}
-                </div>
-              </>
+            {projectHealthError && (activeTab === "overview" || activeTab === "projects") && (
+              <p className="mt-4 text-sm text-danger">Unable to load project health data. Please try again.</p>
             )}
+
+            {activeTab === "overview" &&
+              (projectHealth ? (
+                <OverviewTab analytics={analytics} projectHealth={projectHealth} campus={campusFilter} />
+              ) : (
+                !projectHealthError && <p className="mt-6 text-sm text-ink-muted">Loading project health data...</p>
+              ))}
+
+            {activeTab === "commits" && <CommitActivityTab analytics={analytics} campus={campusFilter} />}
+
+            {activeTab === "projects" &&
+              (projectHealth ? (
+                <ProjectHealthTab projectHealth={projectHealth} campus={campusFilter} />
+              ) : (
+                !projectHealthError && <p className="mt-6 text-sm text-ink-muted">Loading project health data...</p>
+              ))}
+
+            {activeTab === "students" && <StudentsTab analytics={analytics} campus={campusFilter} />}
           </>
         )}
       </main>
