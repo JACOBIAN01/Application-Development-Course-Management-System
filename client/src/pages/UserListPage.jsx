@@ -141,36 +141,36 @@ function UserListPage() {
         )}
 
         {filteredUsers && filteredUsers.length > 0 && (
-          <div className="mt-6 max-h-[32rem] overflow-auto rounded-md border border-surface-border bg-white">
-            <table className="w-full text-left text-sm">
+          <div className="mt-6 max-h-[32rem] overflow-y-auto rounded-md border border-surface-border bg-white">
+            <table className="w-full table-fixed text-left text-sm">
               <thead className="sticky top-0 border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Name</th>
-                  <th className="px-4 py-3 font-medium">Email</th>
-                  <th className="px-4 py-3 font-medium">Role</th>
-                  <th className="px-4 py-3 font-medium">URN</th>
-                  <th className="px-4 py-3" />
+                  <th className="w-[22%] px-4 py-3 font-medium">Name</th>
+                  <th className="w-[28%] px-4 py-3 font-medium">Email</th>
+                  <th className="w-[12%] px-4 py-3 font-medium">Role</th>
+                  <th className="w-[13%] px-4 py-3 font-medium">URN</th>
+                  <th className="w-[25%] px-4 py-3" />
                 </tr>
               </thead>
               <tbody>
                 {filteredUsers.map((u) => (
                   <tr key={u.id} className="border-b border-surface-border last:border-0">
-                    <td className="px-4 py-3 text-ink">
+                    <td className="break-words px-4 py-3 text-ink">
                       <div className="flex items-center gap-2">
                         {u.name}
                         <CampusBadge campus={u.campus} />
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-ink-muted">{u.email}</td>
+                    <td className="break-all px-4 py-3 text-ink-muted">{u.email}</td>
                     <td className="px-4 py-3">
                       <RoleBadge role={u.role} />
                     </td>
-                    <td className="px-4 py-3 text-ink-muted">{u.urn || "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <td className="break-all px-4 py-3 text-ink-muted">{u.urn || "—"}</td>
+                    <td className="px-4 py-3 text-right">
                       {(u.role === "admin" || u.role === "teacher") && u.id !== user?.id && (
                         <button
                           onClick={() => setResettingUser(u)}
-                          className="whitespace-nowrap text-xs font-medium text-accent hover:underline"
+                          className="text-xs font-medium text-accent hover:underline"
                         >
                           Reset Password
                         </button>

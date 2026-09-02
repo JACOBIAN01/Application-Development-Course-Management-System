@@ -132,40 +132,40 @@ function StudentListPage() {
         )}
 
         {filteredStudents && filteredStudents.length > 0 && (
-          <div className="mt-6 max-h-[32rem] overflow-auto rounded-md border border-surface-border bg-white">
-            <table className="w-full text-left text-sm">
+          <div className="mt-6 max-h-[32rem] overflow-y-auto rounded-md border border-surface-border bg-white">
+            <table className="w-full table-fixed text-left text-sm">
               <thead className="sticky top-0 border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Name</th>
-                  <th className="px-4 py-3 font-medium">Email</th>
-                  <th className="px-4 py-3 font-medium">URN</th>
-                  <th className="px-4 py-3" />
+                  <th className="w-[24%] px-4 py-3 font-medium">Name</th>
+                  <th className="w-[30%] px-4 py-3 font-medium">Email</th>
+                  <th className="w-[14%] px-4 py-3 font-medium">URN</th>
+                  <th className="w-[32%] px-4 py-3" />
                 </tr>
               </thead>
               <tbody>
                 {filteredStudents.map((student) => (
                   <tr key={student.id} className="border-b border-surface-border last:border-0">
-                    <td className="px-4 py-3 text-ink">
+                    <td className="break-words px-4 py-3 text-ink">
                       <div className="flex items-center gap-2">
                         {student.name}
                         <CampusBadge campus={student.campus} />
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-ink-muted">{student.email}</td>
-                    <td className="px-4 py-3 text-ink-muted">{student.urn || "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-4">
+                    <td className="break-all px-4 py-3 text-ink-muted">{student.email}</td>
+                    <td className="break-all px-4 py-3 text-ink-muted">{student.urn || "—"}</td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
                         {user?.role === "admin" && (
                           <>
                             <button
                               onClick={() => setResettingStudent(student)}
-                              className="whitespace-nowrap text-xs font-medium text-accent hover:underline"
+                              className="text-xs font-medium text-accent hover:underline"
                             >
                               Reset Password
                             </button>
                             <button
                               onClick={() => setRemovingStudent(student)}
-                              className="whitespace-nowrap text-xs font-medium text-danger hover:underline"
+                              className="text-xs font-medium text-danger hover:underline"
                             >
                               Remove
                             </button>
@@ -173,7 +173,7 @@ function StudentListPage() {
                         )}
                         <Link
                           to={`/students/${student.id}/projects`}
-                          className="whitespace-nowrap font-medium text-accent hover:underline"
+                          className="font-medium text-accent hover:underline"
                         >
                           View Projects →
                         </Link>
