@@ -148,7 +148,7 @@ function WeekTrendLineChart({ weeks }) {
 
 // Every roster student for this week, including 0-commit ones, so nobody
 // is reduced to a bare name in a list - everyone gets a bar and a number.
-function StudentCommitBars({ week }) {
+function StudentCommitBars({ week, searchQuery }) {
   const combined = [
     ...week.studentsCommitted.map((student) => ({ ...student })),
     ...week.studentsNotCommitted.map((student) => ({ ...student, commitCount: 0 })),
@@ -158,11 +158,18 @@ function StudentCommitBars({ week }) {
     return <p className="text-sm text-ink-muted">No students on the roster.</p>;
   }
 
+  const query = searchQuery.trim().toLowerCase();
+  const visible = query ? combined.filter((student) => student.name.toLowerCase().includes(query)) : combined;
+
+  if (visible.length === 0) {
+    return <p className="mt-2 text-sm text-ink-muted">No students match your search.</p>;
+  }
+
   const maxCount = Math.max(...combined.map((student) => student.commitCount), 1);
 
   return (
-    <ul className="mt-2 space-y-1.5">
-      {combined.map((student) => (
+    <ul className="mt-2 max-h-72 space-y-1.5 overflow-y-auto pr-1">
+      {visible.map((student) => (
         <li key={student.id} className="flex items-center gap-2 text-xs">
           <span className="w-28 shrink-0 truncate text-ink-muted" title={student.name}>
             {student.name}
@@ -184,6 +191,7 @@ function StudentCommitBars({ week }) {
 }
 
 function WeekCard({ week }) {
+  const [studentSearch, setStudentSearch] = useState("");
   const topContributor = [...week.studentsCommitted].sort((a, b) => b.commitCount - a.commitCount)[0];
 
   return (
@@ -216,18 +224,15 @@ function WeekCard({ week }) {
         </div>
       </dl>
 
-      <div className="mt-4">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-          Commits per Student
-        </h4>
-        {topContributor && (
-          <p className="mt-1 text-xs text-ink-muted">
-            Top contributor: <span className="font-medium text-ink">{topContributor.name}</span> (
-            {topContributor.commitCount} commit{topContributor.commitCount === 1 ? "" : "s"})
-          </p>
-        )}
-        <StudentCommitBars week={week} />
-      </div>
+      {topContributor && (
+        <div className="mt-4 rounded border border-accent/20 bg-accent/5 px-3 py-2 text-sm">
+          <span className="text-ink-muted">Top Contributor: </span>
+          <span className="font-medium text-ink">{topContributor.name}</span>{" "}
+          <span className="text-ink-muted">
+            ({topContributor.commitCount} commit{topContributor.commitCount === 1 ? "" : "s"})
+          </span>
+        </div>
+      )}
 
       {week.comparedToPreviousWeek.length > 0 && (
         <div className="mt-4">
@@ -247,6 +252,24 @@ function WeekCard({ week }) {
           </ul>
         </div>
       )}
+
+      <div className="mt-4">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          Commits per Student
+        </h4>
+        <label htmlFor={`week-${week.weekNumber}-student-search`} className="sr-only">
+          Search students
+        </label>
+        <input
+          id={`week-${week.weekNumber}-student-search`}
+          type="text"
+          value={studentSearch}
+          onChange={(event) => setStudentSearch(event.target.value)}
+          placeholder="Search students"
+          className="mt-2 w-full rounded-md border border-surface-border px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+        />
+        <StudentCommitBars week={week} searchQuery={studentSearch} />
+      </div>
     </div>
   );
 }
@@ -341,7 +364,9 @@ function OverviewTab({ analytics, projectHealth, campus }) {
 
 function CommitActivityTab({ analytics, campus }) {
   const [chartView, setChartView] = useState("bar");
-  const [weekFilter, setWeekFilter] = useState("all");
+  const [weekFilter, setWeekFilter] = useState(() =>
+    analytics.weeks.length > 0 ? String(analytics.weeks[analytics.weeks.length - 1].weekNumber) : ""
+  );
 
   if (analytics.weeks.length === 0) {
     return (
@@ -350,8 +375,8 @@ function CommitActivityTab({ analytics, campus }) {
   }
 
   const scopedWeeks = analytics.weeks.map((week) => deriveWeekForCampus(week, campus));
-  const visibleWeeks =
-    weekFilter === "all" ? scopedWeeks : scopedWeeks.filter((week) => String(week.weekNumber) === weekFilter);
+  const selectedWeek =
+    scopedWeeks.find((week) => String(week.weekNumber) === weekFilter) || scopedWeeks[scopedWeeks.length - 1];
 
   return (
     <div className="mt-6">
@@ -390,7 +415,7 @@ function CommitActivityTab({ analytics, campus }) {
         <h2 className="text-sm font-semibold text-ink">Weekly Detail</h2>
         <div>
           <label htmlFor="weekFilter" className="sr-only">
-            Filter by week
+            Select week
           </label>
           <select
             id="weekFilter"
@@ -398,7 +423,6 @@ function CommitActivityTab({ analytics, campus }) {
             onChange={(event) => setWeekFilter(event.target.value)}
             className="rounded border border-surface-border px-2 py-1 text-xs text-ink focus:border-accent focus:outline-none"
           >
-            <option value="all">All Weeks</option>
             {analytics.weeks.map((week) => (
               <option key={week.weekNumber} value={String(week.weekNumber)}>
                 Week {week.weekNumber}
@@ -408,10 +432,8 @@ function CommitActivityTab({ analytics, campus }) {
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {visibleWeeks.map((week) => (
-          <WeekCard key={week.weekNumber} week={week} />
-        ))}
+      <div className="mt-3 max-w-2xl">
+        <WeekCard key={selectedWeek.weekNumber} week={selectedWeek} />
       </div>
     </div>
   );
