@@ -3,7 +3,7 @@
 
 ## Purpose
 
-These rules define the general engineering standards for the AD Portal.
+These rules define the general engineering standards for ADCMS.
 
 Follow these rules for all frontend, backend, database, integration, and configuration work.
 

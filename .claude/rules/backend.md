@@ -3,7 +3,7 @@
 
 ## Purpose
 
-These rules define backend development standards for the AD Portal.
+These rules define backend development standards for ADCMS.
 
 The backend is responsible for business logic, authorization, validation, database operations, external integrations, synchronization, and data integrity.
 

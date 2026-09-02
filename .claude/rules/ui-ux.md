@@ -5,7 +5,7 @@
 
 ## Purpose
 
-These rules define the visual and interaction standards for the AD Portal.
+These rules define the visual and interaction standards for ADCMS.
 
 The interface should feel professional, academic, technical, trustworthy, and production-ready.
 

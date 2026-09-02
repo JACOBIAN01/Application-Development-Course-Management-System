@@ -5,7 +5,7 @@
 
 ## Purpose
 
-These rules define how AD Portal should interact with external services, primarily GitHub and Google Sheets.
+These rules define how ADCMS should interact with external services, primarily GitHub and Google Sheets.
 
 External integrations must be reliable, secure, predictable, and isolated from core application logic.
 

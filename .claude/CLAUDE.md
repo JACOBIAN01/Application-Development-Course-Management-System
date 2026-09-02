@@ -1,8 +1,8 @@
-# AD Portal — Claude Code Instructions
+# Application Development Course Management System (ADCMS) — Claude Code Instructions
 
 ## 1. Project Identity
 
-AD Portal is an internal academic platform for managing an Application Development course.
+ADCMS (Application Development Course Management System) is an internal academic platform for managing an Application Development course.
 
 The platform supports:
 

@@ -5,7 +5,7 @@
 
 ## Purpose
 
-These rules define database development standards for the AD Portal.
+These rules define database development standards for ADCMS.
 
 The database must preserve data integrity, support the documented product requirements, and remain simple and maintainable.
 

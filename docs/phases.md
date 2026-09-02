@@ -1,6 +1,6 @@
-# AD Portal — Build Phases
+# ADCMS — Build Phases
 
-This document tracks the phased implementation plan for the AD Portal. Each phase
+This document tracks the phased implementation plan for ADCMS. Each phase
 delivers one clearly-scoped outcome and is reviewed before the next phase begins.
 
 Status legend: `Not Started` | `In Progress` | `Done`

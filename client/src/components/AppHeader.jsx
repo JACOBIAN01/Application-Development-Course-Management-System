@@ -14,7 +14,7 @@ function AppHeader({ back, actions }) {
           {back || (
             <>
               <h1 className="text-base font-semibold tracking-tight text-primary">
-                Application Development Course Portal
+                Application Development Course Management System
               </h1>
               <p className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted">
                 <span>

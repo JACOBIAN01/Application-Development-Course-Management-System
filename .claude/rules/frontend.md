@@ -5,7 +5,7 @@
 
 ## Purpose
 
-These rules define frontend development standards for the AD Portal.
+These rules define frontend development standards for ADCMS.
 
 The frontend should be clean, maintainable, responsive, accessible, and consistent with the product requirements.
 
@@ -291,7 +291,7 @@ A new component should look like it belongs to the existing application.
 
 ## 15. Product Visual Language
 
-The AD Portal should feel:
+ADCMS should feel:
 
 * Academic
 * Professional

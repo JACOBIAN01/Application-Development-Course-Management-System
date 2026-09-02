@@ -1,6 +1,6 @@
-# AD Portal
+# Application Development Course Management System (ADCMS)
 
-AD Portal is an internal platform for running an Application Development course. It gives students a place to pick a problem statement, submit a GitHub repository, and track development progress; gives teachers and administrators a way to evaluate that progress against an immutable commit history; and gives administrators the tools to configure and operate the course.
+ADCMS is an internal platform for running an Application Development course. It gives students a place to pick a problem statement, submit a GitHub repository, and track development progress; gives teachers and administrators a way to evaluate that progress against an immutable commit history; and gives administrators the tools to configure and operate the course.
 
 The core problem it solves: development activity and evaluation evidence (commits, viva marks, problem statements) live in different systems — GitHub, Google Sheets, and manual review — and need to be pulled into one consistent, tamper-proof view per student without asking anyone to trust self-reported progress.
 
@@ -37,7 +37,7 @@ The core problem it solves: development activity and evaluation evidence (commit
 
 ## Architecture
 
-AD Portal follows a strict layered request flow. The frontend never talks to MongoDB, GitHub, or Google Sheets directly — everything crosses the API.
+ADCMS follows a strict layered request flow. The frontend never talks to MongoDB, GitHub, or Google Sheets directly — everything crosses the API.
 
 ```text
 React (Vite) + Tailwind
@@ -80,7 +80,7 @@ The frontend uses no state library beyond React Context (auth session only) and 
 ## Project Structure
 
 ```text
-AD Portal/
+ADCMS/
 ├── client/                    React + Vite frontend
 │   └── src/
 │       ├── api/                One thin fetch-based module per resource (auth, projects, commits, ...)
@@ -122,7 +122,7 @@ Each backend layer has one responsibility: routes never contain business logic, 
 
 ```bash
 git clone <repository-url>
-cd "AD Portal"
+cd "ADCMS"
 npm install --prefix server
 npm install --prefix client
 ```

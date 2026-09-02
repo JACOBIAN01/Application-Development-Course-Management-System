@@ -5,7 +5,7 @@
 
 ## Purpose
 
-These rules define security standards for the AD Portal.
+These rules define security standards for ADCMS.
 
 Security must be enforced by the backend and should follow a defense-in-depth approach.
 
