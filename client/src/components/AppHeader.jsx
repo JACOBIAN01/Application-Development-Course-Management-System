@@ -8,6 +8,18 @@ function AppHeader({ back, actions }) {
   const needsCampusEmail = user?.role === "student" && !user?.campus;
   const needsUrn = user?.role === "student" && !user?.urn;
 
+  let profileWarning = null;
+  if (needsCampusEmail && needsUrn) {
+    profileWarning = {
+      message: "Please update your email to your official campus email and add your URN Number.",
+      linkLabel: "Update Profile",
+    };
+  } else if (needsCampusEmail) {
+    profileWarning = { message: "Please edit your email to your official campus email.", linkLabel: "Update Email" };
+  } else if (needsUrn) {
+    profileWarning = { message: "Please add your URN Number to your profile.", linkLabel: "Add URN" };
+  }
+
   return (
     <header className="border-b border-surface-border bg-white">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
@@ -38,23 +50,12 @@ function AppHeader({ back, actions }) {
         </div>
       </div>
 
-      {needsCampusEmail && (
+      {profileWarning && (
         <div className="border-t border-warning/30 bg-warning/10 px-6 py-2">
           <p className="mx-auto flex max-w-5xl items-center justify-center gap-2 text-xs font-medium text-warning">
-            Please edit your email to your official campus email.
+            {profileWarning.message}
             <Link to="/profile" className="underline hover:no-underline">
-              Update Email
-            </Link>
-          </p>
-        </div>
-      )}
-
-      {needsUrn && (
-        <div className="border-t border-warning/30 bg-warning/10 px-6 py-2">
-          <p className="mx-auto flex max-w-5xl items-center justify-center gap-2 text-xs font-medium text-warning">
-            Please add your URN Number to your profile.
-            <Link to="/profile" className="underline hover:no-underline">
-              Add URN
+              {profileWarning.linkLabel}
             </Link>
           </p>
         </div>

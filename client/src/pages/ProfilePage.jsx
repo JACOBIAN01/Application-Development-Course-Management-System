@@ -15,6 +15,16 @@ function ProfilePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isStudent = user?.role === "student";
+  const needsCampusEmail = isStudent && !user?.campus;
+  const needsUrn = isStudent && !user?.urn;
+  let profileWarningMessage = null;
+  if (needsCampusEmail && needsUrn) {
+    profileWarningMessage = "Please update your email to your official campus email and add your URN Number.";
+  } else if (needsCampusEmail) {
+    profileWarningMessage = "Please edit your email to your official campus email.";
+  } else if (needsUrn) {
+    profileWarningMessage = "Please add your URN Number below.";
+  }
 
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [showUrnModal, setShowUrnModal] = useState(false);
@@ -66,15 +76,8 @@ function ProfilePage() {
 
             {isStudent && <p className="mt-3 text-sm text-ink-muted">URN: {user?.urn || "—"}</p>}
 
-            {isStudent && !user?.campus && (
-              <p className="mt-3 text-xs font-medium text-warning">
-                Please edit your email to your official campus email.
-              </p>
-            )}
-            {isStudent && !user?.urn && (
-              <p className="mt-1 text-xs font-medium text-warning">
-                Please add your URN Number below.
-              </p>
+            {profileWarningMessage && (
+              <p className="mt-3 text-xs font-medium text-warning">{profileWarningMessage}</p>
             )}
 
             <div className="mt-5 flex flex-wrap gap-2">
