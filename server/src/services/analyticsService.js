@@ -48,6 +48,7 @@ async function getWeeklyAnalytics() {
   if (commits.length === 0) {
     return {
       totalStudents: roster.length,
+      roster,
       studentsWithNoCommitsEver: roster,
       weeks: [],
     };
@@ -122,6 +123,7 @@ async function getWeeklyAnalytics() {
 
   return {
     totalStudents: roster.length,
+    roster,
     studentsWithNoCommitsEver,
     weeks: weekSummaries,
   };
