@@ -132,9 +132,9 @@ function StudentListPage() {
         )}
 
         {filteredStudents && filteredStudents.length > 0 && (
-          <div className="mt-6 overflow-x-auto rounded-md border border-surface-border bg-white">
+          <div className="mt-6 max-h-[32rem] overflow-auto rounded-md border border-surface-border bg-white">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
+              <thead className="sticky top-0 border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
                 <tr>
                   <th className="px-4 py-3 font-medium">Name</th>
                   <th className="px-4 py-3 font-medium">Email</th>
