@@ -628,11 +628,14 @@ function AdminAnalyticsPage() {
   const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : "overview";
 
   function setActiveTab(tabId) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set("tab", tabId);
-      return next;
-    });
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("tab", tabId);
+        return next;
+      },
+      { replace: true }
+    );
   }
 
   const campusOptions = analytics
