@@ -239,7 +239,7 @@ function WeekCard({ week }) {
           <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
             Week-over-Week Activity
           </h4>
-          <ul className="mt-2 space-y-2">
+          <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto pr-1">
             {week.comparedToPreviousWeek.map((entry) => (
               <li key={entry.id} className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-ink">{entry.name}</span>
@@ -432,7 +432,7 @@ function CommitActivityTab({ analytics, campus }) {
         </div>
       </div>
 
-      <div className="mt-3 max-w-2xl">
+      <div className="mt-3">
         <WeekCard key={selectedWeek.weekNumber} week={selectedWeek} />
       </div>
     </div>
@@ -512,8 +512,16 @@ const ENGAGEMENT_STYLES = {
   danger: "bg-danger/10 text-danger",
 };
 
+const ENGAGEMENT_FILTERS = [
+  { value: "all", label: "All" },
+  { value: "Committed this week", label: "Committed this week" },
+  { value: "Inactive this week", label: "Inactive this week" },
+  { value: "Never committed", label: "Never committed" },
+];
+
 function StudentsTab({ analytics, campus }) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [engagementFilter, setEngagementFilter] = useState("all");
 
   const scopedRoster =
     campus === "all" ? analytics.roster : analytics.roster.filter((student) => student.campus === campus);
@@ -534,28 +542,50 @@ function StudentsTab({ analytics, campus }) {
   }
 
   const query = searchQuery.trim().toLowerCase();
-  const filteredRoster = scopedRoster.filter((student) => !query || student.name.toLowerCase().includes(query));
+  const filteredRoster = scopedRoster.filter((student) => {
+    const matchesQuery = !query || student.name.toLowerCase().includes(query);
+    const matchesEngagement =
+      engagementFilter === "all" || engagementFor(student.id).label === engagementFilter;
+    return matchesQuery && matchesEngagement;
+  });
 
   return (
     <div className="mt-6">
-      <label htmlFor="student-engagement-search" className="sr-only">
-        Search students
-      </label>
-      <input
-        id="student-engagement-search"
-        type="text"
-        value={searchQuery}
-        onChange={(event) => setSearchQuery(event.target.value)}
-        placeholder="Search by name"
-        className="w-full max-w-sm rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-      />
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="student-engagement-search" className="sr-only">
+          Search students
+        </label>
+        <input
+          id="student-engagement-search"
+          type="text"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          placeholder="Search by name"
+          className="w-full max-w-sm rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+        />
+        <label htmlFor="student-engagement-filter" className="sr-only">
+          Filter by engagement
+        </label>
+        <select
+          id="student-engagement-filter"
+          value={engagementFilter}
+          onChange={(event) => setEngagementFilter(event.target.value)}
+          className="rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+        >
+          {ENGAGEMENT_FILTERS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {filteredRoster.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-muted">No students match your search.</p>
+        <p className="mt-4 text-sm text-ink-muted">No students match your search or filter.</p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-md border border-surface-border bg-white">
+        <div className="mt-4 max-h-[32rem] overflow-auto rounded-md border border-surface-border bg-white">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
+            <thead className="sticky top-0 border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
               <tr>
                 <th className="px-4 py-3 font-medium">Name</th>
                 <th className="px-4 py-3 font-medium">Engagement</th>
