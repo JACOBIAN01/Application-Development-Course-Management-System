@@ -199,6 +199,16 @@ URN at any time from their Profile page; doing so best-effort creates
 their Marks Portal / Viva Marks roster row if one doesn't already exist,
 the same self-healing behavior registration already relies on.
 
+A student missing a campus, a URN, or both cannot select or change a
+problem statement until the missing field is resolved — problem statement
+exclusivity is keyed on campus (§5), so a campus-less student would
+otherwise be pooled with every other campus-less student instead of
+scoped correctly, and a missing URN means their Marks Portal/Viva Marks
+roster row isn't reliably reachable. The "Select Problem Statement" /
+"Change" action is disabled with an inline message pointing back to the
+warning; this is enforced on the backend as well, not just hidden in the
+UI.
+
 ---
 
 ## 6. Project Status
@@ -765,6 +775,7 @@ Environment variables should be used for sensitive configuration.
 22. A student may submit or update their AI chat history link for a project at any time — unlike the problem statement and repository fields, there is no one-time-change restriction, and the link is not externally verified.
 23. An administrator may reset another administrator's or a teacher's password, but never their own account's password, and never a student's password through that same action — students have their own dedicated reset action.
 24. A URN is mandatory for every student registrant (see §5b); a student without one sees a warning, matching the "no campus assigned" warning pattern (§5a), and may add or edit their own URN at any time from their Profile page.
+25. A student missing a campus or a URN cannot select or change a problem statement until it is resolved — enforced on both frontend (disabled action, inline message) and backend.
 
 ---
 

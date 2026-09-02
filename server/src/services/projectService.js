@@ -75,6 +75,19 @@ async function recalculateStatus(project) {
 // releaseChosen below). Mongo's compound (sheetId, campus) unique index is
 // the real, authoritative lock.
 async function selectProblemStatement(project, sheetId, student) {
+  // Exclusivity above is keyed on (sheetId, campus) - a student with no
+  // campus would otherwise be pooled with every other campus-less student
+  // under a shared `campus: null` key instead of being scoped correctly.
+  // A missing URN also means no Marks Portal/Viva Marks roster row is
+  // reliably reachable. Both are backend-enforced, not just hidden in the
+  // UI - see docs/product-requirements.md §5b.
+  if (!student.campus || !student.urn) {
+    throw new AppError(
+      "Please resolve the missing campus/URN warning on your profile before selecting a problem statement.",
+      400
+    );
+  }
+
   const isChange = Boolean(project.problemStatement?.sheetId);
 
   if (isChange && project.problemStatement.changedAt) {

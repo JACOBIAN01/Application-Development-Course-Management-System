@@ -123,6 +123,10 @@ teacher/admin is viewing).
 Requires auth, must be the **owning student** (403 otherwise, including for
 teachers/admins — this is a mutating action). Body: `{ sheetId }`.
 
+400 if the student has no campus and/or no URN (Phase 34) — exclusivity
+below is keyed on campus, so a campus-less student would otherwise be
+pooled with every other campus-less student instead of scoped correctly.
+
 The first selection is unrestricted. A student may then change their
 selection **exactly once** per project (`problemStatement.canChange` on the
 current project reflects whether that change is still available); a further

@@ -4,6 +4,7 @@ import StatusBadge from "./StatusBadge";
 function ProjectCard({
   project,
   onSelectProblemStatement,
+  problemStatementLocked,
   onSubmitRepository,
   onSubmitAiChatHistoryLink,
   adminActions,
@@ -24,7 +25,8 @@ function ProjectCard({
             {project.problemStatement.canChange && onSelectProblemStatement && (
               <button
                 onClick={() => onSelectProblemStatement(project)}
-                className="shrink-0 text-xs font-medium text-accent hover:underline"
+                disabled={problemStatementLocked}
+                className="shrink-0 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline"
               >
                 Change
               </button>
@@ -33,12 +35,19 @@ function ProjectCard({
         ) : onSelectProblemStatement ? (
           <button
             onClick={() => onSelectProblemStatement(project)}
-            className="inline-block rounded border border-accent/40 px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:border-accent hover:bg-accent/5"
+            disabled={problemStatementLocked}
+            className="inline-block rounded border border-accent/40 px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:border-accent hover:bg-accent/5 disabled:cursor-not-allowed disabled:border-surface-border disabled:text-ink-muted disabled:hover:bg-transparent"
           >
             Select Problem Statement
           </button>
         ) : (
           <p className="text-sm text-ink-muted">No problem statement selected yet</p>
+        )}
+
+        {problemStatementLocked && onSelectProblemStatement && (
+          <p className="mt-1 text-xs text-warning">
+            Resolve the warning above before selecting a problem statement.
+          </p>
         )}
 
         <div className="mt-2">

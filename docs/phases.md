@@ -1045,6 +1045,35 @@ one:
 Users list tables — only the affected student sees this, exactly matching
 how the campus-email warning already works.
 
+## Phase 34 — Merged Profile Warning & Problem-Statement Lockout
+**Status:** Done
+
+Two follow-ups to Phase 33, both from the user's own review:
+
+- **Stacked warnings merged into one.** `AppHeader`'s two separate
+  banners (no-campus, missing-URN) and `ProfilePage`'s two separate
+  inline `<p>` warnings each collapsed into a single derived message:
+  campus-only text, URN-only text, or a combined sentence when both are
+  true. No behavior change when only one is missing — this only removes
+  the double-stacking when both apply.
+- **Selecting/changing a problem statement is now blocked** for a
+  student missing a campus or a URN. This isn't just UX polish — a
+  campus-less student's `problemStatement.campus` is stored as `null`,
+  and the exclusivity check (`Project.exists({ "problemStatement.sheetId",
+  "problemStatement.campus" })`) matches `null` like any other value, so
+  every such student was silently being pooled together and competing
+  for exclusivity with each other instead of being scoped by campus as
+  intended. `projectService.selectProblemStatement` now rejects (400)
+  when `!student.campus || !student.urn`, before doing any Sheets lookup
+  or exclusivity check. `DashboardPage` computes the same condition from
+  `useAuth()` and passes it to `ProjectCard`, which disables both the
+  "Select Problem Statement" and "Change" buttons and shows "Resolve the
+  warning above before selecting a problem statement." — enforced on the
+  backend, not just hidden in the UI, per `.claude/rules/backend.md`.
+
+**Verified**: `npm run build` (client) and a Node `require()` smoke check
+(server) both pass.
+
 ## Build Next (Not Yet Started)
 
 Scoped but unbuilt work, kept out of the numbered phase list above —

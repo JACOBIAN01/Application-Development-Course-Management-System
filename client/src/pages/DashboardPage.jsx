@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listProjects } from "../api/projects";
+import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import ProjectCard from "../components/ProjectCard";
 import ProblemStatementModal from "../components/ProblemStatementModal";
@@ -8,6 +9,8 @@ import RepositoryModal from "../components/RepositoryModal";
 import AiChatHistoryLinkModal from "../components/AiChatHistoryLinkModal";
 
 function DashboardPage() {
+  const { user } = useAuth();
+  const problemStatementLocked = Boolean(user && (!user.campus || !user.urn));
   const [projects, setProjects] = useState(null);
   const [error, setError] = useState(null);
   const [selectingProject, setSelectingProject] = useState(null);
@@ -77,6 +80,7 @@ function DashboardPage() {
                 key={project.id}
                 project={project}
                 onSelectProblemStatement={setSelectingProject}
+                problemStatementLocked={problemStatementLocked}
                 onSubmitRepository={setSubmittingRepoProject}
                 onSubmitAiChatHistoryLink={setSubmittingAiChatLinkProject}
               />
