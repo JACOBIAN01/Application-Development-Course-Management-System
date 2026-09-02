@@ -6,15 +6,7 @@ import AppHeader from "../components/AppHeader";
 import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
 import PasswordResetFlow from "../components/PasswordResetFlow";
-
-function StatCard({ label, value }) {
-  return (
-    <div className="rounded-md border border-surface-border bg-white p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{label}</p>
-      <p className="mt-1 text-xl font-semibold text-ink">{value}</p>
-    </div>
-  );
-}
+import StatCard from "../components/StatCard";
 
 function UserListPage() {
   const navigate = useNavigate();
