@@ -68,9 +68,10 @@ async function getWeeklyAnalytics() {
     for (const commit of week.items) {
       const studentId = commit.student.toString();
       counts.set(studentId, (counts.get(studentId) || 0) + 1);
-      const stats = changeStats.get(studentId) || { additions: 0, deletions: 0 };
+      const stats = changeStats.get(studentId) || { additions: 0, deletions: 0, filesChanged: 0 };
       stats.additions += commit.additions || 0;
       stats.deletions += commit.deletions || 0;
+      stats.filesChanged += commit.filesChanged || 0;
       changeStats.set(studentId, stats);
       totalAdditions += commit.additions || 0;
       totalDeletions += commit.deletions || 0;
@@ -86,6 +87,7 @@ async function getWeeklyAnalytics() {
         commitCount: counts.get(student.id),
         additions: changeStats.get(student.id).additions,
         deletions: changeStats.get(student.id).deletions,
+        filesChanged: changeStats.get(student.id).filesChanged,
       }));
 
     const studentsNotCommitted = roster.filter((student) => !counts.has(student.id));
