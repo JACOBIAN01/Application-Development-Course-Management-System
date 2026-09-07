@@ -124,136 +124,139 @@ function SettingsPage() {
         }
       />
 
-      <main className="mx-auto max-w-2xl px-6 py-8">
-        <h1 className="text-lg font-semibold text-ink">Sync Settings</h1>
+      <main className="mx-auto max-w-5xl px-6 py-8">
+        <h1 className="text-lg font-semibold text-ink">Config</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Controls how often the platform checks submitted repositories for new commits.
+          Platform-wide configuration: commit synchronization and project submission deadlines.
         </p>
 
-        <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-          {loadError && (
-            <p className="text-sm text-danger">Unable to load settings. Please try again.</p>
-          )}
-          {!loadError && !availableFrequencies && (
-            <p className="text-sm text-ink-muted">Loading settings...</p>
-          )}
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <section className="rounded-md border border-surface-border bg-white p-5">
+            <h2 className="text-sm font-semibold text-ink">Commit Synchronization</h2>
+            {loadError && (
+              <p className="mt-2 text-sm text-danger">Unable to load settings. Please try again.</p>
+            )}
+            {!loadError && !availableFrequencies && (
+              <p className="mt-2 text-sm text-ink-muted">Loading settings...</p>
+            )}
 
-          {availableFrequencies && (
-            <>
-              <div className="rounded border border-surface-border bg-surface-subtle p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                  Current Status
-                </p>
-                <p className="mt-1 text-sm text-ink">
-                  Automatic frequency: {FREQUENCY_LABELS[selected] || selected}
-                </p>
-                <p className="mt-1 text-xs text-ink-muted">{formatLastSweep(lastSweep)}</p>
-              </div>
+            {availableFrequencies && (
+              <>
+                <div className="mt-3 rounded border border-surface-border bg-surface-subtle p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    Current Status
+                  </p>
+                  <p className="mt-1 text-sm text-ink">
+                    Automatic frequency: {FREQUENCY_LABELS[selected] || selected}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-muted">{formatLastSweep(lastSweep)}</p>
+                </div>
 
-              {canEditFrequency && (
-                <form onSubmit={handleSave} className="mt-5">
-                  <label htmlFor="syncFrequency" className="text-sm font-medium text-ink">
-                    Commit synchronization frequency
-                  </label>
-                  <select
-                    id="syncFrequency"
-                    value={selected}
-                    onChange={(event) => setSelected(event.target.value)}
-                    className="mt-2 block w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
-                  >
-                    {availableFrequencies.map((frequency) => (
-                      <option key={frequency} value={frequency}>
-                        {FREQUENCY_LABELS[frequency] || frequency}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="mt-2 text-xs text-ink-muted">
-                    This only controls which projects are considered "due" when a sync runs — it
-                    does not change how often syncing is triggered. The trigger itself (a GitHub
-                    Actions scheduled workflow) runs on its own fixed schedule and is not affected
-                    by changing this setting.
+                {canEditFrequency && (
+                  <form onSubmit={handleSave} className="mt-5">
+                    <label htmlFor="syncFrequency" className="text-sm font-medium text-ink">
+                      Commit synchronization frequency
+                    </label>
+                    <select
+                      id="syncFrequency"
+                      value={selected}
+                      onChange={(event) => setSelected(event.target.value)}
+                      className="mt-2 block w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                    >
+                      {availableFrequencies.map((frequency) => (
+                        <option key={frequency} value={frequency}>
+                          {FREQUENCY_LABELS[frequency] || frequency}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-2 text-xs text-ink-muted">
+                      This only controls which projects are considered "due" when a sync runs — it
+                      does not change how often syncing is triggered. The trigger itself (a GitHub
+                      Actions scheduled workflow) runs on its own fixed schedule and is not affected
+                      by changing this setting.
+                    </p>
+
+                    {saveError && <p className="mt-3 text-sm text-danger">{saveError}</p>}
+                    {saveSuccess && (
+                      <p className="mt-3 text-sm text-success">Sync frequency updated successfully.</p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                    >
+                      {saving ? "Saving..." : "Save"}
+                    </button>
+                  </form>
+                )}
+
+                <div className="mt-5 border-t border-surface-border pt-5">
+                  <p className="text-sm font-medium text-ink">Manual synchronization</p>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    Immediately syncs every project with a submitted repository, regardless of the
+                    schedule above. Does not change the automatic frequency.
                   </p>
 
-                  {saveError && <p className="mt-3 text-sm text-danger">{saveError}</p>}
-                  {saveSuccess && (
-                    <p className="mt-3 text-sm text-success">Sync frequency updated successfully.</p>
-                  )}
+                  {syncError && <p className="mt-3 text-sm text-danger">{syncError}</p>}
 
                   <button
-                    type="submit"
-                    disabled={saving}
-                    className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                    type="button"
+                    onClick={handleSyncNow}
+                    disabled={syncing}
+                    className="mt-3 rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {saving ? "Saving..." : "Save"}
+                    {syncing ? "Syncing..." : "Sync Now"}
                   </button>
-                </form>
-              )}
-
-              <div className="mt-5 border-t border-surface-border pt-5">
-                <p className="text-sm font-medium text-ink">Manual synchronization</p>
-                <p className="mt-1 text-xs text-ink-muted">
-                  Immediately syncs every project with a submitted repository, regardless of the
-                  schedule above. Does not change the automatic frequency.
-                </p>
-
-                {syncError && <p className="mt-3 text-sm text-danger">{syncError}</p>}
-
-                <button
-                  type="button"
-                  onClick={handleSyncNow}
-                  disabled={syncing}
-                  className="mt-3 rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {syncing ? "Syncing..." : "Sync Now"}
-                </button>
-              </div>
-            </>
-          )}
-        </section>
-
-        <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-          <h2 className="text-sm font-semibold text-ink">Submission Deadlines</h2>
-          <p className="mt-1 text-xs text-ink-muted">
-            Applies to every student's project of each type. Leave a field blank to remove its
-            deadline. Deadlines are informational — late submissions are still accepted.
-          </p>
-
-          <form onSubmit={handleSaveDeadlines} className="mt-4 space-y-4">
-            {PROJECT_TYPES.map((type) => (
-              <div key={type}>
-                <label htmlFor={`deadline-${type}`} className="block text-sm font-medium text-ink">
-                  {type}
-                </label>
-                <input
-                  id={`deadline-${type}`}
-                  type="datetime-local"
-                  value={toLocalInputValue(deadlines[type])}
-                  disabled={!canEditDeadlines}
-                  onChange={(event) =>
-                    setDeadlines((prev) => ({
-                      ...prev,
-                      [type]: event.target.value ? new Date(event.target.value).toISOString() : null,
-                    }))
-                  }
-                  className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
-                />
-              </div>
-            ))}
-
-            {deadlinesError && <p className="text-sm text-danger">{deadlinesError}</p>}
-            {deadlinesSuccess && <p className="text-sm text-success">Deadlines updated successfully.</p>}
-
-            {canEditDeadlines && (
-              <button
-                type="submit"
-                disabled={savingDeadlines}
-                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
-              >
-                {savingDeadlines ? "Saving..." : "Save Deadlines"}
-              </button>
+                </div>
+              </>
             )}
-          </form>
-        </section>
+          </section>
+
+          <section className="rounded-md border border-surface-border bg-white p-5">
+            <h2 className="text-sm font-semibold text-ink">Submission Deadlines</h2>
+            <p className="mt-1 text-xs text-ink-muted">
+              Applies to every student's project of each type. Leave a field blank to remove its
+              deadline. Deadlines are informational — late submissions are still accepted.
+            </p>
+
+            <form onSubmit={handleSaveDeadlines} className="mt-4 space-y-4">
+              {PROJECT_TYPES.map((type) => (
+                <div key={type}>
+                  <label htmlFor={`deadline-${type}`} className="block text-sm font-medium text-ink">
+                    {type}
+                  </label>
+                  <input
+                    id={`deadline-${type}`}
+                    type="datetime-local"
+                    value={toLocalInputValue(deadlines[type])}
+                    disabled={!canEditDeadlines}
+                    onChange={(event) =>
+                      setDeadlines((prev) => ({
+                        ...prev,
+                        [type]: event.target.value ? new Date(event.target.value).toISOString() : null,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                  />
+                </div>
+              ))}
+
+              {deadlinesError && <p className="text-sm text-danger">{deadlinesError}</p>}
+              {deadlinesSuccess && <p className="text-sm text-success">Deadlines updated successfully.</p>}
+
+              {canEditDeadlines && (
+                <button
+                  type="submit"
+                  disabled={savingDeadlines}
+                  className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                >
+                  {savingDeadlines ? "Saving..." : "Save Deadlines"}
+                </button>
+              )}
+            </form>
+          </section>
+        </div>
       </main>
     </div>
   );

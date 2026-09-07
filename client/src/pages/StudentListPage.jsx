@@ -68,7 +68,7 @@ function StudentListPage() {
                 to="/admin/settings"
                 className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
               >
-                Sync Settings
+                Config
               </Link>
               {user?.role === "admin" && (
                 <Link
