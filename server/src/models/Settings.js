@@ -31,6 +31,24 @@ const settingsSchema = new mongoose.Schema(
       minorProject2: { type: Date, default: null },
       minorProject3: { type: Date, default: null },
     },
+    // Per-campus overrides of `deadlines` above. Campuses are admin-managed
+    // and open-ended (unlike the fixed 4 project types), so this is a Map
+    // keyed by campus id rather than named fields. A campus with no entry,
+    // or a field left null within its entry, falls back to the matching
+    // `deadlines` value - see settingsService.resolveDeadlinesForCampus.
+    campusDeadlines: {
+      type: Map,
+      of: new mongoose.Schema(
+        {
+          majorProject: { type: Date, default: null },
+          minorProject1: { type: Date, default: null },
+          minorProject2: { type: Date, default: null },
+          minorProject3: { type: Date, default: null },
+        },
+        { _id: false }
+      ),
+      default: () => new Map(),
+    },
   },
   { timestamps: true }
 );

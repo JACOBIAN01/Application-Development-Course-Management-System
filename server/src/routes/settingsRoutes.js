@@ -11,6 +11,10 @@ router.get("/", requireAuth, requireRole(ROLES.ADMIN, ROLES.TEACHER), settingsCo
 // project deadlines, but not the broader admin/teacher-only settings
 // above (sync status, etc.).
 router.get("/deadlines", requireAuth, settingsController.getDeadlines);
+// Per-campus deadline table: same admin/teacher-view, admin-only-edit
+// split as the broader settings above.
+router.get("/campus-deadlines", requireAuth, requireRole(ROLES.ADMIN, ROLES.TEACHER), settingsController.getCampusDeadlines);
+router.put("/campus-deadlines/:campusId", requireAuth, requireRole(ROLES.ADMIN), settingsController.updateCampusDeadlines);
 // Editing the sync frequency is a write and stays admin-only; viewing
 // status and triggering a sync are read/bounded-trigger, open to Teacher
 // (displayed as "Instructor") too.

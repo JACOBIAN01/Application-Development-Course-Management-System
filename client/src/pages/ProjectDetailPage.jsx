@@ -23,23 +23,27 @@ function ProjectDetailPage() {
   const [deadlines, setDeadlines] = useState({});
 
   useEffect(() => {
+    // Deadlines depend on the project owner's campus, so this fetch is
+    // sequenced after getProject resolves (rather than fired in parallel)
+    // to get the owning student's id - resolving deadlines for the
+    // viewer's own campus would be wrong when a teacher/admin is viewing
+    // another student's project.
     getProject(projectId)
       .then((data) => {
         setProject(data.project);
         setStudent(data.student);
+        getDeadlines({ studentId: data.student.id })
+          .then((deadlinesData) => setDeadlines(deadlinesData.deadlines))
+          .catch(() => {
+            // Deadlines are informational - a failure here shouldn't block
+            // the rest of the page from loading.
+          });
       })
       .catch((err) => setProjectError(err.message));
 
     getProjectTimeline(projectId)
       .then((data) => setWeeks(data.weeks))
       .catch((err) => setTimelineError(err.message));
-
-    getDeadlines()
-      .then((data) => setDeadlines(data.deadlines))
-      .catch(() => {
-        // Deadlines are informational - a failure here shouldn't block the
-        // rest of the page from loading.
-      });
   }, [projectId]);
 
   return (

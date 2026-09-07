@@ -485,8 +485,9 @@ handling).
 ## Settings — `/api/settings`
 
 Admin-configured application-wide settings: the GitHub commit sync
-frequency (Phase 14) and, per project type, a submission deadline. Both
-are re-read fresh whenever needed, so a change takes effect immediately
+frequency (Phase 14) and, per project type, a submission deadline — with
+an optional per-campus override on top of a global default. All are
+re-read fresh whenever needed, so a change takes effect immediately
 without a server restart.
 
 ### `GET /api/settings`
@@ -520,12 +521,52 @@ Requires auth, **any authenticated role** (unlike the broader endpoint
 above) — students need to see their own project deadlines but nothing
 else this endpoint returns.
 
+Optional query param `?studentId=<id>` resolves deadlines for that
+student's campus instead of the caller's own — used when a teacher/admin
+is viewing a specific student's project(s), since the viewer's own campus
+(if any) is the wrong context there. A student may only pass their own id
+(403 otherwise); teachers/admins may pass any student id (404 if not
+found). Without `studentId`, resolution uses the caller's own `campus`.
+
 Response `200`: `{ "deadlines": { "Major Project": "..." | null, ... } }`
-— same shape as `settings.deadlines` above.
+— same shape as `settings.deadlines` above, already resolved: a campus
+override (see `GET /api/settings/campus-deadlines` below) wins over the
+global default when the target student belongs to a campus with one set.
 
 Deadlines are **informational only**: the countdown badge on each project
 card reflects them, but no route rejects a submission made after the
 deadline has passed.
+
+### `GET /api/settings/campus-deadlines`
+Requires auth, **admin or teacher** role. Returns each campus's own
+deadline **overrides** (not the merged/resolved view) — the null-filled
+values an admin edits in the Config page's per-campus table.
+
+Response `200`:
+```json
+{
+  "campusDeadlines": [
+    {
+      "campusId": "...",
+      "campusName": "RU",
+      "isActive": true,
+      "deadlines": { "Major Project": "..." | null, ... }
+    }
+  ]
+}
+```
+
+### `PUT /api/settings/campus-deadlines/:campusId`
+Requires auth, **admin** role only. Body: `{ deadlines }` — same partial,
+`PROJECT_TYPES`-keyed shape as the global `deadlines` update below; a
+value of `null` clears that project type's override for this campus
+(falling back to the global default, **not** to "no deadline" — see
+`docs/data-model.md` → Settings). 404 if `:campusId` doesn't exist. 400
+for an unparseable date.
+
+Response `200`: `{ campusId, campusName, isActive, deadlines }` — the
+updated row, same shape as one entry from `GET
+/api/settings/campus-deadlines` above.
 
 ### `PUT /api/settings`
 Requires auth, **admin** role only. Body: `{ syncFrequency }` and/or

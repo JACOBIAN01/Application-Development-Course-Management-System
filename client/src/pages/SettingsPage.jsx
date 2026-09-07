@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { getSettings, updateSyncFrequency, syncNow, updateDeadlines } from "../api/settings";
+import {
+  getSettings,
+  updateSyncFrequency,
+  syncNow,
+  updateDeadlines,
+  getCampusDeadlines,
+  updateCampusDeadlines,
+} from "../api/settings";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 
@@ -51,6 +58,11 @@ function SettingsPage() {
   const [savingDeadlines, setSavingDeadlines] = useState(false);
   const [deadlinesError, setDeadlinesError] = useState(null);
   const [deadlinesSuccess, setDeadlinesSuccess] = useState(false);
+  const [campusRows, setCampusRows] = useState(null);
+  const [campusLoadError, setCampusLoadError] = useState(null);
+  const [savingCampusDeadlines, setSavingCampusDeadlines] = useState(false);
+  const [campusSaveError, setCampusSaveError] = useState(null);
+  const [campusSaveSuccess, setCampusSaveSuccess] = useState(false);
 
   useEffect(() => {
     getSettings()
@@ -61,7 +73,14 @@ function SettingsPage() {
         setDeadlines(data.settings.deadlines || {});
       })
       .catch((err) => setLoadError(err.message));
+    loadCampusDeadlines();
   }, []);
+
+  function loadCampusDeadlines() {
+    return getCampusDeadlines()
+      .then((data) => setCampusRows(data.campusDeadlines))
+      .catch((err) => setCampusLoadError(err.message));
+  }
 
   if (user && user.role !== "admin" && user.role !== "teacher") {
     return <Navigate to="/" replace />;
@@ -84,6 +103,42 @@ function SettingsPage() {
     } finally {
       setSavingDeadlines(false);
     }
+  }
+
+  function updateCampusRowField(campusId, type, value) {
+    setCampusRows((prev) =>
+      prev.map((row) =>
+        row.campusId === campusId ? { ...row, deadlines: { ...row.deadlines, [type]: value } } : row
+      )
+    );
+  }
+
+  async function handleSaveCampusDeadlines(event) {
+    event.preventDefault();
+    setSavingCampusDeadlines(true);
+    setCampusSaveError(null);
+    setCampusSaveSuccess(false);
+
+    const results = await Promise.allSettled(
+      campusRows.map((row) => updateCampusDeadlines(row.campusId, row.deadlines))
+    );
+    const failures = results
+      .map((result, index) => ({ result, row: campusRows[index] }))
+      .filter(({ result }) => result.status === "rejected");
+
+    // Resync from what's actually persisted rather than trusting local
+    // state - a partial failure must not silently discard the rows that
+    // did succeed.
+    await loadCampusDeadlines();
+
+    if (failures.length > 0) {
+      setCampusSaveError(
+        `Failed to save: ${failures.map(({ row, result }) => `${row.campusName} (${result.reason.message})`).join(", ")}`
+      );
+    } else {
+      setCampusSaveSuccess(true);
+    }
+    setSavingCampusDeadlines(false);
   }
 
   async function handleSave(event) {
@@ -214,10 +269,11 @@ function SettingsPage() {
           </section>
 
           <section className="rounded-md border border-surface-border bg-white p-5">
-            <h2 className="text-sm font-semibold text-ink">Submission Deadlines</h2>
+            <h2 className="text-sm font-semibold text-ink">Default Submission Deadlines</h2>
             <p className="mt-1 text-xs text-ink-muted">
-              Applies to every student's project of each type. Leave a field blank to remove its
-              deadline. Deadlines are informational — late submissions are still accepted.
+              Applies to campus-less students and any campus without its own override in the table
+              below. Leave a field blank to remove the default entirely. Deadlines are
+              informational — late submissions are still accepted.
             </p>
 
             <form onSubmit={handleSaveDeadlines} className="mt-4 space-y-4">
@@ -257,6 +313,89 @@ function SettingsPage() {
             </form>
           </section>
         </div>
+
+        <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+          <h2 className="text-sm font-semibold text-ink">Per-Campus Deadlines</h2>
+          <p className="mt-1 text-xs text-ink-muted">
+            Overrides the default deadlines above for a specific campus. Leave a cell blank to fall
+            back to that project type's default deadline — not to clear the deadline entirely.
+          </p>
+
+          {campusLoadError && (
+            <p className="mt-3 text-sm text-danger">Unable to load campus deadlines. Please try again.</p>
+          )}
+          {!campusLoadError && !campusRows && (
+            <p className="mt-3 text-sm text-ink-muted">Loading campus deadlines...</p>
+          )}
+          {campusRows && campusRows.length === 0 && (
+            <p className="mt-3 text-sm text-ink-muted">No campuses configured yet.</p>
+          )}
+
+          {campusRows && campusRows.length > 0 && (
+            <form onSubmit={handleSaveCampusDeadlines} className="mt-4">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                      <th className="py-2 pr-3">Campus</th>
+                      {PROJECT_TYPES.map((type) => (
+                        <th key={type} className="py-2 px-3 font-semibold">
+                          {type}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {campusRows.map((row) => (
+                      <tr key={row.campusId} className="border-b border-surface-border last:border-0">
+                        <td className="py-2 pr-3 align-top">
+                          <span className="font-medium text-ink">{row.campusName}</span>
+                          {!row.isActive && (
+                            <span className="ml-2 inline-flex items-center rounded border border-surface-border bg-surface-light px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted">
+                              Inactive
+                            </span>
+                          )}
+                        </td>
+                        {PROJECT_TYPES.map((type) => (
+                          <td key={type} className="py-2 px-3 align-top">
+                            <input
+                              type="datetime-local"
+                              value={toLocalInputValue(row.deadlines[type])}
+                              disabled={!canEditDeadlines}
+                              onChange={(event) =>
+                                updateCampusRowField(
+                                  row.campusId,
+                                  type,
+                                  event.target.value ? new Date(event.target.value).toISOString() : null
+                                )
+                              }
+                              className="w-full rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {campusSaveError && <p className="mt-3 text-sm text-danger">{campusSaveError}</p>}
+              {campusSaveSuccess && (
+                <p className="mt-3 text-sm text-success">Campus deadlines updated successfully.</p>
+              )}
+
+              {canEditDeadlines && (
+                <button
+                  type="submit"
+                  disabled={savingCampusDeadlines}
+                  className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                >
+                  {savingCampusDeadlines ? "Saving..." : "Save All"}
+                </button>
+              )}
+            </form>
+          )}
+        </section>
       </main>
     </div>
   );

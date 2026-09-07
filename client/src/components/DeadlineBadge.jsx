@@ -1,6 +1,10 @@
+// Overdue/urgent use a solid crimson fill so the badge actually reads as
+// an alert next to StatusBadge, rather than blending in like a soft tint
+// would. Red is reserved for genuine urgency - a deadline further out
+// stays neutral gray.
 const TONE_STYLES = {
-  overdue: "bg-danger/10 text-danger border-danger/20",
-  urgent: "bg-warning/10 text-warning border-warning/20",
+  overdue: "bg-danger text-white border-danger",
+  urgent: "bg-danger text-white border-danger",
   normal: "bg-surface-light text-ink-muted border-surface-border",
 };
 

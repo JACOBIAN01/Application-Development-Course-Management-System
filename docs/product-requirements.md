@@ -311,15 +311,23 @@ executed) beyond its extension and size.
 
 ## 8c. Submission Deadlines
 
-An administrator can configure a submission deadline for each of the four
-project types (Major Project, Terminal Application, Desktop Application,
-Mobile Application). The same deadline applies to every student's project
-of that type — there is no per-student deadline.
+An administrator can configure a **default** submission deadline for each
+of the four project types (Major Project, Terminal Application, Desktop
+Application, Mobile Application), and additionally an optional **override
+per campus** for each project type — e.g. Campus A's "Desktop Application"
+deadline can differ from Campus B's. There is no per-student deadline; a
+campus's deadline applies to every student at that campus.
 
-Each project's dashboard card displays a countdown against its type's
-configured deadline (e.g. "3d 4h left"), turning red as the deadline
-approaches and clearly marking the project "Overdue" once it has passed. A
-project type with no configured deadline shows no countdown.
+A student's effective deadline for a project type is: their campus's
+override if one is configured, otherwise the global default, otherwise no
+deadline at all. A campus-less student (a real, allowed case — see §5a)
+always uses the global default.
+
+Each project's dashboard card displays a countdown against the student's
+effective deadline for that type (e.g. "3d 4h left"), turning red as the
+deadline approaches and clearly marking the project "Overdue" once it has
+passed. A project type with no effective deadline (no campus override and
+no default configured) shows no countdown.
 
 Deadlines are informational only: they communicate urgency to students,
 but the system does not reject a submission made after a deadline has

@@ -20,7 +20,7 @@ function StudentProjectsPage() {
     getStudentProjects(studentId)
       .then(setData)
       .catch((err) => setError(err.message));
-    getDeadlines()
+    getDeadlines({ studentId })
       .then((res) => setDeadlines(res.deadlines))
       .catch(() => {
         // Deadlines are informational - a failure here shouldn't block the
