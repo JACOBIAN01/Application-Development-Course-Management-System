@@ -1,11 +1,11 @@
-// Overdue/urgent use a solid crimson fill so the badge actually reads as
-// an alert next to StatusBadge, rather than blending in like a soft tint
-// would. Red is reserved for genuine urgency - a deadline further out
-// stays neutral gray.
+// Every state stays in the red family so a configured deadline always
+// reads as "deadline" at a glance next to StatusBadge, rather than
+// blending into neutral badges - a light red tint while time remains,
+// escalating to a solid crimson fill once it's due today/overdue.
 const TONE_STYLES = {
   overdue: "bg-danger text-white border-danger",
   urgent: "bg-danger text-white border-danger",
-  normal: "bg-surface-light text-ink-muted border-surface-border",
+  normal: "bg-danger/10 text-danger border-danger/30",
 };
 
 function formatCountdown(deadline) {
