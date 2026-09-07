@@ -1074,6 +1074,109 @@ Two follow-ups to Phase 33, both from the user's own review:
 **Verified**: `npm run build` (client) and a Node `require()` smoke check
 (server) both pass.
 
+## Phase 35 — Executable Submission & Per-Project-Type Deadlines
+**Status:** Done
+
+Two independent, if related, additions requested together:
+
+- **Executable submission** for Desktop Application (`.dmg`) and Mobile
+  Application (`.apk`) projects — additional to, not a replacement for,
+  the existing GitHub repository requirement (which continues to be
+  evaluated through commit history as before). New
+  `Project.executable` subdocument (`filename`, `contentType`, `size`,
+  `gridFsId`, `submittedAt`); files are stored in MongoDB via GridFS
+  (`server/src/config/gridfs.js`, `server/src/services/fileUploadService.js`)
+  rather than local disk, since the deployment target has no persistent
+  disk. `multer` (memory storage, 50MB cap — the smallest viable new
+  dependency, since Express has no built-in multipart parser) handles the
+  upload; the accepted extension is validated server-side against
+  `project.type` rather than the reported MIME type, which browsers/OSes
+  report inconsistently for these formats. Unlike repository submission,
+  resubmission is unlimited — no `changedAt` lock — since a build is a
+  single current deliverable to be revised freely, not evaluation
+  evidence needing a change-tracking rule. New
+  `POST`/`GET /api/projects/:projectId/executable` (the `GET` open to the
+  owning student or any teacher/admin, matching every other project
+  sub-resource). Admin `resetProject` now clears a project's executable
+  and its GridFS blob too, so a full reset is actually complete.
+- **Per-project-type submission deadlines** — an admin-configured
+  deadline for each of the 4 fixed project types, applying to every
+  student. New `Settings.deadlines` subdocument; `GET
+  /api/settings/deadlines` is open to all authenticated roles (students
+  included), unlike the broader admin/teacher-only `GET /api/settings`;
+  writes go through the existing admin-only `PUT /api/settings`. New
+  `DeadlineBadge` component renders a **static** (no live ticking,
+  recomputed fresh on each render/page load) countdown/overdue badge next
+  to `StatusBadge`. Deadlines are informational only — nothing rejects a
+  late submission.
+
+Both features touched `ProjectCard`, `DashboardPage`, `ProjectDetailPage`,
+`StudentProjectsPage`, and `SettingsPage`. `client/src/api/client.js`'s
+fetch wrapper was updated to skip forcing `Content-Type: application/json`
+when the request body is `FormData`, so the executable upload doesn't
+corrupt the browser's own multipart boundary.
+
+**Verified**: client build (`npm run build`) and a full backend
+`require()` smoke check both pass; the new routes were confirmed to
+reject unauthenticated requests (401) against a locally-run dev server.
+
+## Phase 36 — Config Page Rename & Layout
+**Status:** Done
+
+Two small follow-ups from user feedback on Phase 35's admin UI:
+
+- Renamed the "Sync Settings" page and nav link to **Config**
+  (`SettingsPage.jsx`, `StudentListPage.jsx`) now that the page hosts more
+  than just sync settings, giving each section its own sub-heading
+  ("Commit Synchronization" / "Submission Deadlines") for clarity.
+- Placed the two boxes side by side in a responsive
+  `grid grid-cols-1 lg:grid-cols-2` (stacking on narrower widths),
+  widening the page container from `max-w-2xl` to `max-w-5xl` to fit.
+
+**Verified**: client build passes.
+
+## Phase 37 — Campus-Wise Deadline Overrides
+**Status:** Done
+
+Phase 35's deadlines could only be set once per project type, globally.
+Admins now need deadlines to vary **per campus** too — e.g. Campus A's
+"Desktop Application" deadline differing from Campus B's. The existing
+global-per-type `Settings.deadlines` becomes a **fallback/default tier**;
+a new `Settings.campusDeadlines` — a Mongoose `Map` keyed by campus id
+(campuses are open-ended and admin-managed, unlike the fixed 4 project
+types, so a Map fits better here than named fields) — holds per-campus
+overrides with the same 4 fields. Resolution
+(`settingsService.resolveDeadlinesForCampus`) merges the campus override
+over the default; a campus with no override, or a field left blank within
+one, transparently falls through to the default — this also means a
+campus-tier `null` means "use the default," not "explicitly no deadline,"
+an accepted tradeoff given deadlines are informational only.
+
+`GET /api/settings/deadlines` gained an optional `?studentId=` query
+param so a teacher/admin viewing a specific student's project resolves
+*that student's* campus, not their own — `ProjectDetailPage` now
+sequences its deadlines fetch after `getProject()` resolves (it needs the
+project owner's id first), while `StudentProjectsPage` already had
+`studentId` from its route. A student may only pass their own id (403
+otherwise); a bad or missing id 404s. New admin endpoints `GET`/`PUT
+/api/settings/campus-deadlines(/:campusId)` back a new "Per-Campus
+Deadlines" table on the Config page — campus rows × 4 project-type
+columns, inactive campuses visually marked (a deactivated campus can
+still have currently-enrolled students), a single "Save All" using
+`Promise.allSettled` (not `Promise.all`, so one campus's failed save
+can't discard the others' successful ones) followed by a refetch to
+resync local state from what's actually persisted.
+
+Also, per user feedback that the deadline badge blended into the card
+instead of reading as an alert, `DeadlineBadge` switched from a soft
+`/10`-opacity tint to a solid crimson fill (`bg-danger text-white`) for
+the overdue/urgent states, reserving red for genuine urgency while the
+far-out state stays neutral gray.
+
+**Verified**: client build and a full backend `require()` smoke check
+both pass; the new endpoints were confirmed to reject unauthenticated
+requests against a locally-run dev server.
+
 ## Build Next (Not Yet Started)
 
 Scoped but unbuilt work, kept out of the numbered phase list above —
