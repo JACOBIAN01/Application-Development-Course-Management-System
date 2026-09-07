@@ -7,8 +7,14 @@ const problemStatementService = require("./problemStatementService");
 const githubService = require("./githubService");
 const marksPortalService = require("./marksPortalService");
 const campusService = require("./campusService");
+const fileUploadService = require("./fileUploadService");
 
 const PROJECT_TYPE_ORDER = Object.values(PROJECT_TYPES);
+
+const EXECUTABLE_EXTENSION_BY_TYPE = {
+  [PROJECT_TYPES.MINOR_PROJECT_2]: ".dmg", // Desktop Application
+  [PROJECT_TYPES.MINOR_PROJECT_3]: ".apk", // Mobile Application
+};
 
 // A student always has exactly one project per type. Called after
 // registration, and defensively before listing projects, so a student
@@ -232,6 +238,47 @@ async function submitAiChatHistoryLink(project, url) {
   return recalculateStatus(project);
 }
 
+// Desktop Application / Mobile Application only, additional to the
+// repository requirement. Unlike submitRepository, resubmission is
+// unlimited (no changedAt lock) - this is a single current deliverable
+// revised freely up to the deadline, not evaluation evidence with a
+// change-tracking rule. Extension is checked server-side (not MIME type,
+// which browsers/OSes report inconsistently for .dmg/.apk) - the
+// authoritative boundary regardless of any frontend pre-check.
+async function submitExecutable(project, file) {
+  const expectedExt = EXECUTABLE_EXTENSION_BY_TYPE[project.type];
+  if (!expectedExt) {
+    throw new AppError("Executable submission is not available for this project type.", 400);
+  }
+  if (!file.originalname.toLowerCase().endsWith(expectedExt)) {
+    throw new AppError(`Only ${expectedExt} files are accepted for ${project.type} projects.`, 400);
+  }
+
+  const previousGridFsId = project.executable?.gridFsId || null;
+  const gridFsId = await fileUploadService.storeFile({
+    buffer: file.buffer,
+    filename: file.originalname,
+    contentType: file.mimetype,
+  });
+
+  project.executable = {
+    filename: file.originalname,
+    contentType: file.mimetype,
+    size: file.size,
+    gridFsId,
+    submittedAt: new Date(),
+  };
+  await project.save();
+
+  // Delete the superseded file only after the new one is safely stored,
+  // so a mid-operation failure never leaves the student with nothing.
+  if (previousGridFsId) {
+    await fileUploadService.deleteFile(previousGridFsId);
+  }
+
+  return recalculateStatus(project);
+}
+
 // Admin-only cleanup (Phase 25): fully undoes a repository submission -
 // same commit-deletion mechanics as the student's own one-time change
 // above, but not gated by "already used their one change," and resets
@@ -279,6 +326,7 @@ async function clearRepository(project, student) {
 async function resetProject(project, student) {
   const previousSheetId = project.problemStatement?.sheetId || null;
   const previousWasShared = Boolean(project.problemStatement?.shared);
+  const previousExecutableGridFsId = project.executable?.gridFsId || null;
   let deletedCount = 0;
 
   const session = await mongoose.startSession();
@@ -296,6 +344,7 @@ async function resetProject(project, student) {
         selectedAt: null,
         changedAt: null,
       };
+      project.executable = { filename: null, contentType: null, size: null, gridFsId: null, submittedAt: null };
       project.lastSyncedAt = null;
       project.lastSyncStatus = null;
       project.lastSyncError = null;
@@ -310,6 +359,9 @@ async function resetProject(project, student) {
 
   if (previousSheetId && !previousWasShared) {
     await problemStatementService.releaseChosen(previousSheetId);
+  }
+  if (previousExecutableGridFsId) {
+    await fileUploadService.deleteFile(previousExecutableGridFsId);
   }
   if (student.urn) {
     await marksPortalService.clearRepositoryLink({
@@ -356,6 +408,7 @@ module.exports = {
   selectProblemStatement,
   submitRepository,
   submitAiChatHistoryLink,
+  submitExecutable,
   clearRepository,
   resetProject,
   listStudentProjects,

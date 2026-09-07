@@ -59,6 +59,18 @@ const projectSchema = new mongoose.Schema(
       url: { type: String, default: null },
       submittedAt: { type: Date, default: null },
     },
+    // Desktop Application / Mobile Application only: the submitted
+    // executable (.dmg / .apk), stored in MongoDB via GridFS. Unlike
+    // repository/problemStatement, resubmission is unlimited (no
+    // changedAt) - it's a single current deliverable, not evaluation
+    // evidence with a change-tracking rule attached.
+    executable: {
+      filename: { type: String, default: null },
+      contentType: { type: String, default: null },
+      size: { type: Number, default: null },
+      gridFsId: { type: mongoose.Schema.Types.ObjectId, default: null },
+      submittedAt: { type: Date, default: null },
+    },
     lastSyncedAt: { type: Date, default: null },
     lastSyncStatus: { type: String, enum: ["ok", "error"], default: null },
     lastSyncError: { type: String, default: null },

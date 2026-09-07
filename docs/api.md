@@ -91,6 +91,7 @@ fixed types. See `docs/data-model.md` for the full shape; the API-facing
   "problemStatement": { "title": "...", "description": "...", "selectedAt": "...", "canChange": true } | null,
   "repository": { "url": "...", "submittedAt": "...", "canChange": true } | null,
   "aiChatHistoryLink": { "url": "...", "submittedAt": "..." } | null,
+  "executable": { "filename": "...", "size": 0, "submittedAt": "..." } | null,
   "lastSyncedAt": "...",
   "lastSyncStatus": "ok" | "error" | null,
   "lastSyncError": "..." | null,
@@ -178,6 +179,27 @@ accessible and public before the student commits to submitting or changing
 it. 400 if the repository is private.
 
 Response `200`: `{ repository: { url, owner, name, fullName, description, defaultBranch } }`
+
+### `POST /api/projects/:projectId/executable`
+Requires auth, must be the **owning student**. `Desktop Application` and
+`Mobile Application` projects only (400 for the other two types) — this is
+**additional** to the repository requirement, not a replacement. Body:
+`multipart/form-data` with a single `file` field. 400 if the extension
+doesn't match the project's type (`.dmg` for Desktop, `.apk` for Mobile —
+checked server-side against the filename, not the reported MIME type,
+which is unreliable for these formats). 400 if the file exceeds 50MB or no
+file is provided.
+
+Unlike repository, **resubmission is unlimited** — a student may replace
+their uploaded file as often as needed; there is no `changedAt` lock. The
+file is stored in MongoDB via GridFS, not on local disk.
+
+Response `200`: `{ project }`
+
+### `GET /api/projects/:projectId/executable`
+Requires auth, owning student or teacher/admin. Streams the submitted file
+back with an `attachment` `Content-Disposition`. 404 if nothing has been
+submitted yet.
 
 ### `GET /api/projects/:projectId/timeline`
 Requires auth, owning student or teacher/admin. Purely derived from captured
@@ -462,12 +484,13 @@ handling).
 
 ## Settings — `/api/settings`
 
-Admin-only configuration for the GitHub commit sync frequency (Phase 14).
-Re-read fresh on every sync sweep, so a change takes effect on the next
-sweep without a server restart.
+Admin-configured application-wide settings: the GitHub commit sync
+frequency (Phase 14) and, per project type, a submission deadline. Both
+are re-read fresh whenever needed, so a change takes effect immediately
+without a server restart.
 
 ### `GET /api/settings`
-Requires auth, **admin** role only (403 for teachers).
+Requires auth, **admin or teacher** role (403 for students).
 
 Response `200`:
 ```json
@@ -476,7 +499,13 @@ Response `200`:
     "syncFrequency": "once_per_week",
     "lastSweep": {
       "ranAt": "...", "projectsChecked": 2, "synced": 2, "failed": 0, "forced": false
-    } | null
+    } | null,
+    "deadlines": {
+      "Major Project": "..." | null,
+      "Terminal Application": "..." | null,
+      "Desktop Application": "..." | null,
+      "Mobile Application": "..." | null
+    }
   },
   "availableFrequencies": ["once_per_week", "twice_per_week", "three_times_per_week"]
 }
@@ -486,11 +515,28 @@ Response `200`:
 distinguishes a manual "Sync Now" (`true`) from the externally-triggered
 sweep (`false`) — see `POST /api/internal/sync-sweep` below.
 
-### `PUT /api/settings`
-Requires auth, **admin** role only. Body: `{ syncFrequency }` — must be one
-of the three enum values (400 otherwise).
+### `GET /api/settings/deadlines`
+Requires auth, **any authenticated role** (unlike the broader endpoint
+above) — students need to see their own project deadlines but nothing
+else this endpoint returns.
 
-Response `200`: `{ settings: { syncFrequency, lastSweep } }`
+Response `200`: `{ "deadlines": { "Major Project": "..." | null, ... } }`
+— same shape as `settings.deadlines` above.
+
+Deadlines are **informational only**: the countdown badge on each project
+card reflects them, but no route rejects a submission made after the
+deadline has passed.
+
+### `PUT /api/settings`
+Requires auth, **admin** role only. Body: `{ syncFrequency }` and/or
+`{ deadlines }`, both optional (whichever is present is updated; either can
+be sent alone). `syncFrequency` must be one of the three enum values (400
+otherwise). `deadlines` is a partial map keyed by the four `PROJECT_TYPES`
+strings — `{ "Desktop Application": "2026-01-01T00:00:00.000Z" }` updates
+only that type; a value of `null` clears a type's deadline; a type omitted
+from the object is left untouched. 400 for an unparseable date.
+
+Response `200`: `{ settings: { syncFrequency, lastSweep, deadlines } }`
 
 ### `POST /api/settings/sync-now`
 Requires auth, **admin** role only. Immediately syncs every project with a
@@ -499,7 +545,7 @@ externally-triggered sweep below, which only syncs what's actually due
 under `syncFrequency`). Does not change `syncFrequency`. Awaits the full
 sweep before responding.
 
-Response `200`: `{ settings: { syncFrequency, lastSweep } }`
+Response `200`: `{ settings: { syncFrequency, lastSweep, deadlines } }`
 
 ---
 

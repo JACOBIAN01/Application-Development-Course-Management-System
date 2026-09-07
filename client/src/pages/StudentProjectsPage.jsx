@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getStudentProjects, clearProjectRepository, resetProject } from "../api/students";
+import { getDeadlines } from "../api/settings";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import ProjectCard from "../components/ProjectCard";
@@ -11,6 +12,7 @@ function StudentProjectsPage() {
   const { studentId } = useParams();
   const { user } = useAuth();
   const [data, setData] = useState(null);
+  const [deadlines, setDeadlines] = useState({});
   const [error, setError] = useState(null);
   const [pendingAction, setPendingAction] = useState(null);
 
@@ -18,6 +20,12 @@ function StudentProjectsPage() {
     getStudentProjects(studentId)
       .then(setData)
       .catch((err) => setError(err.message));
+    getDeadlines()
+      .then((res) => setDeadlines(res.deadlines))
+      .catch(() => {
+        // Deadlines are informational - a failure here shouldn't block the
+        // rest of the page from loading.
+      });
   }, [studentId]);
 
   function updateProject(updatedProject) {
@@ -68,6 +76,7 @@ function StudentProjectsPage() {
                 <ProjectCard
                   key={project.id}
                   project={project}
+                  deadline={deadlines[project.type]}
                   adminActions={
                     user?.role === "admin" && (
                       <>

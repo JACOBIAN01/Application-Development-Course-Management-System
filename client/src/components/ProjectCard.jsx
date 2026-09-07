@@ -1,5 +1,13 @@
 import { Link } from "react-router-dom";
 import StatusBadge from "./StatusBadge";
+import DeadlineBadge from "./DeadlineBadge";
+import { getExecutableDownloadUrl } from "../api/projects";
+
+const EXECUTABLE_PROJECT_TYPES = ["Desktop Application", "Mobile Application"];
+const EXECUTABLE_EXTENSION_BY_TYPE = {
+  "Desktop Application": ".dmg",
+  "Mobile Application": ".apk",
+};
 
 function ProjectCard({
   project,
@@ -7,13 +15,16 @@ function ProjectCard({
   problemStatementLocked,
   onSubmitRepository,
   onSubmitAiChatHistoryLink,
+  onSubmitExecutable,
+  deadline,
   adminActions,
 }) {
   return (
     <div className="flex h-full flex-col rounded border border-surface-border bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="min-w-0 flex-1 text-base font-semibold tracking-tight text-ink">{project.type}</h3>
-        <div className="shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
+          <DeadlineBadge deadline={deadline} />
           <StatusBadge status={project.status} />
         </div>
       </div>
@@ -113,6 +124,38 @@ function ProjectCard({
             <p className="text-sm text-ink-muted">No AI chat history link submitted yet</p>
           )}
         </div>
+
+        {EXECUTABLE_PROJECT_TYPES.includes(project.type) && (
+          <div className="mt-2">
+            {project.executable ? (
+              <div className="flex items-start justify-between gap-2">
+                <a
+                  href={getExecutableDownloadUrl(project.id)}
+                  className="block truncate text-sm text-accent hover:underline"
+                >
+                  {project.executable.filename}
+                </a>
+                {onSubmitExecutable && (
+                  <button
+                    onClick={() => onSubmitExecutable(project)}
+                    className="shrink-0 text-xs font-medium text-accent hover:underline"
+                  >
+                    Replace
+                  </button>
+                )}
+              </div>
+            ) : onSubmitExecutable ? (
+              <button
+                onClick={() => onSubmitExecutable(project)}
+                className="inline-block rounded border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+              >
+                Submit Executable ({EXECUTABLE_EXTENSION_BY_TYPE[project.type]})
+              </button>
+            ) : (
+              <p className="text-sm text-ink-muted">No executable submitted yet</p>
+            )}
+          </div>
+        )}
 
         <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
           <div>

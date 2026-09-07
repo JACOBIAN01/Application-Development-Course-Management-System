@@ -1,26 +1,36 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listProjects } from "../api/projects";
+import { getDeadlines } from "../api/settings";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import ProjectCard from "../components/ProjectCard";
 import ProblemStatementModal from "../components/ProblemStatementModal";
 import RepositoryModal from "../components/RepositoryModal";
 import AiChatHistoryLinkModal from "../components/AiChatHistoryLinkModal";
+import ExecutableUploadModal from "../components/ExecutableUploadModal";
 
 function DashboardPage() {
   const { user } = useAuth();
   const problemStatementLocked = Boolean(user && (!user.campus || !user.urn));
   const [projects, setProjects] = useState(null);
+  const [deadlines, setDeadlines] = useState({});
   const [error, setError] = useState(null);
   const [selectingProject, setSelectingProject] = useState(null);
   const [submittingRepoProject, setSubmittingRepoProject] = useState(null);
   const [submittingAiChatLinkProject, setSubmittingAiChatLinkProject] = useState(null);
+  const [submittingExecutableProject, setSubmittingExecutableProject] = useState(null);
 
   useEffect(() => {
     listProjects()
       .then((data) => setProjects(data.projects))
       .catch((err) => setError(err.message));
+    getDeadlines()
+      .then((data) => setDeadlines(data.deadlines))
+      .catch(() => {
+        // Deadlines are informational - a failure here shouldn't block the
+        // rest of the dashboard from loading.
+      });
   }, []);
 
   function updateProject(updatedProject) {
@@ -40,6 +50,11 @@ function DashboardPage() {
   function handleAiChatLinkSubmitted(updatedProject) {
     updateProject(updatedProject);
     setSubmittingAiChatLinkProject(null);
+  }
+
+  function handleExecutableSubmitted(updatedProject) {
+    updateProject(updatedProject);
+    setSubmittingExecutableProject(null);
   }
 
   return (
@@ -83,6 +98,8 @@ function DashboardPage() {
                 problemStatementLocked={problemStatementLocked}
                 onSubmitRepository={setSubmittingRepoProject}
                 onSubmitAiChatHistoryLink={setSubmittingAiChatLinkProject}
+                onSubmitExecutable={setSubmittingExecutableProject}
+                deadline={deadlines[project.type]}
               />
             ))}
           </div>
@@ -110,6 +127,14 @@ function DashboardPage() {
           project={submittingAiChatLinkProject}
           onClose={() => setSubmittingAiChatLinkProject(null)}
           onSubmitted={handleAiChatLinkSubmitted}
+        />
+      )}
+
+      {submittingExecutableProject && (
+        <ExecutableUploadModal
+          project={submittingExecutableProject}
+          onClose={() => setSubmittingExecutableProject(null)}
+          onSubmitted={handleExecutableSubmitted}
         />
       )}
     </div>

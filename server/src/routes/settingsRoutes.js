@@ -7,6 +7,10 @@ const settingsController = require("../controllers/settingsController");
 const router = express.Router();
 
 router.get("/", requireAuth, requireRole(ROLES.ADMIN, ROLES.TEACHER), settingsController.getSettings);
+// Open to all authenticated roles - students need to see their own
+// project deadlines, but not the broader admin/teacher-only settings
+// above (sync status, etc.).
+router.get("/deadlines", requireAuth, settingsController.getDeadlines);
 // Editing the sync frequency is a write and stays admin-only; viewing
 // status and triggering a sync are read/bounded-trigger, open to Teacher
 // (displayed as "Instructor") too.

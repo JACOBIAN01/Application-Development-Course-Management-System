@@ -32,3 +32,20 @@ export function verifyRepository(projectId, url) {
     body: JSON.stringify({ url }),
   });
 }
+
+export function submitExecutable(projectId, file) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return request(`/projects/${projectId}/executable`, {
+    method: "POST",
+    body: formData,
+  });
+}
+
+// Not routed through request() - the response is a binary file stream, not
+// JSON. A plain anchor download authenticates via the existing session
+// cookie on normal navigation.
+export function getExecutableDownloadUrl(projectId) {
+  const base = import.meta.env.VITE_API_URL || "/api";
+  return `${base}/projects/${projectId}/executable`;
+}

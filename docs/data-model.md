@@ -90,6 +90,11 @@ Sheet (Phase 12) — the sheet has no email column to join on, only URN.
 | `repository.changedAt` | Date \| null | null until the student's one allowed change (after the initial submission) has been used; set once, never cleared |
 | `aiChatHistoryLink.url` | String \| null | student-submitted link to their AI chat history (e.g. a ChatGPT/Claude share link); validated only as a generic `http`/`https` URL, no platform allowlist |
 | `aiChatHistoryLink.submittedAt` | Date \| null | |
+| `executable.filename` | String \| null | original filename of the submitted executable (`Desktop Application`/`Mobile Application` only) |
+| `executable.contentType` | String \| null | as reported by the upload, not verified beyond the filename extension check |
+| `executable.size` | Number \| null | bytes |
+| `executable.gridFsId` | ObjectId \| null | id of the file in the `executables` GridFS bucket; never exposed to clients |
+| `executable.submittedAt` | Date \| null | |
 | `lastSyncedAt` | Date \| null | last successful/attempted GitHub sync |
 | `lastSyncStatus` | String enum \| null | `ok` \| `error` |
 | `lastSyncError` | String \| null | message from the last failed sync |
@@ -148,6 +153,21 @@ self-reported link with no external verification and no one-time-change
 limit — a student may resubmit it as often as needed
 (`projectService.submitAiChatHistoryLink`).
 
+**Executable submission (`Desktop Application`/`Mobile Application` only)
+is additional to, not a replacement for, the repository requirement** —
+these two project types still need a GitHub repository like every other
+type; the executable (`.dmg`/`.apk` respectively) is an extra required
+deliverable evaluated separately. The file itself is stored in MongoDB via
+GridFS (`server/src/config/gridfs.js`, bucket `executables`), not on local
+disk, since the deployment target has no persistent disk. Like
+`aiChatHistoryLink`, resubmission is unlimited (no `changedAt` lock) — a
+student may replace their uploaded file as often as needed before
+evaluation (`projectService.submitExecutable`). The expected extension is
+validated server-side against `project.type` (`.dmg` for Desktop, `.apk`
+for Mobile) — MIME type is recorded but not treated as authoritative, since
+browsers/OSes report it inconsistently for these file types. Max upload
+size is 50MB, enforced by `multer`.
+
 ## Commit
 
 `server/src/models/Commit.js`
@@ -199,6 +219,10 @@ A singleton document (no explicit `_id` lookup key — the app always
 | `lastSweep.synced` | Number | default 0 |
 | `lastSweep.failed` | Number | default 0 |
 | `lastSweep.forced` | Boolean | default `false`; `true` for an admin-triggered "Sync Now" (Phase 21), `false` for the automatic hourly scheduler |
+| `deadlines.majorProject` | Date \| null | submission deadline for `Major Project`, applies to every student |
+| `deadlines.minorProject1` | Date \| null | submission deadline for `Terminal Application` |
+| `deadlines.minorProject2` | Date \| null | submission deadline for `Desktop Application` |
+| `deadlines.minorProject3` | Date \| null | submission deadline for `Mobile Application` |
 
 `syncFrequency` is read by `syncScheduler.getSyncIntervalMs()` on every
 hourly sweep and written via the admin-only `PUT /api/settings` endpoint
@@ -206,6 +230,20 @@ hourly sweep and written via the admin-only `PUT /api/settings` endpoint
 `runSyncSweep()` itself every time it runs, whether from the automatic
 scheduler or `POST /api/settings/sync-now` (Phase 21) — and is never used
 to decide when the next sweep runs.
+
+**`deadlines` is one value per project type, not per individual student
+project** — a single deadline applies to every student's project of that
+type. It's informational only: the countdown badge on each project card
+reflects it, but no route rejects a late submission. Field names
+(`majorProject`, `minorProject1`, ...) are an internal-only mapping;
+`settingsService.toPublicDeadlines`/`updateDeadlines` translate to and from
+the actual `PROJECT_TYPES` string values at the API boundary, so clients
+never need to know this schema's internal naming. Written via the same
+admin-only `PUT /api/settings` endpoint as `syncFrequency` (partial —
+only project types present in the request body are touched). Read via
+`GET /api/settings/deadlines`, open to all authenticated roles (students
+included) unlike the broader `GET /api/settings`, which stays admin/teacher
+only.
 
 ## Index initialization
 

@@ -2,6 +2,7 @@ const express = require("express");
 const requireAuth = require("../middleware/auth");
 const requireRole = require("../middleware/requireRole");
 const { loadProject, requireProjectAccess, requireProjectOwner } = require("../middleware/projectAccess");
+const { uploadExecutable, handleUploadErrors } = require("../middleware/uploadExecutable");
 const projectController = require("../controllers/projectController");
 const timelineController = require("../controllers/timelineController");
 const commitController = require("../controllers/commitController");
@@ -52,6 +53,22 @@ router.post(
   loadProject,
   requireProjectOwner,
   projectController.verifyRepository
+);
+router.post(
+  "/:projectId/executable",
+  requireAuth,
+  loadProject,
+  requireProjectOwner,
+  uploadExecutable.single("file"),
+  handleUploadErrors,
+  projectController.submitExecutable
+);
+router.get(
+  "/:projectId/executable",
+  requireAuth,
+  loadProject,
+  requireProjectAccess,
+  projectController.downloadExecutable
 );
 
 module.exports = router;

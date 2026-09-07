@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { getSettings, updateSyncFrequency, syncNow } from "../api/settings";
+import { getSettings, updateSyncFrequency, syncNow, updateDeadlines } from "../api/settings";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 
@@ -9,6 +9,21 @@ const FREQUENCY_LABELS = {
   twice_per_week: "Twice per week",
   three_times_per_week: "Three times per week",
 };
+
+// Mirrors the fixed set of PROJECT_TYPES defined server-side
+// (server/src/constants/index.js) - there is no client-side shared
+// constants module, matching how FREQUENCY_LABELS above is already
+// hand-mirrored rather than fetched from the server.
+const PROJECT_TYPES = ["Major Project", "Terminal Application", "Desktop Application", "Mobile Application"];
+
+// datetime-local inputs work in the browser's local time and expect
+// "YYYY-MM-DDTHH:mm" with no timezone suffix.
+function toLocalInputValue(isoString) {
+  if (!isoString) return "";
+  const date = new Date(isoString);
+  const offsetMs = date.getTimezoneOffset() * 60 * 1000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
+}
 
 function formatLastSweep(lastSweep) {
   if (!lastSweep || !lastSweep.ranAt) {
@@ -32,6 +47,10 @@ function SettingsPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState(null);
+  const [deadlines, setDeadlines] = useState({});
+  const [savingDeadlines, setSavingDeadlines] = useState(false);
+  const [deadlinesError, setDeadlinesError] = useState(null);
+  const [deadlinesSuccess, setDeadlinesSuccess] = useState(false);
 
   useEffect(() => {
     getSettings()
@@ -39,6 +58,7 @@ function SettingsPage() {
         setAvailableFrequencies(data.availableFrequencies);
         setSelected(data.settings.syncFrequency);
         setLastSweep(data.settings.lastSweep);
+        setDeadlines(data.settings.deadlines || {});
       })
       .catch((err) => setLoadError(err.message));
   }, []);
@@ -48,6 +68,23 @@ function SettingsPage() {
   }
 
   const canEditFrequency = user?.role === "admin";
+  const canEditDeadlines = user?.role === "admin";
+
+  async function handleSaveDeadlines(event) {
+    event.preventDefault();
+    setSavingDeadlines(true);
+    setDeadlinesError(null);
+    setDeadlinesSuccess(false);
+    try {
+      const data = await updateDeadlines(deadlines);
+      setDeadlines(data.settings.deadlines);
+      setDeadlinesSuccess(true);
+    } catch (err) {
+      setDeadlinesError(err.message);
+    } finally {
+      setSavingDeadlines(false);
+    }
+  }
 
   async function handleSave(event) {
     event.preventDefault();
@@ -172,6 +209,50 @@ function SettingsPage() {
               </div>
             </>
           )}
+        </section>
+
+        <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+          <h2 className="text-sm font-semibold text-ink">Submission Deadlines</h2>
+          <p className="mt-1 text-xs text-ink-muted">
+            Applies to every student's project of each type. Leave a field blank to remove its
+            deadline. Deadlines are informational — late submissions are still accepted.
+          </p>
+
+          <form onSubmit={handleSaveDeadlines} className="mt-4 space-y-4">
+            {PROJECT_TYPES.map((type) => (
+              <div key={type}>
+                <label htmlFor={`deadline-${type}`} className="block text-sm font-medium text-ink">
+                  {type}
+                </label>
+                <input
+                  id={`deadline-${type}`}
+                  type="datetime-local"
+                  value={toLocalInputValue(deadlines[type])}
+                  disabled={!canEditDeadlines}
+                  onChange={(event) =>
+                    setDeadlines((prev) => ({
+                      ...prev,
+                      [type]: event.target.value ? new Date(event.target.value).toISOString() : null,
+                    }))
+                  }
+                  className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                />
+              </div>
+            ))}
+
+            {deadlinesError && <p className="text-sm text-danger">{deadlinesError}</p>}
+            {deadlinesSuccess && <p className="text-sm text-success">Deadlines updated successfully.</p>}
+
+            {canEditDeadlines && (
+              <button
+                type="submit"
+                disabled={savingDeadlines}
+                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+              >
+                {savingDeadlines ? "Saving..." : "Save Deadlines"}
+              </button>
+            )}
+          </form>
         </section>
       </main>
     </div>

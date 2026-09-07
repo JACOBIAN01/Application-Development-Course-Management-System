@@ -235,6 +235,8 @@ Each project dashboard should display:
 * Project status
 * GitHub repository
 * AI chat history link
+* Submitted executable (Desktop Application / Mobile Application only)
+* Submission deadline countdown, if configured for that project type
 * Last synchronization time
 * Commit count
 * Official project timeline
@@ -279,6 +281,49 @@ Unlike the GitHub repository and problem statement fields, there is no
 one-time-change restriction — a student may resubmit this link as often
 as needed. The link is not verified against any external service (no
 platform allowlist, no existence check).
+
+---
+
+## 8b. Executable Submission
+
+For the **Desktop Application** and **Mobile Application** project types
+only, students must additionally submit the built executable — a `.dmg`
+file for Desktop Application, an `.apk` file for Mobile Application. This
+is required alongside the GitHub repository, not instead of it; the
+repository continues to be evaluated through commit history like every
+other project type.
+
+The system must:
+
+* Accept only the file extension matching the project's type
+* Reject files above a configured maximum size (50MB)
+* Store the submitted file
+* Display the submitted file and allow the owning student, teachers, and
+  administrators to download it
+* Allow the student to replace it at any time
+
+Unlike the GitHub repository field, there is no one-time-change
+restriction — a student may replace their submitted executable as often
+as needed. The file is not otherwise validated (e.g. not scanned or
+executed) beyond its extension and size.
+
+---
+
+## 8c. Submission Deadlines
+
+An administrator can configure a submission deadline for each of the four
+project types (Major Project, Terminal Application, Desktop Application,
+Mobile Application). The same deadline applies to every student's project
+of that type — there is no per-student deadline.
+
+Each project's dashboard card displays a countdown against its type's
+configured deadline (e.g. "3d 4h left"), turning red as the deadline
+approaches and clearly marking the project "Overdue" once it has passed. A
+project type with no configured deadline shows no countdown.
+
+Deadlines are informational only: they communicate urgency to students,
+but the system does not reject a submission made after a deadline has
+passed.
 
 ---
 

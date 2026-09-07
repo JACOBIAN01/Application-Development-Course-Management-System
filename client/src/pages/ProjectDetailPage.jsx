@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { getProject, getProjectTimeline } from "../api/projects";
+import { getProject, getProjectTimeline, getExecutableDownloadUrl } from "../api/projects";
+import { getDeadlines } from "../api/settings";
 import AppHeader from "../components/AppHeader";
 import StatusBadge from "../components/StatusBadge";
+import DeadlineBadge from "../components/DeadlineBadge";
 import Timeline from "../components/Timeline";
 import CommitDetailModal from "../components/CommitDetailModal";
 import CampusBadge from "../components/CampusBadge";
+
+const EXECUTABLE_PROJECT_TYPES = ["Desktop Application", "Mobile Application"];
 
 function ProjectDetailPage() {
   const { projectId } = useParams();
@@ -16,6 +20,7 @@ function ProjectDetailPage() {
   const [weeks, setWeeks] = useState(null);
   const [timelineError, setTimelineError] = useState(null);
   const [selectedSha, setSelectedSha] = useState(null);
+  const [deadlines, setDeadlines] = useState({});
 
   useEffect(() => {
     getProject(projectId)
@@ -28,6 +33,13 @@ function ProjectDetailPage() {
     getProjectTimeline(projectId)
       .then((data) => setWeeks(data.weeks))
       .catch((err) => setTimelineError(err.message));
+
+    getDeadlines()
+      .then((data) => setDeadlines(data.deadlines))
+      .catch(() => {
+        // Deadlines are informational - a failure here shouldn't block the
+        // rest of the page from loading.
+      });
   }, [projectId]);
 
   return (
@@ -51,7 +63,10 @@ function ProjectDetailPage() {
           <>
             <div className="flex items-center justify-between gap-3">
               <h1 className="text-xl font-semibold text-ink">{project.type}</h1>
-              <StatusBadge status={project.status} />
+              <div className="flex items-center gap-2">
+                <DeadlineBadge deadline={deadlines[project.type]} />
+                <StatusBadge status={project.status} />
+              </div>
             </div>
 
             {student && (
@@ -121,6 +136,27 @@ function ProjectDetailPage() {
                 <p className="mt-2 text-sm text-ink-muted">No AI chat history link submitted yet.</p>
               )}
             </section>
+
+            {EXECUTABLE_PROJECT_TYPES.includes(project.type) && (
+              <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
+                <h2 className="text-sm font-semibold text-ink">Executable</h2>
+                {project.executable ? (
+                  <>
+                    <a
+                      href={getExecutableDownloadUrl(project.id)}
+                      className="mt-2 block text-sm text-accent hover:underline"
+                    >
+                      {project.executable.filename}
+                    </a>
+                    <p className="mt-1 text-xs text-ink-muted">
+                      Submitted {new Date(project.executable.submittedAt).toLocaleString()}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm text-ink-muted">No executable submitted yet.</p>
+                )}
+              </section>
+            )}
 
             <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
               <h2 className="text-sm font-semibold text-ink">Official Timeline</h2>

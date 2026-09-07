@@ -20,6 +20,17 @@ const settingsSchema = new mongoose.Schema(
       failed: { type: Number, default: 0 },
       forced: { type: Boolean, default: false },
     },
+    // Admin-configured submission deadline per project type, applying to
+    // every student's project of that type. Informational only - not
+    // enforced server-side against late submissions. Named fields (not a
+    // generic map) to match how problemStatement/repository/etc. are
+    // modeled elsewhere - the 4 project types are a closed, fixed set.
+    deadlines: {
+      majorProject: { type: Date, default: null },
+      minorProject1: { type: Date, default: null },
+      minorProject2: { type: Date, default: null },
+      minorProject3: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );

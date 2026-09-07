@@ -1,5 +1,6 @@
 const projectService = require("../services/projectService");
 const githubService = require("../services/githubService");
+const fileUploadService = require("../services/fileUploadService");
 const AppError = require("../utils/AppError");
 
 function toPublicProject(project, commitCount) {
@@ -24,6 +25,13 @@ function toPublicProject(project, commitCount) {
       : null,
     aiChatHistoryLink: project.aiChatHistoryLink?.submittedAt
       ? { url: project.aiChatHistoryLink.url, submittedAt: project.aiChatHistoryLink.submittedAt }
+      : null,
+    executable: project.executable?.submittedAt
+      ? {
+          filename: project.executable.filename,
+          size: project.executable.size,
+          submittedAt: project.executable.submittedAt,
+        }
       : null,
     lastSyncedAt: project.lastSyncedAt,
     lastSyncStatus: project.lastSyncStatus,
@@ -109,6 +117,38 @@ async function submitAiChatHistoryLink(req, res, next) {
   }
 }
 
+async function submitExecutable(req, res, next) {
+  try {
+    if (!req.file) {
+      throw new AppError("A file is required.", 400);
+    }
+
+    const { project, commitCount } = await projectService.submitExecutable(req.project, req.file);
+    res.json({ project: toPublicProject(project, commitCount) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function downloadExecutable(req, res, next) {
+  try {
+    if (!req.project.executable?.gridFsId) {
+      throw new AppError("No executable has been submitted yet.", 404);
+    }
+
+    res.set({
+      "Content-Type": req.project.executable.contentType || "application/octet-stream",
+      "Content-Disposition": `attachment; filename="${req.project.executable.filename}"`,
+    });
+
+    const stream = fileUploadService.openDownloadStream(req.project.executable.gridFsId);
+    stream.on("error", () => next(new AppError("Unable to download the file.", 500)));
+    stream.pipe(res);
+  } catch (error) {
+    next(error);
+  }
+}
+
 // Read-only check: parses and verifies a candidate repository URL against
 // GitHub without persisting anything, so the frontend can confirm
 // accessibility (and that it's public) before the student commits to
@@ -148,6 +188,8 @@ module.exports = {
   selectProblemStatement,
   submitRepository,
   submitAiChatHistoryLink,
+  submitExecutable,
+  downloadExecutable,
   verifyRepository,
   toPublicProject,
 };
