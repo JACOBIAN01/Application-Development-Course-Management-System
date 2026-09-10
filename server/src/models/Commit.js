@@ -32,6 +32,13 @@ const commitSchema = new mongoose.Schema(
     author: {
       name: { type: String, required: true },
       email: { type: String, default: null },
+      // The commit's resolved GitHub account (GitHub's `author.login`),
+      // distinct from the free-text git name/email above - null if GitHub
+      // couldn't resolve one (e.g. the commit's git email isn't linked to
+      // any GitHub account). Used at sync time to attribute a shared team
+      // repo's commits to the actual team member who authored them - see
+      // commitSyncService.syncProjectCommits's memberLookup param.
+      login: { type: String, default: null },
     },
     committedAt: { type: Date, required: true },
     url: { type: String, required: true },

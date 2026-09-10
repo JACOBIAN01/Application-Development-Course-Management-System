@@ -1,5 +1,6 @@
 const Project = require("../models/Project");
 const Settings = require("../models/Settings");
+const Team = require("../models/Team");
 const { SYNC_FREQUENCIES } = require("../constants");
 const commitSyncService = require("./commitSyncService");
 
@@ -48,7 +49,22 @@ async function runSyncSweep({ force = false } = {}) {
 
   for (const project of projects) {
     try {
-      const result = await commitSyncService.syncProjectCommits(project);
+      // A teamed project's shared repository is only ever synced here via
+      // its `primaryProject` doc (the only one that ever has
+      // repository.submittedAt set - see teamService/teamRosterService).
+      // Build the GitHub-login-to-student map from the team's members so
+      // each commit gets credited to whoever actually authored it.
+      let memberLookup;
+      if (project.team) {
+        const team = await Team.findById(project.team).select("members");
+        if (team) {
+          memberLookup = new Map(
+            team.members.filter((member) => member.githubUsername).map((member) => [member.githubUsername, member.student])
+          );
+        }
+      }
+
+      const result = await commitSyncService.syncProjectCommits(project, { memberLookup });
       synced += 1;
       console.log(`Synced project ${project._id}: ${result.synced} new commit(s)`);
     } catch (error) {

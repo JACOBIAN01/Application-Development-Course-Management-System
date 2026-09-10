@@ -48,7 +48,15 @@ async function insertNewCommits(docs) {
 // date). Confirmed live: a real project was missing 11 commits this way.
 // Fetching everything and relying purely on the SHA dedup below is the
 // only way to guarantee nothing authored-but-pushed-late is ever lost.
-async function syncProjectCommits(project) {
+//
+// `memberLookup` (optional): a `Map<githubLogin, studentId>`, passed by
+// syncScheduler for a teamed project's shared repository. GitHub's commit
+// list includes a resolved `author.login` (the actual GitHub account)
+// distinct from `commit.author` (free-text git name/email) - when it
+// matches a team member, that commit is credited to them instead of
+// always `project.student`. Omitted entirely for an individual project,
+// which is byte-identical to today's behavior.
+async function syncProjectCommits(project, { memberLookup } = {}) {
   const { owner, name } = project.repository;
 
   try {
@@ -77,14 +85,18 @@ async function syncProjectCommits(project) {
         console.error(`Failed to fetch detail for commit ${entry.sha}:`, error.message);
       }
 
+      const login = entry.author?.login || null;
+      const matchedStudentId = login ? memberLookup?.get(login) : null;
+
       docs.push({
         project: project._id,
-        student: project.student,
+        student: matchedStudentId || project.student,
         sha: entry.sha,
         message: entry.commit.message,
         author: {
           name: entry.commit.author.name,
           email: entry.commit.author.email || null,
+          login,
         },
         committedAt: new Date(entry.commit.author.date),
         url: entry.html_url,
