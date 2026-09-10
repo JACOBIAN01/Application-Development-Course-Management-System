@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import {
   getSettings,
   updateSyncFrequency,
   syncNow,
-  updateDeadlines,
+  syncTeams,
   getCampusDeadlines,
   updateCampusDeadlines,
+  getMajorProjectConfigTable,
+  updateMajorProjectConfig,
+  getMajorProjectRubric,
+  addMajorProjectRubricComponent,
+  removeMajorProjectRubricComponent,
 } from "../api/settings";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
@@ -22,6 +27,12 @@ const FREQUENCY_LABELS = {
 // constants module, matching how FREQUENCY_LABELS above is already
 // hand-mirrored rather than fetched from the server.
 const PROJECT_TYPES = ["Major Project", "Terminal Application", "Desktop Application", "Mobile Application"];
+
+const TABS = [
+  { id: "sync", label: "Commit Synchronization" },
+  { id: "deadlines", label: "Deadlines" },
+  { id: "major-project", label: "Major Project Teams" },
+];
 
 // datetime-local inputs work in the browser's local time and expect
 // "YYYY-MM-DDTHH:mm" with no timezone suffix.
@@ -45,6 +56,7 @@ function formatLastSweep(lastSweep) {
 function SettingsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [availableFrequencies, setAvailableFrequencies] = useState(null);
   const [selected, setSelected] = useState("");
   const [lastSweep, setLastSweep] = useState(null);
@@ -54,15 +66,26 @@ function SettingsPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState(null);
-  const [deadlines, setDeadlines] = useState({});
-  const [savingDeadlines, setSavingDeadlines] = useState(false);
-  const [deadlinesError, setDeadlinesError] = useState(null);
-  const [deadlinesSuccess, setDeadlinesSuccess] = useState(false);
   const [campusRows, setCampusRows] = useState(null);
   const [campusLoadError, setCampusLoadError] = useState(null);
   const [savingCampusDeadlines, setSavingCampusDeadlines] = useState(false);
   const [campusSaveError, setCampusSaveError] = useState(null);
   const [campusSaveSuccess, setCampusSaveSuccess] = useState(false);
+  const [teamConfigRows, setTeamConfigRows] = useState(null);
+  const [teamConfigLoadError, setTeamConfigLoadError] = useState(null);
+  const [savingTeamConfig, setSavingTeamConfig] = useState(false);
+  const [teamConfigSaveError, setTeamConfigSaveError] = useState(null);
+  const [teamConfigSaveSuccess, setTeamConfigSaveSuccess] = useState(false);
+  const [rubric, setRubric] = useState(null);
+  const [rubricLoadError, setRubricLoadError] = useState(null);
+  const [newRubricLabel, setNewRubricLabel] = useState("");
+  const [newRubricMaxMarks, setNewRubricMaxMarks] = useState("");
+  const [addingRubric, setAddingRubric] = useState(false);
+  const [rubricActionError, setRubricActionError] = useState(null);
+  const [removingRubricKey, setRemovingRubricKey] = useState(null);
+  const [lastTeamSync, setLastTeamSync] = useState(null);
+  const [syncingTeams, setSyncingTeams] = useState(false);
+  const [teamSyncError, setTeamSyncError] = useState(null);
 
   useEffect(() => {
     getSettings()
@@ -70,16 +93,30 @@ function SettingsPage() {
         setAvailableFrequencies(data.availableFrequencies);
         setSelected(data.settings.syncFrequency);
         setLastSweep(data.settings.lastSweep);
-        setDeadlines(data.settings.deadlines || {});
+        setLastTeamSync(data.settings.lastTeamSync);
       })
       .catch((err) => setLoadError(err.message));
     loadCampusDeadlines();
+    loadTeamConfig();
+    loadRubric();
   }, []);
 
   function loadCampusDeadlines() {
     return getCampusDeadlines()
       .then((data) => setCampusRows(data.campusDeadlines))
       .catch((err) => setCampusLoadError(err.message));
+  }
+
+  function loadTeamConfig() {
+    return getMajorProjectConfigTable()
+      .then((data) => setTeamConfigRows(data.majorProjectConfig))
+      .catch((err) => setTeamConfigLoadError(err.message));
+  }
+
+  function loadRubric() {
+    return getMajorProjectRubric()
+      .then((data) => setRubric(data.rubric))
+      .catch((err) => setRubricLoadError(err.message));
   }
 
   if (user && user.role !== "admin" && user.role !== "teacher") {
@@ -89,20 +126,18 @@ function SettingsPage() {
   const canEditFrequency = user?.role === "admin";
   const canEditDeadlines = user?.role === "admin";
 
-  async function handleSaveDeadlines(event) {
-    event.preventDefault();
-    setSavingDeadlines(true);
-    setDeadlinesError(null);
-    setDeadlinesSuccess(false);
-    try {
-      const data = await updateDeadlines(deadlines);
-      setDeadlines(data.settings.deadlines);
-      setDeadlinesSuccess(true);
-    } catch (err) {
-      setDeadlinesError(err.message);
-    } finally {
-      setSavingDeadlines(false);
-    }
+  const requestedTab = searchParams.get("tab");
+  const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : "sync";
+
+  function setActiveTab(tabId) {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("tab", tabId);
+        return next;
+      },
+      { replace: true }
+    );
   }
 
   function updateCampusRowField(campusId, type, value) {
@@ -139,6 +174,89 @@ function SettingsPage() {
       setCampusSaveSuccess(true);
     }
     setSavingCampusDeadlines(false);
+  }
+
+  function updateTeamConfigRowField(campusId, field, value) {
+    setTeamConfigRows((prev) =>
+      prev.map((row) => (row.campusId === campusId ? { ...row, [field]: value } : row))
+    );
+  }
+
+  async function handleSaveTeamConfig(event) {
+    event.preventDefault();
+    setSavingTeamConfig(true);
+    setTeamConfigSaveError(null);
+    setTeamConfigSaveSuccess(false);
+
+    const results = await Promise.allSettled(
+      teamConfigRows.map((row) =>
+        updateMajorProjectConfig(row.campusId, {
+          mode: row.mode,
+          teamSize: row.teamSize,
+          minTeamSize: row.minTeamSize,
+          maxTeamSize: row.maxTeamSize,
+        })
+      )
+    );
+    const failures = results
+      .map((result, index) => ({ result, row: teamConfigRows[index] }))
+      .filter(({ result }) => result.status === "rejected");
+
+    await loadTeamConfig();
+
+    if (failures.length > 0) {
+      setTeamConfigSaveError(
+        `Failed to save: ${failures.map(({ row, result }) => `${row.campusName} (${result.reason.message})`).join(", ")}`
+      );
+    } else {
+      setTeamConfigSaveSuccess(true);
+    }
+    setSavingTeamConfig(false);
+  }
+
+  async function handleAddRubricComponent(event) {
+    event.preventDefault();
+    setAddingRubric(true);
+    setRubricActionError(null);
+    try {
+      await addMajorProjectRubricComponent({
+        label: newRubricLabel.trim(),
+        maxMarks: newRubricMaxMarks === "" ? null : Number(newRubricMaxMarks),
+      });
+      setNewRubricLabel("");
+      setNewRubricMaxMarks("");
+      await loadRubric();
+    } catch (err) {
+      setRubricActionError(err.message);
+    } finally {
+      setAddingRubric(false);
+    }
+  }
+
+  async function handleRemoveRubricComponent(key) {
+    setRemovingRubricKey(key);
+    setRubricActionError(null);
+    try {
+      await removeMajorProjectRubricComponent(key);
+      await loadRubric();
+    } catch (err) {
+      setRubricActionError(err.message);
+    } finally {
+      setRemovingRubricKey(null);
+    }
+  }
+
+  async function handleSyncTeams() {
+    setSyncingTeams(true);
+    setTeamSyncError(null);
+    try {
+      const data = await syncTeams();
+      setLastTeamSync(data.summary);
+    } catch (err) {
+      setTeamSyncError(err.message);
+    } finally {
+      setSyncingTeams(false);
+    }
   }
 
   async function handleSave(event) {
@@ -182,11 +300,26 @@ function SettingsPage() {
       <main className="mx-auto max-w-5xl px-6 py-8">
         <h1 className="text-lg font-semibold text-ink">Config</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Platform-wide configuration: commit synchronization and project submission deadlines.
+          Platform-wide configuration: commit synchronization, project submission deadlines, and
+          Major Project mode.
         </p>
 
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <section className="rounded-md border border-surface-border bg-white p-5">
+        <div className="mt-6 flex flex-wrap gap-1 rounded border border-surface-border p-0.5 text-xs">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex-1 rounded px-3 py-1.5 font-medium transition-colors ${
+                activeTab === tab.id ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === "sync" && (
+          <section className="mt-6 max-w-xl rounded-md border border-surface-border bg-white p-5">
             <h2 className="text-sm font-semibold text-ink">Commit Synchronization</h2>
             {loadError && (
               <p className="mt-2 text-sm text-danger">Unable to load settings. Please try again.</p>
@@ -267,135 +400,350 @@ function SettingsPage() {
               </>
             )}
           </section>
+        )}
 
-          <section className="rounded-md border border-surface-border bg-white p-5">
-            <h2 className="text-sm font-semibold text-ink">Default Submission Deadlines</h2>
+        {activeTab === "deadlines" && (
+          <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+            <h2 className="text-sm font-semibold text-ink">Per-Campus Deadlines</h2>
             <p className="mt-1 text-xs text-ink-muted">
-              Applies to campus-less students and any campus without its own override in the table
-              below. Leave a field blank to remove the default entirely. Deadlines are
-              informational — late submissions are still accepted.
+              Submission deadlines are set per campus. Leave a cell blank for that project type to
+              show no deadline for that campus.
             </p>
 
-            <form onSubmit={handleSaveDeadlines} className="mt-4 space-y-4">
-              {PROJECT_TYPES.map((type) => (
-                <div key={type}>
-                  <label htmlFor={`deadline-${type}`} className="block text-sm font-medium text-ink">
-                    {type}
-                  </label>
-                  <input
-                    id={`deadline-${type}`}
-                    type="datetime-local"
-                    value={toLocalInputValue(deadlines[type])}
-                    disabled={!canEditDeadlines}
-                    onChange={(event) =>
-                      setDeadlines((prev) => ({
-                        ...prev,
-                        [type]: event.target.value ? new Date(event.target.value).toISOString() : null,
-                      }))
-                    }
-                    className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
-                  />
-                </div>
-              ))}
+            {campusLoadError && (
+              <p className="mt-3 text-sm text-danger">Unable to load campus deadlines. Please try again.</p>
+            )}
+            {!campusLoadError && !campusRows && (
+              <p className="mt-3 text-sm text-ink-muted">Loading campus deadlines...</p>
+            )}
+            {campusRows && campusRows.length === 0 && (
+              <p className="mt-3 text-sm text-ink-muted">No campuses configured yet.</p>
+            )}
 
-              {deadlinesError && <p className="text-sm text-danger">{deadlinesError}</p>}
-              {deadlinesSuccess && <p className="text-sm text-success">Deadlines updated successfully.</p>}
-
-              {canEditDeadlines && (
-                <button
-                  type="submit"
-                  disabled={savingDeadlines}
-                  className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
-                >
-                  {savingDeadlines ? "Saving..." : "Save Deadlines"}
-                </button>
-              )}
-            </form>
-          </section>
-        </div>
-
-        <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-          <h2 className="text-sm font-semibold text-ink">Per-Campus Deadlines</h2>
-          <p className="mt-1 text-xs text-ink-muted">
-            Overrides the default deadlines above for a specific campus. Leave a cell blank to fall
-            back to that project type's default deadline — not to clear the deadline entirely.
-          </p>
-
-          {campusLoadError && (
-            <p className="mt-3 text-sm text-danger">Unable to load campus deadlines. Please try again.</p>
-          )}
-          {!campusLoadError && !campusRows && (
-            <p className="mt-3 text-sm text-ink-muted">Loading campus deadlines...</p>
-          )}
-          {campusRows && campusRows.length === 0 && (
-            <p className="mt-3 text-sm text-ink-muted">No campuses configured yet.</p>
-          )}
-
-          {campusRows && campusRows.length > 0 && (
-            <form onSubmit={handleSaveCampusDeadlines} className="mt-4">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                      <th className="py-2 pr-3">Campus</th>
-                      {PROJECT_TYPES.map((type) => (
-                        <th key={type} className="py-2 px-3 font-semibold">
-                          {type}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {campusRows.map((row) => (
-                      <tr key={row.campusId} className="border-b border-surface-border last:border-0">
-                        <td className="py-2 pr-3 align-top">
-                          <span className="font-medium text-ink">{row.campusName}</span>
-                          {!row.isActive && (
-                            <span className="ml-2 inline-flex items-center rounded border border-surface-border bg-surface-light px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted">
-                              Inactive
-                            </span>
-                          )}
-                        </td>
+            {campusRows && campusRows.length > 0 && (
+              <form onSubmit={handleSaveCampusDeadlines} className="mt-4">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[720px] border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                        <th className="py-2 pr-3">Campus</th>
                         {PROJECT_TYPES.map((type) => (
-                          <td key={type} className="py-2 px-3 align-top">
-                            <input
-                              type="datetime-local"
-                              value={toLocalInputValue(row.deadlines[type])}
-                              disabled={!canEditDeadlines}
-                              onChange={(event) =>
-                                updateCampusRowField(
-                                  row.campusId,
-                                  type,
-                                  event.target.value ? new Date(event.target.value).toISOString() : null
-                                )
-                              }
-                              className="w-full rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
-                            />
-                          </td>
+                          <th key={type} className="py-2 px-3 font-semibold">
+                            {type}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {campusRows.map((row) => (
+                        <tr key={row.campusId} className="border-b border-surface-border last:border-0">
+                          <td className="py-2 pr-3 align-top">
+                            <span className="font-medium text-ink">{row.campusName}</span>
+                            {!row.isActive && (
+                              <span className="ml-2 inline-flex items-center rounded border border-surface-border bg-surface-light px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted">
+                                Inactive
+                              </span>
+                            )}
+                          </td>
+                          {PROJECT_TYPES.map((type) => (
+                            <td key={type} className="py-2 px-3 align-top">
+                              <input
+                                type="datetime-local"
+                                value={toLocalInputValue(row.deadlines[type])}
+                                disabled={!canEditDeadlines}
+                                onChange={(event) =>
+                                  updateCampusRowField(
+                                    row.campusId,
+                                    type,
+                                    event.target.value ? new Date(event.target.value).toISOString() : null
+                                  )
+                                }
+                                className="w-full rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                              />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
-              {campusSaveError && <p className="mt-3 text-sm text-danger">{campusSaveError}</p>}
-              {campusSaveSuccess && (
-                <p className="mt-3 text-sm text-success">Campus deadlines updated successfully.</p>
+                {campusSaveError && <p className="mt-3 text-sm text-danger">{campusSaveError}</p>}
+                {campusSaveSuccess && (
+                  <p className="mt-3 text-sm text-success">Campus deadlines updated successfully.</p>
+                )}
+
+                {canEditDeadlines && (
+                  <button
+                    type="submit"
+                    disabled={savingCampusDeadlines}
+                    className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                  >
+                    {savingCampusDeadlines ? "Saving..." : "Save All"}
+                  </button>
+                )}
+              </form>
+            )}
+          </section>
+        )}
+
+        {activeTab === "major-project" && (
+          <>
+            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+              <h2 className="text-sm font-semibold text-ink">Major Project Mode</h2>
+              <p className="mt-1 text-xs text-ink-muted">
+                Whether Major Project is submitted individually or as a staff-formed team, per
+                campus. Leave Mode blank to use the Individual default. Team Size is the actual
+                number of members a team is formed with (defaults to 3, and can't exceed 3 - the
+                Group Project MasterSheet has 3 member columns). Min/Max are simple bounds you can
+                set alongside it. Team membership itself is never set here - see "Sync Teams"
+                below.
+              </p>
+
+              {teamConfigLoadError && (
+                <p className="mt-3 text-sm text-danger">
+                  Unable to load Major Project configuration. Please try again.
+                </p>
               )}
+              {!teamConfigLoadError && !teamConfigRows && (
+                <p className="mt-3 text-sm text-ink-muted">Loading Major Project configuration...</p>
+              )}
+              {teamConfigRows && teamConfigRows.length === 0 && (
+                <p className="mt-3 text-sm text-ink-muted">No campuses configured yet.</p>
+              )}
+
+              {teamConfigRows && teamConfigRows.length > 0 && (
+                <form onSubmit={handleSaveTeamConfig} className="mt-4">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[640px] border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                          <th className="py-2 pr-3">Campus</th>
+                          <th className="py-2 px-3 font-semibold">Mode</th>
+                          <th className="py-2 px-3 font-semibold">Team Size</th>
+                          <th className="py-2 px-3 font-semibold">Min</th>
+                          <th className="py-2 px-3 font-semibold">Max</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {teamConfigRows.map((row) => (
+                          <tr key={row.campusId} className="border-b border-surface-border last:border-0">
+                            <td className="py-2 pr-3 align-top">
+                              <span className="font-medium text-ink">{row.campusName}</span>
+                              {!row.isActive && (
+                                <span className="ml-2 inline-flex items-center rounded border border-surface-border bg-surface-light px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted">
+                                  Inactive
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 px-3 align-top">
+                              <select
+                                value={row.mode ?? ""}
+                                disabled={!canEditDeadlines}
+                                onChange={(event) =>
+                                  updateTeamConfigRowField(row.campusId, "mode", event.target.value || null)
+                                }
+                                className="w-full rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                              >
+                                <option value="">Default (Individual)</option>
+                                <option value="individual">Individual</option>
+                                <option value="group">Group</option>
+                              </select>
+                            </td>
+                            <td className="py-2 px-3 align-top">
+                              <input
+                                type="number"
+                                min={1}
+                                max={3}
+                                value={row.teamSize ?? ""}
+                                disabled={!canEditDeadlines}
+                                onChange={(event) =>
+                                  updateTeamConfigRowField(
+                                    row.campusId,
+                                    "teamSize",
+                                    event.target.value ? Number(event.target.value) : null
+                                  )
+                                }
+                                placeholder="3"
+                                className="w-20 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                              />
+                            </td>
+                            <td className="py-2 px-3 align-top">
+                              <input
+                                type="number"
+                                min={1}
+                                max={3}
+                                value={row.minTeamSize ?? ""}
+                                disabled={!canEditDeadlines}
+                                onChange={(event) =>
+                                  updateTeamConfigRowField(
+                                    row.campusId,
+                                    "minTeamSize",
+                                    event.target.value ? Number(event.target.value) : null
+                                  )
+                                }
+                                className="w-20 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                              />
+                            </td>
+                            <td className="py-2 px-3 align-top">
+                              <input
+                                type="number"
+                                min={1}
+                                max={3}
+                                value={row.maxTeamSize ?? ""}
+                                disabled={!canEditDeadlines}
+                                onChange={(event) =>
+                                  updateTeamConfigRowField(
+                                    row.campusId,
+                                    "maxTeamSize",
+                                    event.target.value ? Number(event.target.value) : null
+                                  )
+                                }
+                                className="w-20 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {teamConfigSaveError && <p className="mt-3 text-sm text-danger">{teamConfigSaveError}</p>}
+                  {teamConfigSaveSuccess && (
+                    <p className="mt-3 text-sm text-success">Major Project configuration updated successfully.</p>
+                  )}
+
+                  {canEditDeadlines && (
+                    <button
+                      type="submit"
+                      disabled={savingTeamConfig}
+                      className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                    >
+                      {savingTeamConfig ? "Saving..." : "Save All"}
+                    </button>
+                  )}
+                </form>
+              )}
+            </section>
+
+            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+              <h2 className="text-sm font-semibold text-ink">Sync Teams from Sheet</h2>
+              <p className="mt-1 text-xs text-ink-muted">
+                Team membership, GitHub-account corrections, and marks are pulled from the Group
+                Project MasterSheet on demand - run this after updating the sheet. Manual only, no
+                automatic polling.
+              </p>
+
+              <p className="mt-3 text-xs text-ink-muted">
+                {lastTeamSync?.ranAt
+                  ? `Last run ${new Date(lastTeamSync.ranAt).toLocaleString()} · ${lastTeamSync.rowsProcessed} row(s) processed, ${lastTeamSync.teamsCreated} created, ${lastTeamSync.teamsUpdated} updated${lastTeamSync.errors?.length ? `, ${lastTeamSync.errors.length} error(s)` : ""}.`
+                  : "Never run yet."}
+              </p>
+
+              {lastTeamSync?.errors?.length > 0 && (
+                <ul className="mt-2 space-y-1 rounded border border-danger/30 bg-danger/5 p-3 text-xs text-danger">
+                  {lastTeamSync.errors.map((rowError) => (
+                    <li key={`${rowError.row}-${rowError.groupName}`}>
+                      Row {rowError.row} ({rowError.groupName}): {rowError.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {teamSyncError && <p className="mt-3 text-sm text-danger">{teamSyncError}</p>}
 
               {canEditDeadlines && (
                 <button
-                  type="submit"
-                  disabled={savingCampusDeadlines}
-                  className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                  type="button"
+                  onClick={handleSyncTeams}
+                  disabled={syncingTeams}
+                  className="mt-3 rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {savingCampusDeadlines ? "Saving..." : "Save All"}
+                  {syncingTeams ? "Syncing..." : "Sync Teams"}
                 </button>
               )}
-            </form>
-          )}
-        </section>
+            </section>
+
+            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+              <h2 className="text-sm font-semibold text-ink">Major Project Rubric</h2>
+              <p className="mt-1 text-xs text-ink-muted">
+                Marking components for a team's Major Project. Adding or removing a component
+                inserts or deletes the matching column in the Group Project MasterSheet.
+              </p>
+
+              {rubricLoadError && (
+                <p className="mt-3 text-sm text-danger">Unable to load the rubric. Please try again.</p>
+              )}
+              {!rubricLoadError && !rubric && <p className="mt-3 text-sm text-ink-muted">Loading rubric...</p>}
+              {rubric && rubric.length === 0 && (
+                <p className="mt-3 text-sm text-ink-muted">No rubric components configured yet.</p>
+              )}
+
+              {rubric && rubric.length > 0 && (
+                <ul className="mt-3 divide-y divide-surface-border rounded border border-surface-border">
+                  {rubric.map((component) => (
+                    <li key={component.key} className="flex items-center justify-between gap-3 p-3 text-sm">
+                      <span className="text-ink">
+                        {component.label}
+                        {component.maxMarks !== null && (
+                          <span className="text-ink-muted"> (out of {component.maxMarks})</span>
+                        )}
+                      </span>
+                      {canEditDeadlines && (
+                        <button
+                          onClick={() => handleRemoveRubricComponent(component.key)}
+                          disabled={removingRubricKey === component.key}
+                          className="shrink-0 text-xs font-medium text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {removingRubricKey === component.key ? "Removing..." : "Remove"}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {rubricActionError && <p className="mt-3 text-sm text-danger">{rubricActionError}</p>}
+
+              {canEditDeadlines && (
+                <form onSubmit={handleAddRubricComponent} className="mt-4 flex flex-wrap items-end gap-3">
+                  <div>
+                    <label htmlFor="rubric-label" className="block text-xs font-medium text-ink">
+                      Component label
+                    </label>
+                    <input
+                      id="rubric-label"
+                      type="text"
+                      required
+                      value={newRubricLabel}
+                      onChange={(event) => setNewRubricLabel(event.target.value)}
+                      className="mt-1 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="rubric-max" className="block text-xs font-medium text-ink">
+                      Max marks
+                    </label>
+                    <input
+                      id="rubric-max"
+                      type="number"
+                      value={newRubricMaxMarks}
+                      onChange={(event) => setNewRubricMaxMarks(event.target.value)}
+                      className="mt-1 w-24 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={addingRubric || !newRubricLabel.trim()}
+                    className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {addingRubric ? "Adding..." : "Add Component"}
+                  </button>
+                </form>
+              )}
+            </section>
+          </>
+        )}
       </main>
     </div>
   );

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import StatusBadge from "./StatusBadge";
 import DeadlineBadge from "./DeadlineBadge";
@@ -9,6 +10,63 @@ const EXECUTABLE_EXTENSION_BY_TYPE = {
   "Mobile Application": ".apk",
 };
 
+// Inline "Add/Change your GitHub account" control for the viewer's own row
+// in the team member list - kept local to this file since it's only ever
+// used here, and used to attribute the shared repo's commits back to the
+// right person (see teamService.updateMyGithubUsername).
+function GithubAccountField({ member, onSave }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(member.githubUsername || "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(value.trim());
+      setEditing(false);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!editing) {
+    return (
+      <button
+        onClick={() => setEditing(true)}
+        className="shrink-0 text-xs font-medium text-accent hover:underline"
+      >
+        {member.githubUsername ? `@${member.githubUsername} · Change` : "Add your GitHub account"}
+      </button>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex shrink-0 items-center gap-1">
+      <input
+        type="text"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        placeholder="GitHub username"
+        autoFocus
+        className="w-32 rounded border border-surface-border px-1.5 py-0.5 text-xs text-ink focus:border-accent focus:outline-none"
+      />
+      <button
+        type="submit"
+        disabled={saving || !value.trim()}
+        className="text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-ink-muted"
+      >
+        {saving ? "Saving..." : "Save"}
+      </button>
+      {error && <span className="text-xs text-danger">{error}</span>}
+    </form>
+  );
+}
+
 function ProjectCard({
   project,
   onSelectProblemStatement,
@@ -18,7 +76,12 @@ function ProjectCard({
   onSubmitExecutable,
   deadline,
   adminActions,
+  majorProjectMode,
+  currentUserId,
+  onUpdateGithubUsername,
+  onSubmitTeamRepository,
 }) {
+  const isTeamProject = project.type === "Major Project" && majorProjectMode === "group";
   return (
     <div className="flex h-full flex-col rounded border border-surface-border bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -61,37 +124,71 @@ function ProjectCard({
           </p>
         )}
 
-        <div className="mt-2">
-          {project.repository ? (
-            <div className="flex items-start justify-between gap-2">
-              <a
-                href={project.repository.url}
-                target="_blank"
-                rel="noreferrer"
-                className="block truncate text-sm text-accent hover:underline"
-              >
-                {project.repository.url.replace("https://github.com/", "")}
-              </a>
-              {project.repository.canChange && onSubmitRepository && (
-                <button
-                  onClick={() => onSubmitRepository(project)}
-                  className="shrink-0 text-xs font-medium text-accent hover:underline"
+        {isTeamProject && (
+          <div className="mt-2">
+            {project.team ? (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Team</p>
+                <ul className="mt-1 space-y-1">
+                  {project.team.members.map((member) => (
+                    <li key={member.id} className="flex items-center justify-between gap-2 text-xs text-ink-muted">
+                      <span>
+                        {member.name}
+                        {member.id === currentUserId && " (You)"}
+                      </span>
+                      {member.id === currentUserId && onUpdateGithubUsername ? (
+                        <GithubAccountField
+                          member={member}
+                          onSave={(username) => onUpdateGithubUsername(project, username)}
+                        />
+                      ) : (
+                        <span>{member.githubUsername ? `@${member.githubUsername}` : "No GitHub account yet"}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-sm text-ink-muted">Team not yet assigned</p>
+            )}
+          </div>
+        )}
+
+        {(!isTeamProject || project.team) && (
+          <div className="mt-2">
+            {project.repository ? (
+              <div className="flex items-start justify-between gap-2">
+                <a
+                  href={project.repository.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block truncate text-sm text-accent hover:underline"
                 >
-                  Change
-                </button>
-              )}
-            </div>
-          ) : onSubmitRepository ? (
-            <button
-              onClick={() => onSubmitRepository(project)}
-              className="inline-block rounded border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
-            >
-              Submit Repository
-            </button>
-          ) : (
-            <p className="text-sm text-ink-muted">No repository submitted yet</p>
-          )}
-        </div>
+                  {project.repository.url.replace("https://github.com/", "")}
+                </a>
+                {project.repository.canChange && (isTeamProject ? onSubmitTeamRepository : onSubmitRepository) && (
+                  <button
+                    onClick={() =>
+                      isTeamProject ? onSubmitTeamRepository(project) : onSubmitRepository(project)
+                    }
+                    className="shrink-0 text-xs font-medium text-accent hover:underline"
+                  >
+                    Change
+                  </button>
+                )}
+              </div>
+            ) : (isTeamProject ? onSubmitTeamRepository : onSubmitRepository) ? (
+              <button
+                onClick={() => (isTeamProject ? onSubmitTeamRepository(project) : onSubmitRepository(project))}
+                className="inline-block rounded border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+              >
+                Submit Repository
+              </button>
+            ) : (
+              <p className="text-sm text-ink-muted">No repository submitted yet</p>
+            )}
+          </div>
+        )}
 
         <div className="mt-2">
           {project.aiChatHistoryLink ? (

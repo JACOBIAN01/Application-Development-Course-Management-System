@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listProjects } from "../api/projects";
-import { getDeadlines } from "../api/settings";
+import { getDeadlines, getMajorProjectConfig } from "../api/settings";
+import { updateMyGithubUsername } from "../api/teams";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import ProjectCard from "../components/ProjectCard";
 import ProblemStatementModal from "../components/ProblemStatementModal";
 import RepositoryModal from "../components/RepositoryModal";
+import TeamRepositoryModal from "../components/TeamRepositoryModal";
 import AiChatHistoryLinkModal from "../components/AiChatHistoryLinkModal";
 import ExecutableUploadModal from "../components/ExecutableUploadModal";
 
@@ -20,16 +22,28 @@ function DashboardPage() {
   const [submittingRepoProject, setSubmittingRepoProject] = useState(null);
   const [submittingAiChatLinkProject, setSubmittingAiChatLinkProject] = useState(null);
   const [submittingExecutableProject, setSubmittingExecutableProject] = useState(null);
+  const [majorProjectMode, setMajorProjectMode] = useState(null);
+  const [submittingTeamRepoProject, setSubmittingTeamRepoProject] = useState(null);
 
-  useEffect(() => {
-    listProjects()
+  function refreshProjects() {
+    return listProjects()
       .then((data) => setProjects(data.projects))
       .catch((err) => setError(err.message));
+  }
+
+  useEffect(() => {
+    refreshProjects();
     getDeadlines()
       .then((data) => setDeadlines(data.deadlines))
       .catch(() => {
         // Deadlines are informational - a failure here shouldn't block the
         // rest of the dashboard from loading.
+      });
+    getMajorProjectConfig()
+      .then((data) => setMajorProjectMode(data.config.mode))
+      .catch(() => {
+        // Falling back to null (no team UI shown) is safe - Individual
+        // mode is the default everywhere.
       });
   }, []);
 
@@ -55,6 +69,16 @@ function DashboardPage() {
   function handleExecutableSubmitted(updatedProject) {
     updateProject(updatedProject);
     setSubmittingExecutableProject(null);
+  }
+
+  function handleTeamRepositorySubmitted() {
+    setSubmittingTeamRepoProject(null);
+    refreshProjects();
+  }
+
+  async function handleUpdateGithubUsername(project, username) {
+    await updateMyGithubUsername(project.team.id, username);
+    await refreshProjects();
   }
 
   return (
@@ -100,6 +124,10 @@ function DashboardPage() {
                 onSubmitAiChatHistoryLink={setSubmittingAiChatLinkProject}
                 onSubmitExecutable={setSubmittingExecutableProject}
                 deadline={deadlines[project.type]}
+                majorProjectMode={majorProjectMode}
+                currentUserId={user?.id}
+                onUpdateGithubUsername={handleUpdateGithubUsername}
+                onSubmitTeamRepository={setSubmittingTeamRepoProject}
               />
             ))}
           </div>
@@ -119,6 +147,15 @@ function DashboardPage() {
           project={submittingRepoProject}
           onClose={() => setSubmittingRepoProject(null)}
           onSubmitted={handleRepositorySubmitted}
+        />
+      )}
+
+      {submittingTeamRepoProject && (
+        <TeamRepositoryModal
+          team={submittingTeamRepoProject.team}
+          repository={submittingTeamRepoProject.repository}
+          onClose={() => setSubmittingTeamRepoProject(null)}
+          onSubmitted={handleTeamRepositorySubmitted}
         />
       )}
 
