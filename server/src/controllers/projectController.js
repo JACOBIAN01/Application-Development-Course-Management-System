@@ -1,13 +1,22 @@
 const projectService = require("../services/projectService");
+const teamService = require("../services/teamService");
 const githubService = require("../services/githubService");
 const fileUploadService = require("../services/fileUploadService");
 const AppError = require("../utils/AppError");
 
-function toPublicProject(project, commitCount) {
+// `displaySource` defaults to `project` itself, and `team` defaults to
+// null, so every existing caller (Minor Projects, Individual-mode Major
+// Projects) gets byte-identical output to before. Only a teamed Major
+// Project passes a non-default `displaySource`/`team` (see
+// teamService.resolveDisplayContext) - the repository/status/sync fields
+// below then reflect the team's shared state (which, for the non-primary
+// member, lives on their teammate's own Project doc) while `id`/`type`
+// always stay this project's own.
+function toPublicProject(project, commitCount, { displaySource = project, team = null } = {}) {
   return {
     id: project._id,
     type: project.type,
-    status: project.status,
+    status: displaySource.status,
     problemStatement: project.problemStatement?.selectedAt
       ? {
           title: project.problemStatement.title,
@@ -16,11 +25,11 @@ function toPublicProject(project, commitCount) {
           canChange: !project.problemStatement.changedAt,
         }
       : null,
-    repository: project.repository?.submittedAt
+    repository: displaySource.repository?.submittedAt
       ? {
-          url: project.repository.url,
-          submittedAt: project.repository.submittedAt,
-          canChange: !project.repository.changedAt,
+          url: displaySource.repository.url,
+          submittedAt: displaySource.repository.submittedAt,
+          canChange: !displaySource.repository.changedAt,
         }
       : null,
     aiChatHistoryLink: project.aiChatHistoryLink?.submittedAt
@@ -33,11 +42,30 @@ function toPublicProject(project, commitCount) {
           submittedAt: project.executable.submittedAt,
         }
       : null,
-    lastSyncedAt: project.lastSyncedAt,
-    lastSyncStatus: project.lastSyncStatus,
-    lastSyncError: project.lastSyncStatus === "error" ? project.lastSyncError : null,
+    lastSyncedAt: displaySource.lastSyncedAt,
+    lastSyncStatus: displaySource.lastSyncStatus,
+    lastSyncError: displaySource.lastSyncStatus === "error" ? displaySource.lastSyncError : null,
     commitCount,
+    team: team
+      ? {
+          id: team._id,
+          members: team.members.map((entry) => ({
+            id: entry.student._id,
+            name: entry.student.name,
+            email: entry.student.email,
+            githubUsername: entry.githubUsername || null,
+          })),
+        }
+      : null,
   };
+}
+
+async function toPublicProjectWithTeamContext(project, commitCount) {
+  const { displaySource, commitCount: effectiveCommitCount, team } = await teamService.resolveDisplayContext(
+    project,
+    commitCount
+  );
+  return toPublicProject(project, effectiveCommitCount, { displaySource, team });
 }
 
 function toPublicStudent(student) {
@@ -53,9 +81,10 @@ function toPublicStudent(student) {
 async function listMyProjects(req, res, next) {
   try {
     const results = await projectService.listStudentProjects(req.user._id);
-    res.json({
-      projects: results.map(({ project, commitCount }) => toPublicProject(project, commitCount)),
-    });
+    const projects = await Promise.all(
+      results.map(({ project, commitCount }) => toPublicProjectWithTeamContext(project, commitCount))
+    );
+    res.json({ projects });
   } catch (error) {
     next(error);
   }
@@ -65,7 +94,8 @@ async function getProject(req, res, next) {
   try {
     const { project, commitCount } = await projectService.recalculateStatus(req.project);
     await project.populate({ path: "student", select: "name email urn campus", populate: { path: "campus", select: "name" } });
-    res.json({ project: toPublicProject(project, commitCount), student: toPublicStudent(project.student) });
+    const publicProject = await toPublicProjectWithTeamContext(project, commitCount);
+    res.json({ project: publicProject, student: toPublicStudent(project.student) });
   } catch (error) {
     next(error);
   }
@@ -91,6 +121,10 @@ async function selectProblemStatement(req, res, next) {
 
 async function submitRepository(req, res, next) {
   try {
+    if (req.project.team) {
+      throw new AppError("This is a team project. Submit the repository from your team page instead.", 409);
+    }
+
     const { url } = req.body;
     if (!url || typeof url !== "string") {
       throw new AppError("A repository URL is required.", 400);
@@ -160,23 +194,8 @@ async function verifyRepository(req, res, next) {
       throw new AppError("A repository URL is required.", 400);
     }
 
-    const { owner, name, url: canonicalUrl } = githubService.parseRepositoryUrl(url);
-    const repo = await githubService.verifyRepository(owner, name);
-
-    if (repo.private) {
-      throw new AppError("This repository is private. It must be public.", 400);
-    }
-
-    res.json({
-      repository: {
-        url: canonicalUrl,
-        owner,
-        name,
-        fullName: repo.full_name,
-        description: repo.description || null,
-        defaultBranch: repo.default_branch || null,
-      },
-    });
+    const repository = await githubService.verifyRepositoryUrl(url);
+    res.json({ repository });
   } catch (error) {
     next(error);
   }
@@ -192,4 +211,5 @@ module.exports = {
   downloadExecutable,
   verifyRepository,
   toPublicProject,
+  toPublicProjectWithTeamContext,
 };

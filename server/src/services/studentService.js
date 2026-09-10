@@ -1,13 +1,15 @@
 const User = require("../models/User");
 const Project = require("../models/Project");
 const Commit = require("../models/Commit");
+const Team = require("../models/Team");
 const AppError = require("../utils/AppError");
-const { ROLES } = require("../constants");
+const { ROLES, TEAM_STATUSES } = require("../constants");
 const { generateRandomPassword, hashPassword } = require("../utils/password");
 const problemStatementService = require("./problemStatementService");
 const marksPortalService = require("./marksPortalService");
 const vivaService = require("./vivaService");
 const campusService = require("./campusService");
+const teamService = require("./teamService");
 
 // Admin-only cleanup (Phase 25): hard-deletes a student account and
 // everything under it. No soft-delete/undo - deliberately, since the
@@ -20,6 +22,16 @@ async function removeStudent(studentId) {
   const student = await User.findOne({ _id: studentId, role: ROLES.STUDENT });
   if (!student) {
     throw new AppError("Student not found.", 404);
+  }
+
+  // A teamed Major Project's real repository/commits may live on a
+  // *different* member's Project doc (see teamService) - dissolve first
+  // so that data is migrated to a remaining teammate before anything is
+  // deleted, rather than being wiped out as a side effect of removing
+  // this student.
+  const activeTeam = await Team.findOne({ "members.student": studentId, status: TEAM_STATUSES.ACTIVE });
+  if (activeTeam) {
+    await teamService.dissolveTeam(activeTeam, { removedStudentId: studentId, reason: "student-removed" });
   }
 
   const projects = await Project.find({ student: studentId });

@@ -3,7 +3,10 @@ const User = require("../models/User");
 const Project = require("../models/Project");
 const projectService = require("../services/projectService");
 const studentService = require("../services/studentService");
-const { toPublicProject } = require("./projectController");
+const teamService = require("../services/teamService");
+const Team = require("../models/Team");
+const { TEAM_STATUSES } = require("../constants");
+const { toPublicProject, toPublicProjectWithTeamContext } = require("./projectController");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
 
@@ -42,11 +45,11 @@ async function getStudentProjects(req, res, next) {
     }
 
     const results = await projectService.listStudentProjects(studentId);
+    const projects = await Promise.all(
+      results.map(({ project, commitCount }) => toPublicProjectWithTeamContext(project, commitCount))
+    );
 
-    res.json({
-      student: toPublicStudent(student),
-      projects: results.map(({ project, commitCount }) => toPublicProject(project, commitCount)),
-    });
+    res.json({ student: toPublicStudent(student), projects });
   } catch (error) {
     next(error);
   }
@@ -74,13 +77,39 @@ async function loadStudentProject(studentId, projectId) {
   return { student, project };
 }
 
+// Both cleanup actions below operate on the student's own Project doc, but
+// a teamed Major Project's real repository/commits live on the team's
+// primaryProject instead (see teamService). Resolves the active Team for
+// `project`, if any, so callers can redirect to the team-aware path rather
+// than silently touching a project field that was never actually in use.
+async function loadActiveTeam(project) {
+  if (!project.team) {
+    return null;
+  }
+  const team = await Team.findById(project.team);
+  return team && team.status === TEAM_STATUSES.ACTIVE ? team : null;
+}
+
 async function clearProjectRepository(req, res, next) {
   try {
     const { studentId, projectId } = req.params;
     const { student, project } = await loadStudentProject(studentId, projectId);
 
-    const { project: updatedProject, commitCount } = await projectService.clearRepository(project, student);
-    res.json({ project: toPublicProject(updatedProject, commitCount) });
+    const team = await loadActiveTeam(project);
+    if (team) {
+      await teamService.clearTeamRepository(team);
+    } else {
+      await projectService.clearRepository(project, student);
+    }
+
+    // Re-fetch rather than reuse the in-memory `project`/`updatedProject`:
+    // for a teamed project, clearTeamRepository just wrote to a different
+    // document instance (the team's primaryProject), so this document's
+    // own in-memory copy is stale.
+    const freshProject = await Project.findById(projectId);
+    const { commitCount } = await projectService.recalculateStatus(freshProject);
+    const publicProject = await toPublicProjectWithTeamContext(freshProject, commitCount);
+    res.json({ project: publicProject });
   } catch (error) {
     next(error);
   }
@@ -91,7 +120,21 @@ async function resetProject(req, res, next) {
     const { studentId, projectId } = req.params;
     const { student, project } = await loadStudentProject(studentId, projectId);
 
-    const { project: updatedProject, commitCount } = await projectService.resetProject(project, student);
+    // Resetting one teamed student's project slot means they're leaving
+    // the team, not that the team's evaluation evidence should vanish -
+    // dissolve first (migrating the repository/commits to the remaining
+    // teammate) so the reset below only ever wipes this now-standalone
+    // project. Re-fetches afterward since dissolveTeam wrote `team: null`
+    // via a separate document instance - the in-memory `project` here is
+    // otherwise stale and would silently re-save the old team reference.
+    const team = await loadActiveTeam(project);
+    let targetProject = project;
+    if (team) {
+      await teamService.dissolveTeam(team, { removedStudentId: studentId, reason: "admin-reset" });
+      targetProject = await Project.findById(projectId);
+    }
+
+    const { project: updatedProject, commitCount } = await projectService.resetProject(targetProject, student);
     res.json({ project: toPublicProject(updatedProject, commitCount) });
   } catch (error) {
     next(error);

@@ -102,4 +102,50 @@ async function getCommitDetail(owner, name, sha) {
   return response.json();
 }
 
-module.exports = { parseRepositoryUrl, verifyRepository, listCommitsSince, getCommitDetail };
+// Read-only check shared by the individual and team repository "verify"
+// endpoints: parses and verifies a candidate URL without persisting
+// anything, so a caller can confirm accessibility (and that it's public)
+// before committing to submitting or changing it.
+async function verifyRepositoryUrl(url) {
+  const { owner, name, url: canonicalUrl } = parseRepositoryUrl(url);
+  const repo = await verifyRepository(owner, name);
+
+  if (repo.private) {
+    throw new AppError("This repository is private. It must be public.", 400);
+  }
+
+  return {
+    url: canonicalUrl,
+    owner,
+    name,
+    fullName: repo.full_name,
+    description: repo.description || null,
+    defaultBranch: repo.default_branch || null,
+  };
+}
+
+// Confirms a GitHub username is real before it's accepted and mirrored
+// into the Group Project MasterSheet - a typo just means that member's
+// commits keep falling back to the team's primary submitter rather than
+// silently misattributing history to the wrong person.
+async function verifyGithubUser(username) {
+  const response = await githubRequest(`/users/${encodeURIComponent(username)}`);
+
+  if (response.status === 404) {
+    throw new AppError("GitHub account not found.", 404);
+  }
+  if (!response.ok) {
+    throw new AppError("Unable to verify this GitHub account right now. Please try again.", 502);
+  }
+
+  return response.json();
+}
+
+module.exports = {
+  parseRepositoryUrl,
+  verifyRepository,
+  listCommitsSince,
+  getCommitDetail,
+  verifyRepositoryUrl,
+  verifyGithubUser,
+};
