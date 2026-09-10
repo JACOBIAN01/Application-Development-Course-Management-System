@@ -74,6 +74,19 @@ const projectSchema = new mongoose.Schema(
     lastSyncedAt: { type: Date, default: null },
     lastSyncStatus: { type: String, enum: ["ok", "error"], default: null },
     lastSyncError: { type: String, default: null },
+    // Major Project only, and only on campuses configured for "group" mode
+    // (see Settings.majorProjectTeamConfig): set once a staff-formed team
+    // including this student is synced in (see
+    // teamRosterService.syncTeamsFromSheet). While set, this project's own
+    // `repository` field is only authoritative if it is also the team's
+    // `primaryProject` - otherwise the team's primary project is the
+    // source of truth and this field is left unused. Null for every Minor
+    // Project and for Individual-mode Major Projects.
+    team: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Team",
+      default: null,
+    },
   },
   { timestamps: true }
 );
