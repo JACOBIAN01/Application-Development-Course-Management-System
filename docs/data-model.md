@@ -219,11 +219,7 @@ A singleton document (no explicit `_id` lookup key — the app always
 | `lastSweep.synced` | Number | default 0 |
 | `lastSweep.failed` | Number | default 0 |
 | `lastSweep.forced` | Boolean | default `false`; `true` for an admin-triggered "Sync Now" (Phase 21), `false` for the automatic hourly scheduler |
-| `deadlines.majorProject` | Date \| null | default submission deadline for `Major Project`, applies to every student unless overridden per campus |
-| `deadlines.minorProject1` | Date \| null | default submission deadline for `Terminal Application` |
-| `deadlines.minorProject2` | Date \| null | default submission deadline for `Desktop Application` |
-| `deadlines.minorProject3` | Date \| null | default submission deadline for `Mobile Application` |
-| `campusDeadlines` | Map\<campusId, `{majorProject, minorProject1, minorProject2, minorProject3}`\> | per-campus overrides of `deadlines` above; a campus with no entry, or a `null` field within its entry, falls back to the matching `deadlines` value |
+| `campusDeadlines` | Map\<campusId, `{majorProject, minorProject1, minorProject2, minorProject3}`\> | per-campus submission deadlines; a campus with no entry, or a `null` field within its entry, means no deadline for that project type at that campus |
 
 `syncFrequency` is read by `syncScheduler.getSyncIntervalMs()` on every
 hourly sweep and written via the admin-only `PUT /api/settings` endpoint
@@ -232,34 +228,21 @@ hourly sweep and written via the admin-only `PUT /api/settings` endpoint
 scheduler or `POST /api/settings/sync-now` (Phase 21) — and is never used
 to decide when the next sweep runs.
 
-**`deadlines` is one value per project type, not per individual student
-project** — a single deadline applies to every student's project of that
-type. It's informational only: the countdown badge on each project card
-reflects it, but no route rejects a late submission. Field names
-(`majorProject`, `minorProject1`, ...) are an internal-only mapping;
-`settingsService.toPublicDeadlines`/`updateDeadlines` translate to and from
-the actual `PROJECT_TYPES` string values at the API boundary, so clients
-never need to know this schema's internal naming. Written via the same
-admin-only `PUT /api/settings` endpoint as `syncFrequency` (partial —
-only project types present in the request body are touched). Read via
-`GET /api/settings/deadlines`, open to all authenticated roles (students
-included) unlike the broader `GET /api/settings`, which stays admin/teacher
-only.
-
-**`campusDeadlines` is a two-tier override on top of `deadlines`.**
-Campuses are admin-managed and open-ended (see `Campus` above) — unlike
-the fixed 4 `PROJECT_TYPES`, this is modeled as a Mongoose `Map` keyed by
-campus `_id` (as a string) rather than named fields, since a new campus
-can be created at any time. Resolution
-(`settingsService.resolveDeadlinesForCampus`) starts from the global
-`deadlines` and overwrites each project type with the campus's own value
-only where that value is not null — a campus with no `campusDeadlines`
-entry at all, or one whose entry leaves a given project type `null`,
-transparently falls back to the global default rather than showing no
-deadline. This means a campus-tier `null` means "use the default," not
-"no deadline for this campus" — there is no way to express "explicitly no
-deadline" for one campus while a global default exists, an accepted
-tradeoff given deadlines are informational only.
+**`campusDeadlines` is one value per project type per campus** — there is
+no platform-wide default; a campus with no entry, or one whose entry
+leaves a given project type `null`, simply has no deadline for that type.
+Deadlines are informational only: the countdown badge on each project
+card reflects it, but no route rejects a late submission. Campuses are
+admin-managed and open-ended (see `Campus` above) — unlike the fixed 4
+`PROJECT_TYPES`, this is modeled as a Mongoose `Map` keyed by campus `_id`
+(as a string) rather than named fields, since a new campus can be created
+at any time. Field names (`majorProject`, `minorProject1`, ...) within
+each entry are an internal-only mapping; `settingsService.toPublicDeadlines`
+translates to and from the actual `PROJECT_TYPES` string values at the
+API boundary, so clients never need to know this schema's internal
+naming. Resolution (`settingsService.resolveDeadlinesForCampus`) simply
+reads the named campus's entry (or returns all-null if there is none, or
+no campus was given at all — e.g. a campus-less student).
 
 `GET /api/settings/deadlines?studentId=<id>` resolves against the named
 student's own campus rather than the caller's (used when a teacher/admin
@@ -270,11 +253,11 @@ caller's own). A student may only pass their own id; teachers/admins may
 pass any student's id.
 
 Managed via a small admin table: `GET /api/settings/campus-deadlines`
-(admin+teacher) returns each campus's own override fields (not the merged
-view — this is what the editable table shows), `PUT
-/api/settings/campus-deadlines/:campusId` (admin-only) writes one campus's
-overrides via the same partial-update-by-dotted-path pattern as
-`updateDeadlines`.
+(admin+teacher) returns each campus's own deadline fields (not the
+resolved view — this is what the editable table shows), `PUT
+/api/settings/campus-deadlines/:campusId` (admin-only) writes one
+campus's deadlines via a partial-update-by-dotted-path pattern (only
+project types present in the request body are touched).
 
 ## Index initialization
 

@@ -485,10 +485,10 @@ handling).
 ## Settings — `/api/settings`
 
 Admin-configured application-wide settings: the GitHub commit sync
-frequency (Phase 14) and, per project type, a submission deadline — with
-an optional per-campus override on top of a global default. All are
-re-read fresh whenever needed, so a change takes effect immediately
-without a server restart.
+frequency (Phase 14) and, per project type **per campus**, a submission
+deadline — there is no platform-wide default. All are re-read fresh
+whenever needed, so a change takes effect immediately without a server
+restart.
 
 ### `GET /api/settings`
 Requires auth, **admin or teacher** role (403 for students).
@@ -500,13 +500,7 @@ Response `200`:
     "syncFrequency": "once_per_week",
     "lastSweep": {
       "ranAt": "...", "projectsChecked": 2, "synced": 2, "failed": 0, "forced": false
-    } | null,
-    "deadlines": {
-      "Major Project": "..." | null,
-      "Terminal Application": "..." | null,
-      "Desktop Application": "..." | null,
-      "Mobile Application": "..." | null
-    }
+    } | null
   },
   "availableFrequencies": ["once_per_week", "twice_per_week", "three_times_per_week"]
 }
@@ -529,9 +523,10 @@ is viewing a specific student's project(s), since the viewer's own campus
 found). Without `studentId`, resolution uses the caller's own `campus`.
 
 Response `200`: `{ "deadlines": { "Major Project": "..." | null, ... } }`
-— same shape as `settings.deadlines` above, already resolved: a campus
-override (see `GET /api/settings/campus-deadlines` below) wins over the
-global default when the target student belongs to a campus with one set.
+— the target student's campus's configured deadlines (see `GET
+/api/settings/campus-deadlines` below); a project type left unconfigured
+for that campus, or a campus-less student, resolves to `null` (no
+deadline shown).
 
 Deadlines are **informational only**: the countdown badge on each project
 card reflects them, but no route rejects a submission made after the
@@ -539,8 +534,8 @@ deadline has passed.
 
 ### `GET /api/settings/campus-deadlines`
 Requires auth, **admin or teacher** role. Returns each campus's own
-deadline **overrides** (not the merged/resolved view) — the null-filled
-values an admin edits in the Config page's per-campus table.
+configured deadlines — the null-filled values an admin edits in the
+Config page's per-campus table.
 
 Response `200`:
 ```json
@@ -557,27 +552,20 @@ Response `200`:
 ```
 
 ### `PUT /api/settings/campus-deadlines/:campusId`
-Requires auth, **admin** role only. Body: `{ deadlines }` — same partial,
-`PROJECT_TYPES`-keyed shape as the global `deadlines` update below; a
-value of `null` clears that project type's override for this campus
-(falling back to the global default, **not** to "no deadline" — see
-`docs/data-model.md` → Settings). 404 if `:campusId` doesn't exist. 400
-for an unparseable date.
+Requires auth, **admin** role only. Body: `{ deadlines }` — a partial map
+keyed by the four `PROJECT_TYPES` strings; a value of `null` clears that
+project type's deadline for this campus (no fallback — it simply shows no
+deadline). 404 if `:campusId` doesn't exist. 400 for an unparseable date.
 
 Response `200`: `{ campusId, campusName, isActive, deadlines }` — the
 updated row, same shape as one entry from `GET
 /api/settings/campus-deadlines` above.
 
 ### `PUT /api/settings`
-Requires auth, **admin** role only. Body: `{ syncFrequency }` and/or
-`{ deadlines }`, both optional (whichever is present is updated; either can
-be sent alone). `syncFrequency` must be one of the three enum values (400
-otherwise). `deadlines` is a partial map keyed by the four `PROJECT_TYPES`
-strings — `{ "Desktop Application": "2026-01-01T00:00:00.000Z" }` updates
-only that type; a value of `null` clears a type's deadline; a type omitted
-from the object is left untouched. 400 for an unparseable date.
+Requires auth, **admin** role only. Body: `{ syncFrequency }`, optional.
+Must be one of the three enum values (400 otherwise).
 
-Response `200`: `{ settings: { syncFrequency, lastSweep, deadlines } }`
+Response `200`: `{ settings: { syncFrequency, lastSweep } }`
 
 ### `POST /api/settings/sync-now`
 Requires auth, **admin** role only. Immediately syncs every project with a
@@ -586,7 +574,7 @@ externally-triggered sweep below, which only syncs what's actually due
 under `syncFrequency`). Does not change `syncFrequency`. Awaits the full
 sweep before responding.
 
-Response `200`: `{ settings: { syncFrequency, lastSweep, deadlines } }`
+Response `200`: `{ settings: { syncFrequency, lastSweep } }`
 
 ---
 

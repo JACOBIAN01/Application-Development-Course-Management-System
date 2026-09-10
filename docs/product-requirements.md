@@ -311,27 +311,77 @@ executed) beyond its extension and size.
 
 ## 8c. Submission Deadlines
 
-An administrator can configure a **default** submission deadline for each
-of the four project types (Major Project, Terminal Application, Desktop
-Application, Mobile Application), and additionally an optional **override
-per campus** for each project type — e.g. Campus A's "Desktop Application"
-deadline can differ from Campus B's. There is no per-student deadline; a
-campus's deadline applies to every student at that campus.
+An administrator can configure a submission deadline for each of the four
+project types (Major Project, Terminal Application, Desktop Application,
+Mobile Application), **per campus** — e.g. Campus A's "Desktop
+Application" deadline can differ from Campus B's. There is no
+platform-wide default and no per-student deadline; a campus's configured
+deadline applies to every student at that campus.
 
-A student's effective deadline for a project type is: their campus's
-override if one is configured, otherwise the global default, otherwise no
-deadline at all. A campus-less student (a real, allowed case — see §5a)
-always uses the global default.
+A student's effective deadline for a project type is whatever their
+campus has configured for that type, or no deadline at all if the campus
+has no value set for it. A campus-less student (a real, allowed case —
+see §5a) always has no deadline.
 
 Each project's dashboard card displays a countdown against the student's
 effective deadline for that type (e.g. "3d 4h left"), turning red as the
 deadline approaches and clearly marking the project "Overdue" once it has
-passed. A project type with no effective deadline (no campus override and
-no default configured) shows no countdown.
+passed. A project type with no effective deadline configured for the
+student's campus shows no countdown.
 
 Deadlines are informational only: they communicate urgency to students,
 but the system does not reject a submission made after a deadline has
 passed.
+
+---
+
+## 8d. Major Project Teams
+
+Major Project can be run as either an **Individual** submission (the
+default, and the only mode for Terminal/Desktop/Mobile Application) or a
+**Group** submission, configured per campus by an administrator. There is
+no per-student override — every student at a campus follows that campus's
+configured mode.
+
+On a Group-mode campus, teams are formed entirely by course staff — there
+is no student-facing team formation flow. Team size is admin-configurable
+per campus (a "Team Size" setting, plus optional Min/Max bounds),
+defaulting to 3; it can't exceed 3, since the Group Project MasterSheet
+has 3 member column groups. Staff maintain that sheet (a Google Sheet)
+listing each group's name and its members (name + URN, up to 3); an
+administrator imports it into the app via a manual **"Sync Teams"**
+action in Config — a row is rejected with a clear error if its member
+count doesn't match the campus's configured Team Size. A membership
+change to an already-synced group is not applied automatically — the
+admin must dissolve the existing team first, then re-sync, so a
+mistaken/corrected sheet edit can never silently reassign already-captured
+evaluation evidence.
+
+Once formed:
+
+* The team shares a **single GitHub repository**. Any member may submit
+  or change it in-app (the usual one-time-change rule applies to the team
+  as a whole, not per student), and every member sees the same
+  repository, commit history, and official timeline. The submitted URL is
+  mirrored back into the sheet.
+* Each student enters **their own GitHub account** in-app (verified
+  against GitHub before being accepted), so each captured commit in the
+  shared repository can be credited to whichever member actually authored
+  it — the Major Project detail page shows a per-member commit
+  breakdown, in addition to the shared timeline.
+* Major Project marks are entered against an **admin-configurable
+  rubric** (a set of marking components, plus a separately-entered Final
+  Marks) — admin and teacher can enter/update a team's marks in-app,
+  which immediately syncs to the sheet; adding or removing a rubric
+  component adds or removes the matching column in the sheet. A student
+  sees their team's marks read-only, and their Marks Portal total
+  reflects the team's Final Marks.
+* If an administrator removes a student from the course, or resets their
+  Major Project, the team is dissolved but a remaining teammate keeps the
+  repository and captured commit history.
+
+Individual-mode campuses (the default, including RU) are unaffected —
+Major Project behaves exactly like every other project type for them.
 
 ---
 
