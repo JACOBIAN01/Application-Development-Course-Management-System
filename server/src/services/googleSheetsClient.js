@@ -156,4 +156,65 @@ async function clearRange(spreadsheetId, range) {
   );
 }
 
-module.exports = { readRange, updateRange, appendRow, clearRange };
+// Resolves a sheet tab's numeric id (gid) - needed by the column
+// insert/delete calls below, which operate on a sheet by gid, not by
+// name. One read-quota call, same rate-limiting/retry as everything else.
+async function getSheetId(spreadsheetId, sheetName) {
+  return readLimiter.schedule(() =>
+    withRetry(async () => {
+      const sheets = getSheetsClient();
+      const response = await sheets.spreadsheets.get({ spreadsheetId });
+      const sheet = response.data.sheets.find((s) => s.properties.title === sheetName);
+      return sheet ? sheet.properties.sheetId : null;
+    })
+  );
+}
+
+// Inserts one blank column at `columnIndex` (0-based), shifting that
+// column and everything after it one place to the right - used to add a
+// rubric component's column immediately before "Final Marks".
+async function insertColumnBefore(spreadsheetId, sheetId, columnIndex) {
+  return writeLimiter.schedule(() =>
+    withRetry(async () => {
+      const sheets = getSheetsClient();
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId,
+        requestBody: {
+          requests: [
+            {
+              insertDimension: {
+                range: { sheetId, dimension: "COLUMNS", startIndex: columnIndex, endIndex: columnIndex + 1 },
+                inheritFromBefore: false,
+              },
+            },
+          ],
+        },
+      });
+    })
+  );
+}
+
+// Deletes the column at `columnIndex` (0-based) entirely, shifting
+// everything after it one place to the left - used to remove a rubric
+// component's column.
+async function deleteColumn(spreadsheetId, sheetId, columnIndex) {
+  return writeLimiter.schedule(() =>
+    withRetry(async () => {
+      const sheets = getSheetsClient();
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId,
+        requestBody: {
+          requests: [
+            {
+              deleteDimension: {
+                range: { sheetId, dimension: "COLUMNS", startIndex: columnIndex, endIndex: columnIndex + 1 },
+              },
+            },
+          ],
+        },
+      });
+    })
+  );
+}
+
+module.exports = { readRange, updateRange, appendRow, clearRange, getSheetId, insertColumnBefore, deleteColumn };

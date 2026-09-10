@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const settingsService = require("../services/settingsService");
+const teamRosterService = require("../services/teamRosterService");
 const Campus = require("../models/Campus");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
@@ -9,7 +10,7 @@ function toPublicSettings(settings) {
   return {
     syncFrequency: settings.syncFrequency,
     lastSweep: settings.lastSweep || null,
-    deadlines: settingsService.toPublicDeadlines(settings.deadlines),
+    lastTeamSync: settings.lastTeamSync || null,
   };
 }
 
@@ -24,14 +25,11 @@ async function getSettings(req, res, next) {
 
 async function updateSettings(req, res, next) {
   try {
-    const { syncFrequency, deadlines } = req.body;
+    const { syncFrequency } = req.body;
     let settings = null;
 
     if (syncFrequency !== undefined) {
       settings = await settingsService.updateSyncFrequency(syncFrequency);
-    }
-    if (deadlines && typeof deadlines === "object") {
-      settings = await settingsService.updateDeadlines(deadlines);
     }
     if (!settings) {
       settings = await settingsService.getSettings();
@@ -123,6 +121,60 @@ async function updateCampusDeadlines(req, res, next) {
   }
 }
 
+// Open to all authenticated roles, same rationale/campus-resolution as
+// getDeadlines above - a student needs to know whether their own Major
+// Project is Individual or Group before the frontend decides which UI to
+// show.
+async function getMajorProjectConfig(req, res, next) {
+  try {
+    const campusId = await resolveTargetCampusId(req);
+    const config = await settingsService.resolveMajorProjectConfigForCampus(campusId);
+    res.json({ config });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function getMajorProjectConfigTable(req, res, next) {
+  try {
+    const rows = await settingsService.getMajorProjectConfigTable();
+    res.json({ majorProjectConfig: rows });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateMajorProjectConfig(req, res, next) {
+  try {
+    const { campusId } = req.params;
+    const { mode, teamSize, minTeamSize, maxTeamSize } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(campusId)) {
+      throw new AppError("Campus not found.", 404);
+    }
+    const campus = await Campus.findById(campusId);
+    if (!campus) {
+      throw new AppError("Campus not found.", 404);
+    }
+
+    const config = {};
+    if (mode !== undefined) config.mode = mode;
+    if (teamSize !== undefined) config.teamSize = teamSize;
+    if (minTeamSize !== undefined) config.minTeamSize = minTeamSize;
+    if (maxTeamSize !== undefined) config.maxTeamSize = maxTeamSize;
+
+    const updated = await settingsService.updateMajorProjectConfig(campusId, config);
+    res.json({
+      campusId: campus._id,
+      campusName: campus.name,
+      isActive: campus.isActive,
+      ...updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function syncNow(req, res, next) {
   try {
     const settings = await settingsService.triggerManualSync();
@@ -132,11 +184,58 @@ async function syncNow(req, res, next) {
   }
 }
 
+async function syncTeams(req, res, next) {
+  try {
+    const summary = await settingsService.triggerTeamSync();
+    res.json({ summary });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Open to all authenticated roles - students need to see the rubric to
+// understand their own marks breakdown.
+async function getMajorProjectRubric(req, res, next) {
+  try {
+    const rubric = await settingsService.getMajorProjectRubric();
+    res.json({ rubric });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function addMajorProjectRubricComponent(req, res, next) {
+  try {
+    const { label, maxMarks } = req.body;
+    const component = await teamRosterService.addRubricComponent({ label, maxMarks: maxMarks ?? null });
+    res.status(201).json({ component });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function removeMajorProjectRubricComponent(req, res, next) {
+  try {
+    const { key } = req.params;
+    await teamRosterService.removeRubricComponent(key);
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getSettings,
   updateSettings,
   syncNow,
+  syncTeams,
   getDeadlines,
   getCampusDeadlines,
   updateCampusDeadlines,
+  getMajorProjectConfig,
+  getMajorProjectConfigTable,
+  updateMajorProjectConfig,
+  getMajorProjectRubric,
+  addMajorProjectRubricComponent,
+  removeMajorProjectRubricComponent,
 };

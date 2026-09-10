@@ -1,0 +1,425 @@
+const mongoose = require("mongoose");
+const Team = require("../models/Team");
+const Project = require("../models/Project");
+const User = require("../models/User");
+const AppError = require("../utils/AppError");
+const { ROLES, PROJECT_TYPES, TEAM_STATUSES, MAJOR_PROJECT_MODES } = require("../constants");
+const settingsService = require("./settingsService");
+const { readRange, updateRange, getSheetId, insertColumnBefore, deleteColumn } = require("./googleSheetsClient");
+
+// Must match the actual tab name in the Group Project MasterSheet.
+const SHEET_NAME = "Dash";
+
+// Fixed columns (0-indexed). Rubric columns start right after
+// PROJECT_REPO and run up to (but not including) the Final Marks column,
+// which always sits at RUBRIC_START + rubric.length - see
+// docs/product-requirements.md for the full layout/direction table.
+const COLUMN = {
+  GROUP_NAME: 0,
+  MEMBER_NAME: [1, 4, 7],
+  MEMBER_URN: [2, 5, 8],
+  MEMBER_GITHUB: [3, 6, 9],
+  PROJECT_REPO: 10,
+};
+const RUBRIC_START = 11;
+
+function columnLetter(index) {
+  let letter = "";
+  let n = index;
+  while (n >= 0) {
+    letter = String.fromCharCode((n % 26) + 65) + letter;
+    n = Math.floor(n / 26) - 1;
+  }
+  return letter;
+}
+
+function requireSpreadsheetId() {
+  const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
+  if (!spreadsheetId) {
+    throw new AppError("The Group Project MasterSheet is not configured.", 500);
+  }
+  return spreadsheetId;
+}
+
+function parseMark(value) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function parseMarksFromRow(row, rubric, finalMarksColumn) {
+  const components = {};
+  rubric.forEach((component, idx) => {
+    components[component.key] = parseMark(row[RUBRIC_START + idx]);
+  });
+  return { components, final: parseMark(row[finalMarksColumn]) };
+}
+
+// Non-blank-wins: a blank sheet cell never erases an already-saved value,
+// only a real value ever overwrites - see the Marks/GitHub-Account
+// direction rules.
+function applyMarksIfNonBlank(team, marksFromRow) {
+  if (!team.marks) {
+    team.marks = { components: new Map(), final: null };
+  }
+  for (const [key, value] of Object.entries(marksFromRow.components)) {
+    if (value !== null) {
+      team.marks.components.set(key, value);
+    }
+  }
+  if (marksFromRow.final !== null) {
+    team.marks.final = marksFromRow.final;
+  }
+}
+
+async function findRowNumberByGroupName(spreadsheetId, groupName) {
+  const rows = await readRange(spreadsheetId, `'${SHEET_NAME}'!A2:A`);
+  const index = rows.findIndex((row) => (row[0] || "").trim() === groupName);
+  return index === -1 ? null : index + 2;
+}
+
+async function syncOneRow({ row, rowNumber, groupName, rubric, finalMarksColumn }) {
+  // The sheet always has 3 member column groups, but a campus's
+  // configured `teamSize` (admin-set, defaults to 3 - see
+  // settingsService.resolveMajorProjectConfigForCampus) may require fewer
+  // of them to actually be filled in. Blank slots beyond that are simply
+  // unused; a row is otherwise expected to have exactly `teamSize` filled
+  // slots, no more and no fewer.
+  const allSlots = [0, 1, 2].map((i) => ({
+    name: (row[COLUMN.MEMBER_NAME[i]] || "").trim(),
+    urn: (row[COLUMN.MEMBER_URN[i]] || "").trim(),
+    githubUsername: (row[COLUMN.MEMBER_GITHUB[i]] || "").trim() || null,
+  }));
+  const memberInputs = allSlots.filter((slot) => slot.urn);
+
+  if (memberInputs.length === 0) {
+    throw new AppError(`Row ${rowNumber} ('${groupName}'): no members found - at least one URN is required.`, 400);
+  }
+
+  const users = await Promise.all(memberInputs.map((member) => User.findOne({ urn: member.urn, role: ROLES.STUDENT })));
+  const missingIndex = users.findIndex((user) => !user);
+  if (missingIndex !== -1) {
+    throw new AppError(`No student found with URN '${memberInputs[missingIndex].urn}'.`, 404);
+  }
+
+  const campusIds = users.map((user) => (user.campus ? String(user.campus) : null));
+  if (campusIds.some((campusId) => !campusId) || new Set(campusIds).size > 1) {
+    throw new AppError(`All of '${groupName}''s members must share the same campus.`, 400);
+  }
+  const campusId = campusIds[0];
+
+  const config = await settingsService.resolveMajorProjectConfigForCampus(campusId);
+  if (config.mode !== MAJOR_PROJECT_MODES.GROUP) {
+    throw new AppError(`'${groupName}''s campus is not configured for Group mode.`, 400);
+  }
+  if (memberInputs.length !== config.teamSize) {
+    throw new AppError(
+      `'${groupName}''s campus requires teams of ${config.teamSize}, but this row has ${memberInputs.length}.`,
+      400
+    );
+  }
+
+  const memberIds = users.map((user) => String(user._id));
+
+  const conflicting = await Team.findOne({
+    "members.student": { $in: memberIds },
+    status: TEAM_STATUSES.ACTIVE,
+    groupName: { $ne: groupName },
+  });
+  if (conflicting) {
+    throw new AppError(`One of '${groupName}''s members already belongs to a different active team.`, 409);
+  }
+
+  const marksFromRow = parseMarksFromRow(row, rubric, finalMarksColumn);
+
+  const existing = await Team.findOne({ groupName, status: TEAM_STATUSES.ACTIVE });
+  if (existing) {
+    const existingIds = existing.members.map((member) => String(member.student)).sort();
+    const newIds = [...memberIds].sort();
+    const sameMembers =
+      existingIds.length === newIds.length && existingIds.every((id, idx) => id === newIds[idx]);
+    if (!sameMembers) {
+      throw new AppError(
+        `Group '${groupName}' already has a different membership - dissolve it via Admin before re-syncing.`,
+        409
+      );
+    }
+
+    // Matched by student id, not array position - `existing.members`'
+    // stored order (from whenever the team was first created) has no
+    // guaranteed relationship to this row's current Member 1/2/3 column
+    // order, so index-aligning the two would risk writing a GitHub
+    // username onto the wrong member.
+    memberInputs.forEach((input, idx) => {
+      if (!input.githubUsername) {
+        return;
+      }
+      const userId = String(users[idx]._id);
+      const memberEntry = existing.members.find((member) => String(member.student) === userId);
+      if (memberEntry) {
+        memberEntry.githubUsername = input.githubUsername;
+      }
+    });
+    applyMarksIfNonBlank(existing, marksFromRow);
+    await existing.save();
+    return "updated";
+  }
+
+  const projects = await Promise.all(
+    users.map((user) => Project.findOne({ student: user._id, type: PROJECT_TYPES.MAJOR_PROJECT }))
+  );
+  if (projects.some((project) => !project)) {
+    throw new AppError(`Unable to locate a Major Project slot for one of '${groupName}''s members.`, 500);
+  }
+
+  const withRepo = projects.filter((project) => project.repository?.submittedAt);
+  if (withRepo.length > 1) {
+    throw new AppError(
+      `More than one of '${groupName}''s members already has a separate repository submission - contact an admin to resolve this before forming the team.`,
+      409
+    );
+  }
+  const primaryProject = withRepo[0] || projects[0];
+
+  let team;
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const created = await Team.create(
+        [
+          {
+            groupName,
+            campus: campusId,
+            status: TEAM_STATUSES.ACTIVE,
+            members: users.map((user, idx) => ({ student: user._id, githubUsername: memberInputs[idx].githubUsername })),
+            primaryProject: primaryProject._id,
+          },
+        ],
+        { session }
+      );
+      team = created[0];
+
+      for (const project of projects) {
+        project.team = team._id;
+        await project.save({ session });
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  applyMarksIfNonBlank(team, marksFromRow);
+  await team.save();
+
+  return "created";
+}
+
+// Manual, admin-triggered only (no automatic polling) - modeled on
+// syncScheduler.runSyncSweep's per-item-isolated-error pattern. An
+// AppError thrown for one row is recorded and skipped; anything else
+// (an unexpected bug or DB failure) propagates and aborts the whole run
+// rather than being silently downgraded to "one bad row".
+async function syncTeamsFromSheet() {
+  const spreadsheetId = requireSpreadsheetId();
+  const rubric = await settingsService.getMajorProjectRubric();
+  const finalMarksColumn = RUBRIC_START + rubric.length;
+  const rows = await readRange(spreadsheetId, `'${SHEET_NAME}'!A2:${columnLetter(finalMarksColumn)}`);
+
+  let teamsCreated = 0;
+  let teamsUpdated = 0;
+  const errors = [];
+
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    const rowNumber = i + 2;
+    const groupName = (row[COLUMN.GROUP_NAME] || "").trim();
+    if (!groupName) {
+      continue;
+    }
+
+    try {
+      const outcome = await syncOneRow({ row, rowNumber, groupName, rubric, finalMarksColumn });
+      if (outcome === "created") {
+        teamsCreated += 1;
+      } else {
+        teamsUpdated += 1;
+      }
+    } catch (error) {
+      if (error instanceof AppError) {
+        errors.push({ row: rowNumber, groupName, message: error.message });
+      } else {
+        throw error;
+      }
+    }
+  }
+
+  const summary = { ranAt: new Date(), rowsProcessed: rows.length, teamsCreated, teamsUpdated, errors };
+  await settingsService.recordTeamSyncSummary(summary);
+  return summary;
+}
+
+// Best-effort mirrors below: Mongo is authoritative and already durable
+// before any of these run, so a Sheets failure here is logged and
+// swallowed rather than failing the caller's real request (submitting a
+// repository, saving a GitHub username, saving marks) - same convention
+// as marksPortalService's write-back helpers. A team with no `groupName`
+// predates the sheet model and has nothing to mirror to.
+
+async function updateGroupRepositoryLink(team, repoUrl) {
+  if (!team.groupName) {
+    return;
+  }
+  const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
+  if (!spreadsheetId) {
+    return;
+  }
+
+  try {
+    const rowNumber = await findRowNumberByGroupName(spreadsheetId, team.groupName);
+    if (!rowNumber) {
+      return;
+    }
+    await updateRange(spreadsheetId, `'${SHEET_NAME}'!${columnLetter(COLUMN.PROJECT_REPO)}${rowNumber}`, [[repoUrl]]);
+  } catch (error) {
+    console.error("Failed to update repository link in Group Project MasterSheet:", error.message);
+  }
+}
+
+// `team.members`' stored array order has no guaranteed relationship to
+// which Member 1/2/3 column position this student occupies in the actual
+// sheet row (the row can be laid out in any order) - so which GitHub
+// Account column to write is resolved by reading that row's 3 URN cells
+// and matching this student's own URN, not by array position.
+async function updateGroupMemberGithubUsername(team, studentId, username) {
+  if (!team.groupName) {
+    return;
+  }
+  const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
+  if (!spreadsheetId) {
+    return;
+  }
+
+  try {
+    const rowNumber = await findRowNumberByGroupName(spreadsheetId, team.groupName);
+    if (!rowNumber) {
+      return;
+    }
+
+    const student = await User.findById(studentId).select("urn");
+    if (!student?.urn) {
+      return;
+    }
+
+    const rows = await readRange(spreadsheetId, `'${SHEET_NAME}'!A${rowNumber}:J${rowNumber}`);
+    const row = rows[0] || [];
+    const slotIndex = COLUMN.MEMBER_URN.findIndex((column) => (row[column] || "").trim() === student.urn);
+    if (slotIndex === -1) {
+      return;
+    }
+
+    const column = columnLetter(COLUMN.MEMBER_GITHUB[slotIndex]);
+    await updateRange(spreadsheetId, `'${SHEET_NAME}'!${column}${rowNumber}`, [[username]]);
+  } catch (error) {
+    console.error("Failed to update GitHub account in Group Project MasterSheet:", error.message);
+  }
+}
+
+async function updateGroupMarks(team, rubric) {
+  if (!team.groupName) {
+    return;
+  }
+  const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
+  if (!spreadsheetId) {
+    return;
+  }
+
+  try {
+    const rowNumber = await findRowNumberByGroupName(spreadsheetId, team.groupName);
+    if (!rowNumber) {
+      return;
+    }
+
+    for (let idx = 0; idx < rubric.length; idx += 1) {
+      const value = team.marks?.components?.get(rubric[idx].key);
+      const column = columnLetter(RUBRIC_START + idx);
+      await updateRange(spreadsheetId, `'${SHEET_NAME}'!${column}${rowNumber}`, [
+        [value === null || value === undefined ? "" : value],
+      ]);
+    }
+
+    const finalValue = team.marks?.final;
+    const finalColumn = columnLetter(RUBRIC_START + rubric.length);
+    await updateRange(spreadsheetId, `'${SHEET_NAME}'!${finalColumn}${rowNumber}`, [
+      [finalValue === null || finalValue === undefined ? "" : finalValue],
+    ]);
+  } catch (error) {
+    console.error("Failed to update marks in Group Project MasterSheet:", error.message);
+  }
+}
+
+function slugifyRubricLabel(label) {
+  const base = label
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+  return `${base || "component"}-${Date.now().toString(36)}`;
+}
+
+// Unlike the best-effort mirrors above, the rubric's column *structure*
+// must stay coordinated between Mongo and the sheet - a mismatch there
+// would corrupt every column-position calculation downstream. So this
+// lets a Sheets failure propagate (aborting before touching Mongo)
+// instead of silently swallowing it.
+async function addRubricComponent({ label, maxMarks }) {
+  if (!label || typeof label !== "string") {
+    throw new AppError("A rubric component label is required.", 400);
+  }
+
+  const rubric = await settingsService.getMajorProjectRubric();
+  const finalMarksColumn = RUBRIC_START + rubric.length;
+  const key = slugifyRubricLabel(label);
+
+  const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
+  if (spreadsheetId) {
+    const sheetId = await getSheetId(spreadsheetId, SHEET_NAME);
+    if (sheetId !== null) {
+      await insertColumnBefore(spreadsheetId, sheetId, finalMarksColumn);
+      await updateRange(spreadsheetId, `'${SHEET_NAME}'!${columnLetter(finalMarksColumn)}1`, [[label]]);
+    }
+  }
+
+  const component = { key, label, maxMarks: maxMarks ?? null, order: rubric.length };
+  await settingsService.addMajorProjectRubricComponent(component);
+  return component;
+}
+
+async function removeRubricComponent(key) {
+  const rubric = await settingsService.getMajorProjectRubric();
+  const index = rubric.findIndex((component) => component.key === key);
+  if (index === -1) {
+    throw new AppError("Rubric component not found.", 404);
+  }
+
+  const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
+  if (spreadsheetId) {
+    const sheetId = await getSheetId(spreadsheetId, SHEET_NAME);
+    if (sheetId !== null) {
+      await deleteColumn(spreadsheetId, sheetId, RUBRIC_START + index);
+    }
+  }
+
+  await settingsService.removeMajorProjectRubricComponent(key);
+  await Team.updateMany({}, { $unset: { [`marks.components.${key}`]: "" } });
+}
+
+module.exports = {
+  syncTeamsFromSheet,
+  updateGroupRepositoryLink,
+  updateGroupMemberGithubUsername,
+  updateGroupMarks,
+  addRubricComponent,
+  removeRubricComponent,
+};
