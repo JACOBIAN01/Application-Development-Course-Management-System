@@ -16,9 +16,23 @@ const marksRoutes = require("./routes/marksRoutes");
 
 const app = express();
 
+// CLIENT_ORIGIN is a comma-separated list so a preview/staging frontend
+// (e.g. a Vercel PR preview URL) can be added without a code change.
+const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+    origin(origin, callback) {
+      // No Origin header means a non-browser caller (server-to-server, curl, health checks).
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
     credentials: true,
   })
 );
@@ -26,7 +40,12 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok" });
+  res.json({
+    status: "ok",
+    nodeEnv: process.env.NODE_ENV || null,
+    cookieSecure: process.env.NODE_ENV === "production",
+    allowedOrigins,
+  });
 });
 
 app.use("/api/auth", authRoutes);
