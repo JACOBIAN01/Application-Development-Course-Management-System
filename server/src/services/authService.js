@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
+const escapeRegExp = require("../utils/escapeRegExp");
 const { ROLES } = require("../constants");
 const projectService = require("./projectService");
 const marksPortalService = require("./marksPortalService");
@@ -16,7 +17,9 @@ async function registerUser({ name, email, password, urn, campus, campusName, ro
   // students, enforced in authController.register) - only include it in
   // the duplicate check when actually provided, otherwise `{ urn: undefined }`
   // would match every account that also has no urn set.
-  const duplicateFilters = urn ? [{ email }, { urn }] : [{ email }];
+  const duplicateFilters = urn
+    ? [{ email }, { urn: { $regex: new RegExp(`^${escapeRegExp(urn.trim())}$`, "i") } }]
+    : [{ email }];
   const existing = await User.findOne({ $or: duplicateFilters });
   if (existing) {
     throw new AppError(

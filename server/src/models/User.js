@@ -17,7 +17,7 @@ const userSchema = new mongoose.Schema(
     // self-service update endpoint, not schema-wide, since teacher/admin
     // accounts are admin/seed-created and have none). Matches viva marks
     // in Google Sheets, which are keyed by URN.
-    urn: { type: String, trim: true },
+    urn: { type: String, trim: true, uppercase: true },
     // Auto-derived at registration from the student's email domain against
     // active Campus records (see campusService). Not schema-required since
     // teacher/admin accounts aren't scoped to a campus.

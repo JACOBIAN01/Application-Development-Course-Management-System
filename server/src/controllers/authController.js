@@ -5,6 +5,7 @@ const vivaService = require("../services/vivaService");
 const teamRosterService = require("../services/teamRosterService");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
+const escapeRegExp = require("../utils/escapeRegExp");
 const { ROLES } = require("../constants");
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -227,7 +228,10 @@ async function updateUrn(req, res, next) {
     }
     const normalized = urn.trim();
 
-    const existing = await User.findOne({ urn: normalized, _id: { $ne: req.user._id } });
+    const existing = await User.findOne({
+      urn: { $regex: new RegExp(`^${escapeRegExp(normalized)}$`, "i") },
+      _id: { $ne: req.user._id },
+    });
     if (existing) {
       throw new AppError("An account with this URN already exists.", 409);
     }

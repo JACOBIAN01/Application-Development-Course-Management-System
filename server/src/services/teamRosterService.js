@@ -3,6 +3,7 @@ const Team = require("../models/Team");
 const Project = require("../models/Project");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
+const escapeRegExp = require("../utils/escapeRegExp");
 const { ROLES, PROJECT_TYPES, TEAM_STATUSES, MAJOR_PROJECT_MODES } = require("../constants");
 const settingsService = require("./settingsService");
 const { readRange, updateRange, getSheetId, insertColumnBefore, deleteColumn } = require("./googleSheetsClient");
@@ -22,10 +23,6 @@ const COLUMN = {
   PROJECT_REPO: 10,
 };
 const RUBRIC_START = 11;
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 function columnLetter(index) {
   let letter = "";
@@ -465,7 +462,9 @@ async function updateGroupMemberGithubUsername(team, studentId, username) {
 
     const rows = await readRange(spreadsheetId, `'${SHEET_NAME}'!A${rowNumber}:J${rowNumber}`);
     const row = rows[0] || [];
-    const slotIndex = COLUMN.MEMBER_URN.findIndex((column) => (row[column] || "").trim() === student.urn);
+    const slotIndex = COLUMN.MEMBER_URN.findIndex(
+      (column) => (row[column] || "").trim().toUpperCase() === student.urn.toUpperCase()
+    );
     if (slotIndex === -1) {
       return;
     }
