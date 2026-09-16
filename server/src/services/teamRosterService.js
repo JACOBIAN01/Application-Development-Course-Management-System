@@ -23,6 +23,10 @@ const COLUMN = {
 };
 const RUBRIC_START = 11;
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function columnLetter(index) {
   let letter = "";
   let n = index;
@@ -98,7 +102,18 @@ async function syncOneRow({ row, rowNumber, groupName, rubric, finalMarksColumn 
     throw new AppError(`Row ${rowNumber} ('${groupName}'): no members found - at least one URN is required.`, 400);
   }
 
-  const users = await Promise.all(memberInputs.map((member) => User.findOne({ urn: member.urn, role: ROLES.STUDENT })));
+  // Case-insensitive: the sheet's URN casing (typed by staff) and a
+  // student's stored URN (self-entered at signup) commonly disagree on
+  // case even though they identify the same person - URN is otherwise a
+  // fixed-shape academic id, so casing carries no meaning here.
+  const users = await Promise.all(
+    memberInputs.map((member) =>
+      User.findOne({
+        urn: { $regex: new RegExp(`^${escapeRegExp(member.urn)}$`, "i") },
+        role: ROLES.STUDENT,
+      })
+    )
+  );
   const missingIndex = users.findIndex((user) => !user);
   if (missingIndex !== -1) {
     throw new AppError(`No student found with URN '${memberInputs[missingIndex].urn}'.`, 404);
