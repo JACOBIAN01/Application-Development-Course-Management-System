@@ -275,6 +275,45 @@ async function syncTeamsFromSheet() {
   return summary;
 }
 
+// Best-effort, single-row companion to syncTeamsFromSheet: called right
+// after a student's URN is saved (registration or the "Add URN" profile
+// flow) so their team forms/updates immediately instead of waiting for an
+// admin to next click Sync Teams. Never throws and never touches the
+// admin-facing sync summary - a failure here (row not in the sheet yet,
+// other members still unregistered, etc.) is entirely expected and must
+// not block the URN save that triggered it.
+async function trySyncTeamForUrn(urn) {
+  const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
+  if (!spreadsheetId || !urn) {
+    return;
+  }
+
+  try {
+    const rubric = await settingsService.getMajorProjectRubric();
+    const finalMarksColumn = RUBRIC_START + rubric.length;
+    const rows = await readRange(spreadsheetId, `'${SHEET_NAME}'!A2:${columnLetter(finalMarksColumn)}`);
+
+    const normalizedUrn = urn.trim().toLowerCase();
+    const rowIndex = rows.findIndex((row) =>
+      COLUMN.MEMBER_URN.some((column) => (row[column] || "").trim().toLowerCase() === normalizedUrn)
+    );
+    if (rowIndex === -1) {
+      return;
+    }
+
+    const row = rows[rowIndex];
+    const rowNumber = rowIndex + 2;
+    const groupName = (row[COLUMN.GROUP_NAME] || "").trim();
+    if (!groupName) {
+      return;
+    }
+
+    await syncOneRow({ row, rowNumber, groupName, rubric, finalMarksColumn });
+  } catch (error) {
+    console.error(`Failed to auto-sync team for URN '${urn}':`, error.message);
+  }
+}
+
 // Best-effort mirrors below: Mongo is authoritative and already durable
 // before any of these run, so a Sheets failure here is logged and
 // swallowed rather than failing the caller's real request (submitting a
@@ -432,6 +471,7 @@ async function removeRubricComponent(key) {
 
 module.exports = {
   syncTeamsFromSheet,
+  trySyncTeamForUrn,
   updateGroupRepositoryLink,
   updateGroupMemberGithubUsername,
   updateGroupMarks,

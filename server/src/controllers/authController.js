@@ -2,6 +2,7 @@ const authService = require("../services/authService");
 const campusService = require("../services/campusService");
 const marksPortalService = require("../services/marksPortalService");
 const vivaService = require("../services/vivaService");
+const teamRosterService = require("../services/teamRosterService");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
@@ -243,6 +244,7 @@ async function updateUrn(req, res, next) {
       campusName,
     });
     await vivaService.ensureRosterRow({ urn: normalized, name: req.user.name, campusName });
+    await teamRosterService.trySyncTeamForUrn(normalized);
 
     res.json({ user: toPublicUser(req.user) });
   } catch (error) {
