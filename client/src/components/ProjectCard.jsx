@@ -148,6 +148,23 @@ function ProjectCard({
                   ))}
                 </ul>
               </div>
+            ) : project.pendingGroup ? (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Team</p>
+                <p className="mt-1 text-sm text-ink-muted">
+                  Waiting for all of {project.pendingGroup.groupName}'s members to register before your team is formed.
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {project.pendingGroup.members.map((member) => (
+                    <li key={member.name} className="flex items-center justify-between gap-2 text-xs text-ink-muted">
+                      <span>{member.name}</span>
+                      <span className={member.registered ? "text-success" : "text-ink-muted"}>
+                        {member.registered ? "Registered" : "Not registered yet"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : (
               <p className="text-sm text-ink-muted">Team not yet assigned</p>
             )}

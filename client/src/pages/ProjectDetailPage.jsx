@@ -216,6 +216,26 @@ function ProjectDetailPage() {
               )}
             </section>
 
+            {!project.team && project.pendingGroup && (
+              <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
+                <h2 className="text-sm font-semibold text-ink">Team</h2>
+                <p className="mt-2 text-sm text-ink-muted">
+                  Waiting for all of {project.pendingGroup.groupName}'s members to register before your team is
+                  formed.
+                </p>
+                <ul className="mt-2 space-y-1">
+                  {project.pendingGroup.members.map((member) => (
+                    <li key={member.name} className="flex items-center justify-between gap-2 text-xs text-ink-muted">
+                      <span>{member.name}</span>
+                      <span className={member.registered ? "text-success" : "text-ink-muted"}>
+                        {member.registered ? "Registered" : "Not registered yet"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
               <h2 className="text-sm font-semibold text-ink">Repository</h2>
               {project.team && (

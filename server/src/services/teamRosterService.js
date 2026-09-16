@@ -314,6 +314,59 @@ async function trySyncTeamForUrn(urn) {
   }
 }
 
+// Read-only counterpart to trySyncTeamForUrn, for the "waiting on
+// teammates" UI: looks up this student's row in the sheet and reports
+// which listed members already have a matching account, without
+// attempting to create/update anything. Returns null when there's nothing
+// to show - the sheet isn't configured, this URN isn't listed in any row,
+// or the team already exists (the student should just see their team).
+async function getPendingGroupStatus(urn) {
+  const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
+  if (!spreadsheetId || !urn) {
+    return null;
+  }
+
+  const rubric = await settingsService.getMajorProjectRubric();
+  const finalMarksColumn = RUBRIC_START + rubric.length;
+  const rows = await readRange(spreadsheetId, `'${SHEET_NAME}'!A2:${columnLetter(finalMarksColumn)}`);
+
+  const normalizedUrn = urn.trim().toLowerCase();
+  const row = rows.find((r) =>
+    COLUMN.MEMBER_URN.some((column) => (r[column] || "").trim().toLowerCase() === normalizedUrn)
+  );
+  if (!row) {
+    return null;
+  }
+
+  const groupName = (row[COLUMN.GROUP_NAME] || "").trim();
+  if (!groupName) {
+    return null;
+  }
+
+  const existingTeam = await Team.findOne({ groupName, status: TEAM_STATUSES.ACTIVE });
+  if (existingTeam) {
+    return null;
+  }
+
+  const slots = [0, 1, 2]
+    .map((i) => ({
+      name: (row[COLUMN.MEMBER_NAME[i]] || "").trim(),
+      urn: (row[COLUMN.MEMBER_URN[i]] || "").trim(),
+    }))
+    .filter((slot) => slot.urn);
+
+  const members = await Promise.all(
+    slots.map(async (slot) => ({
+      name: slot.name,
+      registered: Boolean(
+        await User.findOne({ urn: { $regex: new RegExp(`^${escapeRegExp(slot.urn)}$`, "i") }, role: ROLES.STUDENT })
+      ),
+    }))
+  );
+
+  return { groupName, members };
+}
+
 // Best-effort mirrors below: Mongo is authoritative and already durable
 // before any of these run, so a Sheets failure here is logged and
 // swallowed rather than failing the caller's real request (submitting a
@@ -472,6 +525,7 @@ async function removeRubricComponent(key) {
 module.exports = {
   syncTeamsFromSheet,
   trySyncTeamForUrn,
+  getPendingGroupStatus,
   updateGroupRepositoryLink,
   updateGroupMemberGithubUsername,
   updateGroupMarks,

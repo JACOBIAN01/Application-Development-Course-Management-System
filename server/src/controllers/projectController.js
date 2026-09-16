@@ -1,8 +1,10 @@
 const projectService = require("../services/projectService");
 const teamService = require("../services/teamService");
+const teamRosterService = require("../services/teamRosterService");
 const githubService = require("../services/githubService");
 const fileUploadService = require("../services/fileUploadService");
 const AppError = require("../utils/AppError");
+const { PROJECT_TYPES } = require("../constants");
 
 // `displaySource` defaults to `project` itself, and `team` defaults to
 // null, so every existing caller (Minor Projects, Individual-mode Major
@@ -12,7 +14,7 @@ const AppError = require("../utils/AppError");
 // below then reflect the team's shared state (which, for the non-primary
 // member, lives on their teammate's own Project doc) while `id`/`type`
 // always stay this project's own.
-function toPublicProject(project, commitCount, { displaySource = project, team = null } = {}) {
+function toPublicProject(project, commitCount, { displaySource = project, team = null, pendingGroup = null } = {}) {
   return {
     id: project._id,
     type: project.type,
@@ -57,15 +59,26 @@ function toPublicProject(project, commitCount, { displaySource = project, team =
           })),
         }
       : null,
+    pendingGroup,
   };
 }
 
-async function toPublicProjectWithTeamContext(project, commitCount) {
+// `urn` identifies which student's sheet row to check for a pending
+// (not-yet-fully-registered) group - only relevant for a teamless Major
+// Project, since Minor Projects and Individual-mode Major Projects never
+// appear in the Group Project MasterSheet at all.
+async function toPublicProjectWithTeamContext(project, commitCount, urn) {
   const { displaySource, commitCount: effectiveCommitCount, team } = await teamService.resolveDisplayContext(
     project,
     commitCount
   );
-  return toPublicProject(project, effectiveCommitCount, { displaySource, team });
+
+  let pendingGroup = null;
+  if (!team && urn && project.type === PROJECT_TYPES.MAJOR_PROJECT) {
+    pendingGroup = await teamRosterService.getPendingGroupStatus(urn);
+  }
+
+  return toPublicProject(project, effectiveCommitCount, { displaySource, team, pendingGroup });
 }
 
 function toPublicStudent(student) {
@@ -82,7 +95,7 @@ async function listMyProjects(req, res, next) {
   try {
     const results = await projectService.listStudentProjects(req.user._id);
     const projects = await Promise.all(
-      results.map(({ project, commitCount }) => toPublicProjectWithTeamContext(project, commitCount))
+      results.map(({ project, commitCount }) => toPublicProjectWithTeamContext(project, commitCount, req.user.urn))
     );
     res.json({ projects });
   } catch (error) {
@@ -94,7 +107,7 @@ async function getProject(req, res, next) {
   try {
     const { project, commitCount } = await projectService.recalculateStatus(req.project);
     await project.populate({ path: "student", select: "name email urn campus", populate: { path: "campus", select: "name" } });
-    const publicProject = await toPublicProjectWithTeamContext(project, commitCount);
+    const publicProject = await toPublicProjectWithTeamContext(project, commitCount, project.student.urn);
     res.json({ project: publicProject, student: toPublicStudent(project.student) });
   } catch (error) {
     next(error);
