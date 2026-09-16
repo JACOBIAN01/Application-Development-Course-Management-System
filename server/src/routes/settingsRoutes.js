@@ -56,5 +56,14 @@ router.post("/sync-now", requireAuth, requireRole(ROLES.ADMIN, ROLES.TEACHER), s
 // infrequent/administrative, driven entirely by an admin editing the
 // sheet then clicking this).
 router.post("/sync-teams", requireAuth, requireRole(ROLES.ADMIN), settingsController.syncTeams);
+// Read-only, admin+teacher - lets staff see which sheet-listed groups
+// don't have a team yet and who they're waiting on, without running a
+// full sync.
+router.get(
+  "/major-project-pending-groups",
+  requireAuth,
+  requireRole(ROLES.ADMIN, ROLES.TEACHER),
+  settingsController.getMajorProjectPendingGroups
+);
 
 module.exports = router;

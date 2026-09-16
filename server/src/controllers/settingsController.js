@@ -193,6 +193,15 @@ async function syncTeams(req, res, next) {
   }
 }
 
+async function getMajorProjectPendingGroups(req, res, next) {
+  try {
+    const pendingGroups = await teamRosterService.getPendingGroups();
+    res.json({ pendingGroups });
+  } catch (error) {
+    next(error);
+  }
+}
+
 // Open to all authenticated roles - students need to see the rubric to
 // understand their own marks breakdown.
 async function getMajorProjectRubric(req, res, next) {
@@ -229,6 +238,7 @@ module.exports = {
   updateSettings,
   syncNow,
   syncTeams,
+  getMajorProjectPendingGroups,
   getDeadlines,
   getCampusDeadlines,
   updateCampusDeadlines,

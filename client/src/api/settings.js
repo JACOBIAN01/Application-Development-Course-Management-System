@@ -19,6 +19,10 @@ export function syncTeams() {
   return request("/settings/sync-teams", { method: "POST" });
 }
 
+export function getMajorProjectPendingGroups() {
+  return request("/settings/major-project-pending-groups");
+}
+
 export function getMajorProjectRubric() {
   return request("/settings/major-project-rubric");
 }

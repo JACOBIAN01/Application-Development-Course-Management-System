@@ -314,6 +314,27 @@ async function trySyncTeamForUrn(urn) {
   }
 }
 
+function parseMemberSlots(row) {
+  return [0, 1, 2]
+    .map((i) => ({
+      name: (row[COLUMN.MEMBER_NAME[i]] || "").trim(),
+      urn: (row[COLUMN.MEMBER_URN[i]] || "").trim(),
+    }))
+    .filter((slot) => slot.urn);
+}
+
+async function resolveMemberRegistration(slots) {
+  return Promise.all(
+    slots.map(async (slot) => ({
+      name: slot.name,
+      urn: slot.urn,
+      registered: Boolean(
+        await User.findOne({ urn: { $regex: new RegExp(`^${escapeRegExp(slot.urn)}$`, "i") }, role: ROLES.STUDENT })
+      ),
+    }))
+  );
+}
+
 // Read-only counterpart to trySyncTeamForUrn, for the "waiting on
 // teammates" UI: looks up this student's row in the sheet and reports
 // which listed members already have a matching account, without
@@ -348,23 +369,46 @@ async function getPendingGroupStatus(urn) {
     return null;
   }
 
-  const slots = [0, 1, 2]
-    .map((i) => ({
-      name: (row[COLUMN.MEMBER_NAME[i]] || "").trim(),
-      urn: (row[COLUMN.MEMBER_URN[i]] || "").trim(),
-    }))
-    .filter((slot) => slot.urn);
-
-  const members = await Promise.all(
-    slots.map(async (slot) => ({
-      name: slot.name,
-      registered: Boolean(
-        await User.findOne({ urn: { $regex: new RegExp(`^${escapeRegExp(slot.urn)}$`, "i") }, role: ROLES.STUDENT })
-      ),
-    }))
-  );
-
+  const members = await resolveMemberRegistration(parseMemberSlots(row));
   return { groupName, members };
+}
+
+// Admin/teacher-facing counterpart to getPendingGroupStatus: scans every
+// row instead of looking for one URN, so staff can see every sheet-listed
+// group that hasn't formed a Team yet in one place, instead of only
+// surfacing this via a noisy per-row error during a full sync.
+async function getPendingGroups() {
+  const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
+  if (!spreadsheetId) {
+    return [];
+  }
+
+  const rubric = await settingsService.getMajorProjectRubric();
+  const finalMarksColumn = RUBRIC_START + rubric.length;
+  const rows = await readRange(spreadsheetId, `'${SHEET_NAME}'!A2:${columnLetter(finalMarksColumn)}`);
+
+  const pending = [];
+  for (const row of rows) {
+    const groupName = (row[COLUMN.GROUP_NAME] || "").trim();
+    if (!groupName) {
+      continue;
+    }
+
+    const existingTeam = await Team.findOne({ groupName, status: TEAM_STATUSES.ACTIVE }).select("_id");
+    if (existingTeam) {
+      continue;
+    }
+
+    const slots = parseMemberSlots(row);
+    if (slots.length === 0) {
+      continue;
+    }
+
+    const members = await resolveMemberRegistration(slots);
+    pending.push({ groupName, members });
+  }
+
+  return pending;
 }
 
 // Best-effort mirrors below: Mongo is authoritative and already durable
@@ -526,6 +570,7 @@ module.exports = {
   syncTeamsFromSheet,
   trySyncTeamForUrn,
   getPendingGroupStatus,
+  getPendingGroups,
   updateGroupRepositoryLink,
   updateGroupMemberGithubUsername,
   updateGroupMarks,

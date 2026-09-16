@@ -5,6 +5,7 @@ import {
   updateSyncFrequency,
   syncNow,
   syncTeams,
+  getMajorProjectPendingGroups,
   getCampusDeadlines,
   updateCampusDeadlines,
   getMajorProjectConfigTable,
@@ -86,6 +87,8 @@ function SettingsPage() {
   const [lastTeamSync, setLastTeamSync] = useState(null);
   const [syncingTeams, setSyncingTeams] = useState(false);
   const [teamSyncError, setTeamSyncError] = useState(null);
+  const [pendingGroups, setPendingGroups] = useState(null);
+  const [pendingGroupsLoadError, setPendingGroupsLoadError] = useState(null);
 
   useEffect(() => {
     getSettings()
@@ -99,6 +102,7 @@ function SettingsPage() {
     loadCampusDeadlines();
     loadTeamConfig();
     loadRubric();
+    loadPendingGroups();
   }, []);
 
   function loadCampusDeadlines() {
@@ -117,6 +121,12 @@ function SettingsPage() {
     return getMajorProjectRubric()
       .then((data) => setRubric(data.rubric))
       .catch((err) => setRubricLoadError(err.message));
+  }
+
+  function loadPendingGroups() {
+    return getMajorProjectPendingGroups()
+      .then((data) => setPendingGroups(data.pendingGroups))
+      .catch((err) => setPendingGroupsLoadError(err.message));
   }
 
   if (user && user.role !== "admin" && user.role !== "teacher") {
@@ -252,6 +262,7 @@ function SettingsPage() {
     try {
       const data = await syncTeams();
       setLastTeamSync(data.summary);
+      await loadPendingGroups();
     } catch (err) {
       setTeamSyncError(err.message);
     } finally {
@@ -661,6 +672,59 @@ function SettingsPage() {
                 >
                   {syncingTeams ? "Syncing..." : "Sync Teams"}
                 </button>
+              )}
+            </section>
+
+            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-ink">Pending Groups</h2>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    Groups listed in the sheet that don't have a team yet, and which members are
+                    still unregistered.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingGroupsLoadError(null);
+                    loadPendingGroups();
+                  }}
+                  className="shrink-0 rounded-md border border-surface-border px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+                >
+                  Refresh
+                </button>
+              </div>
+
+              {pendingGroupsLoadError && <p className="mt-3 text-sm text-danger">{pendingGroupsLoadError}</p>}
+              {!pendingGroupsLoadError && !pendingGroups && (
+                <p className="mt-3 text-sm text-ink-muted">Loading...</p>
+              )}
+              {pendingGroups && pendingGroups.length === 0 && (
+                <p className="mt-3 text-sm text-ink-muted">No pending groups - every sheet-listed group has a team.</p>
+              )}
+
+              {pendingGroups && pendingGroups.length > 0 && (
+                <ul className="mt-3 space-y-3">
+                  {pendingGroups.map((group) => (
+                    <li key={group.groupName} className="rounded border border-surface-border p-3">
+                      <p className="text-sm font-medium text-ink">{group.groupName}</p>
+                      <ul className="mt-1 space-y-1">
+                        {group.members.map((member) => (
+                          <li
+                            key={member.urn}
+                            className="flex items-center justify-between gap-2 text-xs text-ink-muted"
+                          >
+                            <span>{member.name}</span>
+                            <span className={member.registered ? "text-success" : "text-ink-muted"}>
+                              {member.registered ? "Registered" : "Not registered yet"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
               )}
             </section>
 
