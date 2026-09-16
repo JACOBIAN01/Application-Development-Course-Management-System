@@ -10,7 +10,7 @@ function requireSyncSecret(req, res, next) {
   if (!expected) {
     // Fail closed: never let this endpoint run unprotected just because a
     // deployment forgot to configure the secret.
-    return next(new AppError("Sync trigger is not configured.", 503));
+    return next(new AppError("Sync trigger is not configured.", 503, "NOT_CONFIGURED"));
   }
 
   const expectedBuffer = Buffer.from(expected);

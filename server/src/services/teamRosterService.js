@@ -36,7 +36,7 @@ function columnLetter(index) {
 function requireSpreadsheetId() {
   const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
   if (!spreadsheetId) {
-    throw new AppError("The Group Project MasterSheet is not configured.", 500);
+    throw new AppError("The Group Project MasterSheet is not configured.", 500, "NOT_CONFIGURED");
   }
   return spreadsheetId;
 }

@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
@@ -65,11 +66,20 @@ app.use((err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   const message = statusCode === 500 ? "Something went wrong. Please try again." : err.message;
 
+  // A short id ties the generic message shown to the client back to the
+  // full error logged here, without exposing internals to the response.
+  const requestId = crypto.randomUUID().slice(0, 8);
+  const logPrefix = `[${requestId}] ${req.method} ${req.originalUrl} -> ${statusCode}${
+    err.code ? ` (${err.code})` : ""
+  }`;
+
   if (statusCode === 500) {
-    console.error(err);
+    console.error(logPrefix, err);
+  } else {
+    console.warn(logPrefix, err.message);
   }
 
-  res.status(statusCode).json({ error: message });
+  res.status(statusCode).json({ error: message, requestId });
 });
 
 module.exports = app;
