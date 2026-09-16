@@ -552,8 +552,23 @@ async function addRubricComponent({ label, maxMarks }) {
   if (spreadsheetId) {
     const sheetId = await getSheetId(spreadsheetId, SHEET_NAME);
     if (sheetId !== null) {
-      await insertColumnBefore(spreadsheetId, sheetId, finalMarksColumn);
-      await updateRange(spreadsheetId, `'${SHEET_NAME}'!${columnLetter(finalMarksColumn)}1`, [[label]]);
+      const headerRow = (await readRange(spreadsheetId, `'${SHEET_NAME}'!1:1`))[0] || [];
+      const nextHeader = (headerRow[finalMarksColumn] || "").trim();
+      const isFinalMarksColumn = /^final\s*marks?$/i.test(nextHeader);
+
+      if (nextHeader && !isFinalMarksColumn) {
+        // A pre-existing placeholder column (e.g. staff pre-built "Marks
+        // N" columns before any rubric existed in the app) already sits
+        // here - claim it in place by relabeling its header instead of
+        // inserting a new column, which would leave the placeholder
+        // dangling and misalign every column after it.
+        await updateRange(spreadsheetId, `'${SHEET_NAME}'!${columnLetter(finalMarksColumn)}1`, [[label]]);
+      } else {
+        // Nothing to reuse (blank, or this position is the real Final
+        // Marks column) - insert a fresh column, same as before.
+        await insertColumnBefore(spreadsheetId, sheetId, finalMarksColumn);
+        await updateRange(spreadsheetId, `'${SHEET_NAME}'!${columnLetter(finalMarksColumn)}1`, [[label]]);
+      }
     }
   }
 
