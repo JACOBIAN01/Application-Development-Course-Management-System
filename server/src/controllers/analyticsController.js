@@ -1,4 +1,5 @@
 const analyticsService = require("../services/analyticsService");
+const teamAnalyticsService = require("../services/teamAnalyticsService");
 
 async function getWeeklyAnalytics(req, res, next) {
   try {
@@ -18,4 +19,13 @@ async function getProjectHealth(req, res, next) {
   }
 }
 
-module.exports = { getWeeklyAnalytics, getProjectHealth };
+async function getTeamAnalytics(req, res, next) {
+  try {
+    const analytics = await teamAnalyticsService.getTeamAnalyticsOverview();
+    res.json(analytics);
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { getWeeklyAnalytics, getProjectHealth, getTeamAnalytics };

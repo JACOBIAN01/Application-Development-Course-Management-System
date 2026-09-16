@@ -7,3 +7,7 @@ export function getWeeklyAnalytics() {
 export function getProjectHealth() {
   return request("/analytics/project-health");
 }
+
+export function getTeamAnalytics() {
+  return request("/analytics/teams");
+}

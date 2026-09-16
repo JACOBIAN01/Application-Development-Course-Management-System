@@ -13,5 +13,6 @@ router.get(
   requireRole(ROLES.ADMIN, ROLES.TEACHER),
   analyticsController.getProjectHealth
 );
+router.get("/teams", requireAuth, requireRole(ROLES.ADMIN, ROLES.TEACHER), analyticsController.getTeamAnalytics);
 
 module.exports = router;

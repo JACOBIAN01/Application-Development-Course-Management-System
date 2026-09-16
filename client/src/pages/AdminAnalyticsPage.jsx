@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { getWeeklyAnalytics, getProjectHealth } from "../api/analytics";
+import { getWeeklyAnalytics, getProjectHealth, getTeamAnalytics } from "../api/analytics";
+import { getMajorProjectPendingGroups } from "../api/settings";
+import { getTeam } from "../api/teams";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import StatCard from "../components/StatCard";
 import CampusBadge from "../components/CampusBadge";
+import TeamCommitBreakdown from "../components/TeamCommitBreakdown";
 import { PROJECT_STATUS_ORDER } from "../components/StatusBadge";
 
 const TABS = [
@@ -12,6 +15,7 @@ const TABS = [
   { id: "commits", label: "Commit Activity" },
   { id: "projects", label: "Project Health" },
   { id: "students", label: "Students" },
+  { id: "teams", label: "Team Projects" },
 ];
 
 const STATUS_BAR_COLORS = {
@@ -631,6 +635,239 @@ function StudentsTab({ analytics, campus }) {
   );
 }
 
+const EMPTY_TEAM_BUCKET = {
+  teamsFormed: 0,
+  teamsWithRepository: 0,
+  statusCounts: Object.fromEntries(PROJECT_STATUS_ORDER.map((status) => [status, 0])),
+  totalCommits: 0,
+  totalAdditions: 0,
+  totalDeletions: 0,
+};
+
+// Recomputes a team-growth week's totals from its per-team breakdown,
+// scoped to one campus - mirrors deriveWeekForCampus above but for teams.
+function deriveTeamWeekForCampus(week, campus) {
+  if (campus === "all") {
+    return week;
+  }
+  const teamsCommitted = week.teamsCommitted.filter((team) => team.campus === campus);
+  return {
+    ...week,
+    teamsCommitted,
+    totalCommits: teamsCommitted.reduce((sum, team) => sum + team.commitCount, 0),
+    totalAdditions: teamsCommitted.reduce((sum, team) => sum + team.additions, 0),
+    totalDeletions: teamsCommitted.reduce((sum, team) => sum + team.deletions, 0),
+  };
+}
+
+// Lazy-loaded only for the selected team - reuses the exact same
+// GET /api/teams/:teamId + commit-breakdown data a student sees for their
+// own team, already accessible to admin/teacher for any team.
+function TeamDrillDown({ teamId }) {
+  const [team, setTeam] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setTeam(null);
+    setError(null);
+    getTeam(teamId)
+      .then((data) => setTeam(data.team))
+      .catch((err) => setError(err.message));
+  }, [teamId]);
+
+  if (error) {
+    return <p className="mt-3 text-sm text-danger">Unable to load this team. Please try again.</p>;
+  }
+  if (!team) {
+    return <p className="mt-3 text-sm text-ink-muted">Loading team...</p>;
+  }
+
+  return (
+    <div className="mt-3 rounded-md border border-surface-border bg-white p-5">
+      <h3 className="text-sm font-semibold text-ink">{team.groupName || "Team"} — Who's Contributing</h3>
+      <p className="mt-1 text-xs text-ink-muted">
+        Commits made by each teammate to the team's shared project repository.
+      </p>
+      <div className="mt-3">
+        <TeamCommitBreakdown teamId={teamId} />
+      </div>
+    </div>
+  );
+}
+
+function TeamsTable({ teams, selectedTeamId, onSelect }) {
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const visible = query ? teams.filter((team) => team.groupName?.toLowerCase().includes(query)) : teams;
+
+  if (teams.length === 0) {
+    return <p className="mt-3 text-sm text-ink-muted">No teams formed yet.</p>;
+  }
+
+  return (
+    <div>
+      <label htmlFor="teamSearch" className="sr-only">
+        Search by group name
+      </label>
+      <input
+        id="teamSearch"
+        type="text"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        placeholder="Search by group name"
+        className="mt-3 w-full max-w-sm rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+      />
+      {visible.length === 0 ? (
+        <p className="mt-3 text-sm text-ink-muted">No teams match your search.</p>
+      ) : (
+        <div className="mt-3 max-h-96 overflow-auto rounded-md border border-surface-border bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="sticky top-0 border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
+              <tr>
+                <th className="px-4 py-3 font-medium">Group</th>
+                <th className="px-4 py-3 font-medium">Campus</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Members</th>
+                <th className="px-4 py-3" />
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((team) => (
+                <tr
+                  key={team.id}
+                  className={`border-b border-surface-border last:border-0 ${
+                    selectedTeamId === team.id ? "bg-accent/5" : ""
+                  }`}
+                >
+                  <td className="px-4 py-3 text-ink">{team.groupName || "(unnamed)"}</td>
+                  <td className="px-4 py-3">
+                    <CampusBadge campus={team.campus} />
+                  </td>
+                  <td className="px-4 py-3 text-ink-muted">{team.status}</td>
+                  <td className="px-4 py-3 text-ink-muted">{team.memberCount}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <button
+                      onClick={() => onSelect(team.id)}
+                      className="text-xs font-medium text-accent hover:underline"
+                    >
+                      {selectedTeamId === team.id ? "Selected" : "View Contributions →"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Team-only counterpart to the other tabs above - reuses the same
+// StatCard/StatusDistributionBar/WeekTrendBarChart/WeekTrendLineChart
+// building blocks, kept separate because a team's real status/repository
+// lives on its shared project, not any one member's own page (see
+// teamAnalyticsService.getTeamAnalyticsOverview).
+function TeamsTab({ teamAnalytics, pendingGroups, pendingGroupsError, campus }) {
+  const [selectedTeamId, setSelectedTeamId] = useState(null);
+  const [chartView, setChartView] = useState("bar");
+
+  const bucket = campus === "all" ? teamAnalytics.overall : teamAnalytics.byCampus[campus] || EMPTY_TEAM_BUCKET;
+  const scopedTeams =
+    campus === "all" ? teamAnalytics.teams : teamAnalytics.teams.filter((team) => team.campus === campus);
+  const scopedWeeks = teamAnalytics.weeks.map((week) => deriveTeamWeekForCampus(week, campus));
+  const startedCount = bucket.teamsFormed - (bucket.statusCounts["Not Started"] || 0);
+  const pendingCount = pendingGroups ? pendingGroups.length : null;
+
+  return (
+    <div className="mt-6 space-y-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard label="Groups Formed" value={bucket.teamsFormed} />
+        <StatCard
+          label="Groups Still Waiting"
+          value={pendingCount === null ? (pendingGroupsError ? "Unavailable" : "…") : pendingCount}
+          tone={pendingCount > 0 ? "warning" : "default"}
+        />
+        <StatCard
+          label="Teams That Have Started"
+          value={`${startedCount} (${pct(startedCount, bucket.teamsFormed)})`}
+          tone="success"
+        />
+        <StatCard
+          label="Teams With a Repository"
+          value={`${bucket.teamsWithRepository} (${pct(bucket.teamsWithRepository, bucket.teamsFormed)})`}
+        />
+      </div>
+
+      {campus === "all" && pendingCount !== null && (
+        <div className="rounded-md border border-warning/30 bg-warning/5 p-4 text-sm text-ink">
+          {pendingCount === 0 ? (
+            <p>Every group listed in the Group Project sheet has fully registered and formed a team.</p>
+          ) : (
+            <p>
+              <span className="font-medium">{pendingCount}</span> group{pendingCount === 1 ? "" : "s"} listed in the
+              Group Project sheet {pendingCount === 1 ? "is" : "are"} still waiting for one or more teammates to
+              register before their team can be created. (Shown for all campuses together, since not every listed
+              member has signed up yet.)
+            </p>
+          )}
+        </div>
+      )}
+      {pendingGroupsError && <p className="text-sm text-danger">Unable to load pending groups. Please try again.</p>}
+
+      <section className="rounded-md border border-surface-border bg-white p-5">
+        <h2 className="text-sm font-semibold text-ink">Where Teams Are In Their Project</h2>
+        <p className="mt-1 text-xs text-ink-muted">
+          Based on each team's shared project, not any single member's own page.
+        </p>
+        <StatusDistributionBar statusCounts={bucket.statusCounts} total={bucket.teamsFormed} />
+      </section>
+
+      <section className="rounded-md border border-surface-border bg-white p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-ink">Commit Growth Across Teams</h2>
+          <div className="flex gap-1 rounded border border-surface-border p-0.5 text-xs">
+            <button
+              onClick={() => setChartView("bar")}
+              className={`rounded px-2 py-1 font-medium transition-colors ${
+                chartView === "bar" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              Bar
+            </button>
+            <button
+              onClick={() => setChartView("line")}
+              className={`rounded px-2 py-1 font-medium transition-colors ${
+                chartView === "line" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              Line
+            </button>
+          </div>
+        </div>
+        {scopedWeeks.length === 0 ? (
+          <p className="mt-4 text-sm text-ink-muted">No commits have been synchronized yet for any team.</p>
+        ) : chartView === "bar" ? (
+          <div className="mt-4">
+            <WeekTrendBarChart weeks={scopedWeeks} />
+          </div>
+        ) : (
+          <div className="mt-4">
+            <WeekTrendLineChart weeks={scopedWeeks} />
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-md border border-surface-border bg-white p-5">
+        <h2 className="text-sm font-semibold text-ink">Teams</h2>
+        <p className="mt-1 text-xs text-ink-muted">Select a team to see who on it is contributing the most.</p>
+        <TeamsTable teams={scopedTeams} selectedTeamId={selectedTeamId} onSelect={setSelectedTeamId} />
+        {selectedTeamId && <TeamDrillDown key={selectedTeamId} teamId={selectedTeamId} />}
+      </section>
+    </div>
+  );
+}
+
 function AdminAnalyticsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -639,6 +876,10 @@ function AdminAnalyticsPage() {
   const [analyticsError, setAnalyticsError] = useState(null);
   const [projectHealth, setProjectHealth] = useState(null);
   const [projectHealthError, setProjectHealthError] = useState(null);
+  const [teamAnalytics, setTeamAnalytics] = useState(null);
+  const [teamAnalyticsError, setTeamAnalyticsError] = useState(null);
+  const [pendingGroups, setPendingGroups] = useState(null);
+  const [pendingGroupsError, setPendingGroupsError] = useState(null);
   const [campusFilter, setCampusFilter] = useState("all");
 
   useEffect(() => {
@@ -648,6 +889,12 @@ function AdminAnalyticsPage() {
     getProjectHealth()
       .then(setProjectHealth)
       .catch((err) => setProjectHealthError(err.message));
+    getTeamAnalytics()
+      .then(setTeamAnalytics)
+      .catch((err) => setTeamAnalyticsError(err.message));
+    getMajorProjectPendingGroups()
+      .then((data) => setPendingGroups(data.pendingGroups))
+      .catch((err) => setPendingGroupsError(err.message));
   }, []);
 
   if (user && user.role !== "admin" && user.role !== "teacher") {
@@ -750,6 +997,22 @@ function AdminAnalyticsPage() {
               ))}
 
             {activeTab === "students" && <StudentsTab analytics={analytics} campus={campusFilter} />}
+
+            {teamAnalyticsError && activeTab === "teams" && (
+              <p className="mt-4 text-sm text-danger">Unable to load team analytics. Please try again.</p>
+            )}
+
+            {activeTab === "teams" &&
+              (teamAnalytics ? (
+                <TeamsTab
+                  teamAnalytics={teamAnalytics}
+                  pendingGroups={pendingGroups}
+                  pendingGroupsError={pendingGroupsError}
+                  campus={campusFilter}
+                />
+              ) : (
+                !teamAnalyticsError && <p className="mt-6 text-sm text-ink-muted">Loading team analytics...</p>
+              ))}
           </>
         )}
       </main>
