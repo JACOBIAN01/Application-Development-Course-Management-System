@@ -140,13 +140,29 @@ async function syncOneRow({ row, rowNumber, groupName, rubric, finalMarksColumn 
     status: TEAM_STATUSES.ACTIVE,
     groupName: { $ne: groupName },
   });
-  if (conflicting) {
-    throw new AppError(`One of '${groupName}''s members already belongs to a different active team.`, 409);
-  }
 
   const marksFromRow = parseMarksFromRow(row, rubric, finalMarksColumn);
 
-  const existing = await Team.findOne({ groupName, status: TEAM_STATUSES.ACTIVE });
+  let existing = await Team.findOne({ groupName, status: TEAM_STATUSES.ACTIVE });
+
+  if (conflicting) {
+    const conflictingIds = conflicting.members.map((member) => String(member.student)).sort();
+    const newIds = [...memberIds].sort();
+    const sameMembers =
+      conflictingIds.length === newIds.length && conflictingIds.every((id, idx) => id === newIds[idx]);
+
+    // A FULL membership match under a different groupName means staff just
+    // relabeled this group in the sheet - relabel the Team instead of
+    // erroring. Only safe when no OTHER active team already holds the new
+    // name (existing === null, checked above before this mutation).
+    if (sameMembers && !existing) {
+      conflicting.groupName = groupName;
+      existing = conflicting;
+    } else {
+      throw new AppError(`One of '${groupName}''s members already belongs to a different active team.`, 409);
+    }
+  }
+
   if (existing) {
     const existingIds = existing.members.map((member) => String(member.student)).sort();
     const newIds = [...memberIds].sort();
