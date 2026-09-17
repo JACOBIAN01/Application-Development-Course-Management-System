@@ -1,7 +1,8 @@
 const mongoose = require("mongoose");
 const Team = require("../models/Team");
 const AppError = require("../utils/AppError");
-const { ROLES, TEAM_STATUSES } = require("../constants");
+const { TEAM_STATUSES } = require("../constants");
+const isStaff = require("../utils/isStaff");
 
 async function loadTeam(req, res, next) {
   try {
@@ -45,8 +46,7 @@ function requireTeamAccess(req, res, next) {
 // projectAccess.requireProjectAccess, since ProjectDetailPage is viewable
 // by staff for any student's project. Must run after loadTeam.
 function requireTeamViewAccess(req, res, next) {
-  const canView =
-    isActiveMember(req.team, req.user._id) || req.user.role === ROLES.TEACHER || req.user.role === ROLES.ADMIN;
+  const canView = isActiveMember(req.team, req.user._id) || isStaff(req.user);
 
   if (!canView) {
     return next(new AppError("You do not have access to this team.", 403));

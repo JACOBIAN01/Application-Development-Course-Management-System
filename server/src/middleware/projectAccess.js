@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
+const isStaff = require("../utils/isStaff");
 
 async function loadProject(req, res, next) {
   try {
@@ -42,8 +43,7 @@ function requireProjectOwner(req, res, next) {
 // The owning student, or any teacher/admin, may view a project. Teachers and
 // admins have read-only visibility across all projects. Must run after loadProject.
 function requireProjectAccess(req, res, next) {
-  const canView =
-    isOwner(req) || req.user.role === ROLES.TEACHER || req.user.role === ROLES.ADMIN;
+  const canView = isOwner(req) || isStaff(req.user);
 
   if (!canView) {
     return next(new AppError("You do not have access to this project.", 403));
