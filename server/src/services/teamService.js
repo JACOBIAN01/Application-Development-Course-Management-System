@@ -4,7 +4,7 @@ const Project = require("../models/Project");
 const Commit = require("../models/Commit");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
-const { PROJECT_TYPES, TEAM_STATUSES, MAJOR_PROJECT_MODES } = require("../constants");
+const { PROJECT_TYPES, TEAM_STATUSES } = require("../constants");
 const settingsService = require("./settingsService");
 const projectService = require("./projectService");
 const marksPortalService = require("./marksPortalService");
@@ -13,13 +13,6 @@ const githubService = require("./githubService");
 const teamRosterService = require("./teamRosterService");
 
 const MEMBER_POPULATE = { path: "members.student", select: "name email urn" };
-
-async function getConfigForStudent(student) {
-  if (!student.campus) {
-    return { mode: MAJOR_PROJECT_MODES.INDIVIDUAL };
-  }
-  return settingsService.resolveMajorProjectConfigForCampus(student.campus);
-}
 
 function memberId(entry) {
   return String(entry.student?._id || entry.student);
@@ -310,7 +303,6 @@ async function resolveDisplayContext(project, commitCount) {
 }
 
 module.exports = {
-  getConfigForStudent,
   getMyTeam,
   submitTeamRepository,
   clearTeamRepository,

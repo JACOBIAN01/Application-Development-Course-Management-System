@@ -1,9 +1,5 @@
 import request from "./client";
 
-export function getMyTeam() {
-  return request("/teams/mine");
-}
-
 export function getTeam(teamId) {
   return request(`/teams/${teamId}`);
 }
