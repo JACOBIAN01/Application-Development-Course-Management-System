@@ -1,8 +1,9 @@
 const User = require("../models/User");
 const Commit = require("../models/Commit");
 const Project = require("../models/Project");
-const { ROLES, PROJECT_STATUSES } = require("../constants");
+const { ROLES } = require("../constants");
 const { groupByWeek } = require("../utils/weekGrouping");
+const { createStatusCountsBucket, getOrCreateBucket } = require("../utils/analyticsBuckets");
 const problemStatementService = require("./problemStatementService");
 
 // null means "no activity in either week" - not worth reporting, so callers
@@ -130,13 +131,9 @@ async function getWeeklyAnalytics() {
 }
 
 function emptyProjectHealthBucket() {
-  const statusCounts = {};
-  Object.values(PROJECT_STATUSES).forEach((status) => {
-    statusCounts[status] = 0;
-  });
   return {
     totalProjects: 0,
-    statusCounts,
+    statusCounts: createStatusCountsBucket(),
     repositorySubmittedCount: 0,
     aiChatHistoryLinkSubmittedCount: 0,
     syncErrorCount: 0,
@@ -161,13 +158,7 @@ async function getProjectHealth() {
   const syncErrors = [];
 
   function bucketFor(campusName) {
-    if (!campusName) {
-      return null;
-    }
-    if (!byCampus[campusName]) {
-      byCampus[campusName] = emptyProjectHealthBucket();
-    }
-    return byCampus[campusName];
+    return getOrCreateBucket(byCampus, campusName, emptyProjectHealthBucket);
   }
 
   for (const project of projects) {

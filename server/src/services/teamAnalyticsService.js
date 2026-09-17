@@ -2,16 +2,13 @@ const Team = require("../models/Team");
 const Commit = require("../models/Commit");
 const { TEAM_STATUSES, PROJECT_STATUSES } = require("../constants");
 const { groupByWeek } = require("../utils/weekGrouping");
+const { createStatusCountsBucket, getOrCreateBucket } = require("../utils/analyticsBuckets");
 
 function emptyTeamBucket() {
-  const statusCounts = {};
-  Object.values(PROJECT_STATUSES).forEach((status) => {
-    statusCounts[status] = 0;
-  });
   return {
     teamsFormed: 0,
     teamsWithRepository: 0,
-    statusCounts,
+    statusCounts: createStatusCountsBucket(),
     totalCommits: 0,
     totalAdditions: 0,
     totalDeletions: 0,
@@ -38,13 +35,7 @@ async function getTeamAnalyticsOverview() {
   const teamIdToSummary = new Map();
 
   function bucketFor(campusName) {
-    if (!campusName) {
-      return null;
-    }
-    if (!byCampus[campusName]) {
-      byCampus[campusName] = emptyTeamBucket();
-    }
-    return byCampus[campusName];
+    return getOrCreateBucket(byCampus, campusName, emptyTeamBucket);
   }
 
   for (const team of teams) {
