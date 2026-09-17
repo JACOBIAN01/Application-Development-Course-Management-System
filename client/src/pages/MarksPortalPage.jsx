@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { getMyMarks } from "../api/marks";
 import { getMyVivaMarks } from "../api/viva";
 import { useAuth } from "../context/AuthContext";
@@ -24,10 +24,6 @@ function MarksPortalPage() {
       .then((data) => setViva(data.viva))
       .catch((err) => setVivaError(err.message));
   }, []);
-
-  if (user && user.role !== "student") {
-    return <Navigate to="/" replace />;
-  }
 
   const projectRows = marks ? PROJECT_MARK_ROWS.map((row) => ({ ...row, value: marks[row.key] })) : null;
   const vivaRows = viva ? VIVA_MARK_ROWS.map((row) => ({ ...row, value: viva[row.key] })) : null;

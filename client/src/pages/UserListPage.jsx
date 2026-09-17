@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { listUsers, resetUserPassword } from "../api/users";
 import AppHeader from "../components/AppHeader";
@@ -7,6 +7,7 @@ import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
 import PasswordResetFlow from "../components/PasswordResetFlow";
 import StatCard from "../components/StatCard";
+import { ROLES } from "../constants/roles";
 
 function UserListPage() {
   const navigate = useNavigate();
@@ -23,10 +24,6 @@ function UserListPage() {
       .then((data) => setUsers(data.users))
       .catch((err) => setError(err.message));
   }, []);
-
-  if (user && user.role !== "admin") {
-    return <Navigate to="/" replace />;
-  }
 
   const campusOptions = users
     ? [...new Set(users.map((u) => u.campus).filter(Boolean))].sort()
@@ -66,9 +63,9 @@ function UserListPage() {
         {users && users.length > 0 && (
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatCard label="Total Users" value={users.length} />
-            <StatCard label="Students" value={users.filter((u) => u.role === "student").length} />
-            <StatCard label="Instructors" value={users.filter((u) => u.role === "teacher").length} />
-            <StatCard label="Admins" value={users.filter((u) => u.role === "admin").length} />
+            <StatCard label="Students" value={users.filter((u) => u.role === ROLES.STUDENT).length} />
+            <StatCard label="Instructors" value={users.filter((u) => u.role === ROLES.TEACHER).length} />
+            <StatCard label="Admins" value={users.filter((u) => u.role === ROLES.ADMIN).length} />
             {Object.entries(
               users.reduce((counts, u) => {
                 if (u.campus) {
@@ -110,9 +107,9 @@ function UserListPage() {
                 className="rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               >
                 <option value="all">All Roles</option>
-                <option value="student">Students</option>
-                <option value="teacher">Instructors</option>
-                <option value="admin">Admins</option>
+                <option value={ROLES.STUDENT}>Students</option>
+                <option value={ROLES.TEACHER}>Instructors</option>
+                <option value={ROLES.ADMIN}>Admins</option>
               </select>
             </div>
             <div>
@@ -167,7 +164,7 @@ function UserListPage() {
                     </td>
                     <td className="break-all px-4 py-3 text-ink-muted">{u.urn || "—"}</td>
                     <td className="px-4 py-3 text-right">
-                      {(u.role === "admin" || u.role === "teacher") && u.id !== user?.id && (
+                      {(u.role === ROLES.ADMIN || u.role === ROLES.TEACHER) && u.id !== user?.id && (
                         <button
                           onClick={() => setResettingUser(u)}
                           className="text-xs font-medium text-accent hover:underline"

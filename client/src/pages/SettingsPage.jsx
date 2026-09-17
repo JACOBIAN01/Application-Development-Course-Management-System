@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   getSettings,
   updateSyncFrequency,
@@ -16,6 +16,7 @@ import {
 } from "../api/settings";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
+import { ROLES } from "../constants/roles";
 
 const FREQUENCY_LABELS = {
   once_per_week: "Once per week",
@@ -129,12 +130,8 @@ function SettingsPage() {
       .catch((err) => setPendingGroupsLoadError(err.message));
   }
 
-  if (user && user.role !== "admin" && user.role !== "teacher") {
-    return <Navigate to="/" replace />;
-  }
-
-  const canEditFrequency = user?.role === "admin";
-  const canEditDeadlines = user?.role === "admin";
+  const canEditFrequency = user?.role === ROLES.ADMIN;
+  const canEditDeadlines = user?.role === ROLES.ADMIN;
 
   const requestedTab = searchParams.get("tab");
   const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : "sync";

@@ -2,11 +2,12 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import RoleBadge from "./RoleBadge";
 import CampusBadge from "./CampusBadge";
+import { ROLES } from "../constants/roles";
 
 function AppHeader({ back, actions }) {
   const { user, logout } = useAuth();
-  const needsCampusEmail = user?.role === "student" && !user?.campus;
-  const needsUrn = user?.role === "student" && !user?.urn;
+  const needsCampusEmail = user?.role === ROLES.STUDENT && !user?.campus;
+  const needsUrn = user?.role === ROLES.STUDENT && !user?.urn;
 
   let profileWarning = null;
   if (needsCampusEmail && needsUrn) {

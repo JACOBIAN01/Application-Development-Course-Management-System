@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getWeeklyAnalytics, getProjectHealth, getTeamAnalytics } from "../api/analytics";
 import { getMajorProjectPendingGroups } from "../api/settings";
 import { getTeam } from "../api/teams";
-import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import StatCard from "../components/StatCard";
 import CampusBadge from "../components/CampusBadge";
@@ -870,7 +869,6 @@ function TeamsTab({ teamAnalytics, pendingGroups, pendingGroupsError, campus }) 
 
 function AdminAnalyticsPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [analytics, setAnalytics] = useState(null);
   const [analyticsError, setAnalyticsError] = useState(null);
@@ -896,10 +894,6 @@ function AdminAnalyticsPage() {
       .then((data) => setPendingGroups(data.pendingGroups))
       .catch((err) => setPendingGroupsError(err.message));
   }, []);
-
-  if (user && user.role !== "admin" && user.role !== "teacher") {
-    return <Navigate to="/" replace />;
-  }
 
   const requestedTab = searchParams.get("tab");
   const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : "overview";

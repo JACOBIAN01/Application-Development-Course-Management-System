@@ -10,11 +10,12 @@ import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
 import EmailEditModal from "../components/EmailEditModal";
 import UrnEditModal from "../components/UrnEditModal";
+import { ROLES } from "../constants/roles";
 
 function ProfilePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isStudent = user?.role === "student";
+  const isStudent = user?.role === ROLES.STUDENT;
   const needsCampusEmail = isStudent && !user?.campus;
   const needsUrn = isStudent && !user?.urn;
   let profileWarningMessage = null;

@@ -6,6 +6,7 @@ import AppHeader from "../components/AppHeader";
 import TypedConfirmModal from "../components/TypedConfirmModal";
 import PasswordResetFlow from "../components/PasswordResetFlow";
 import CampusBadge from "../components/CampusBadge";
+import { ROLES } from "../constants/roles";
 
 function StudentListPage() {
   const { user } = useAuth();
@@ -48,9 +49,9 @@ function StudentListPage() {
     <div className="min-h-screen bg-surface-subtle">
       <AppHeader
         actions={
-          (user?.role === "admin" || user?.role === "teacher") && (
+          (user?.role === ROLES.ADMIN || user?.role === ROLES.TEACHER) && (
             <>
-              {user?.role === "admin" && (
+              {user?.role === ROLES.ADMIN && (
                 <Link
                   to="/admin/users"
                   className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
@@ -70,7 +71,7 @@ function StudentListPage() {
               >
                 Config
               </Link>
-              {user?.role === "admin" && (
+              {user?.role === ROLES.ADMIN && (
                 <Link
                   to="/admin/campuses"
                   className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
@@ -155,7 +156,7 @@ function StudentListPage() {
                     <td className="break-all px-4 py-3 text-ink-muted">{student.urn || "—"}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-                        {user?.role === "admin" && (
+                        {user?.role === ROLES.ADMIN && (
                           <>
                             <button
                               onClick={() => setResettingStudent(student)}

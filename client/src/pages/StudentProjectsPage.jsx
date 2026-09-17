@@ -7,6 +7,7 @@ import AppHeader from "../components/AppHeader";
 import ProjectCard from "../components/ProjectCard";
 import TypedConfirmModal from "../components/TypedConfirmModal";
 import CampusBadge from "../components/CampusBadge";
+import { ROLES } from "../constants/roles";
 
 function StudentProjectsPage() {
   const { studentId } = useParams();
@@ -78,7 +79,7 @@ function StudentProjectsPage() {
                   project={project}
                   deadline={deadlines[project.type]}
                   adminActions={
-                    user?.role === "admin" && (
+                    user?.role === ROLES.ADMIN && (
                       <>
                         <button
                           onClick={() => setPendingAction({ type: "clear", project })}

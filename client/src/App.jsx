@@ -13,6 +13,7 @@ import MarksPortalPage from "./pages/MarksPortalPage";
 import UserListPage from "./pages/UserListPage";
 import CampusListPage from "./pages/CampusListPage";
 import ProfilePage from "./pages/ProfilePage";
+import { ROLES } from "./constants/roles";
 
 function App() {
   return (
@@ -61,7 +62,7 @@ function App() {
         <Route
           path="/admin/settings"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={[ROLES.ADMIN, ROLES.TEACHER]}>
               <SettingsPage />
             </ProtectedRoute>
           }
@@ -69,7 +70,7 @@ function App() {
         <Route
           path="/admin/analytics"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={[ROLES.ADMIN, ROLES.TEACHER]}>
               <AdminAnalyticsPage />
             </ProtectedRoute>
           }
@@ -77,7 +78,7 @@ function App() {
         <Route
           path="/admin/users"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={[ROLES.ADMIN]}>
               <UserListPage />
             </ProtectedRoute>
           }
@@ -85,7 +86,7 @@ function App() {
         <Route
           path="/admin/campuses"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={[ROLES.ADMIN]}>
               <CampusListPage />
             </ProtectedRoute>
           }
@@ -93,7 +94,7 @@ function App() {
         <Route
           path="/marks"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={[ROLES.STUDENT]}>
               <MarksPortalPage />
             </ProtectedRoute>
           }

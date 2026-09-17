@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useNavigate } from "react-router-dom";
 import { listCampuses, createCampus, updateCampus, activateCampus, deactivateCampus } from "../api/campuses";
 import AppHeader from "../components/AppHeader";
 import CampusModal from "../components/CampusModal";
 
 function CampusListPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [campuses, setCampuses] = useState(null);
   const [error, setError] = useState(null);
   const [editingCampus, setEditingCampus] = useState(null);
@@ -19,10 +17,6 @@ function CampusListPage() {
       .then((data) => setCampuses(data.campuses))
       .catch((err) => setError(err.message));
   }, []);
-
-  if (user && user.role !== "admin") {
-    return <Navigate to="/" replace />;
-  }
 
   async function handleSave({ name, emailDomain }) {
     if (editingCampus) {

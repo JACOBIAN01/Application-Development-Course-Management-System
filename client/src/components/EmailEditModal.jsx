@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import Modal from "./Modal";
+import { ROLES } from "../constants/roles";
 
 function EmailEditModal({ onClose }) {
   const { user, updateEmail } = useAuth();
@@ -24,7 +25,7 @@ function EmailEditModal({ onClose }) {
   return (
     <Modal onClose={onClose} ariaLabel="Edit Email">
       <h2 className="text-base font-semibold text-ink">Edit Email</h2>
-      {user?.role === "student" && (
+      {user?.role === ROLES.STUDENT && (
         <p className="mt-2 text-sm text-ink-muted">
           If your email doesn't match your official campus email, you won't be assigned a campus.
         </p>

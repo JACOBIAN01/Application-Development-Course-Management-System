@@ -12,6 +12,7 @@ import CommitDetailModal from "../components/CommitDetailModal";
 import CampusBadge from "../components/CampusBadge";
 import TeamCommitBreakdown from "../components/TeamCommitBreakdown";
 import { formatMark } from "../utils/marks";
+import { ROLES } from "../constants/roles";
 
 const EXECUTABLE_PROJECT_TYPES = ["Desktop Application", "Mobile Application"];
 
@@ -162,7 +163,7 @@ function ProjectDetailPage() {
       .catch((err) => setTimelineError(err.message));
   }, [projectId]);
 
-  const canEditMarks = user?.role === "admin" || user?.role === "teacher";
+  const canEditMarks = user?.role === ROLES.ADMIN || user?.role === ROLES.TEACHER;
 
   return (
     <div className="min-h-screen bg-surface-subtle">
