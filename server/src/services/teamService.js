@@ -122,13 +122,27 @@ async function updateMyGithubUsername(team, student, username) {
 // Admin/teacher marks entry - validated against the current rubric, saved
 // to Mongo, then mirrored immediately into the sheet (not deferred to the
 // next manual "Sync Teams" pull) - see the Marks direction rules.
+function parseMarkValue(value, { maxMarks, label }) {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new AppError(`${label} must be a non-negative number.`, 400);
+  }
+  if (maxMarks !== null && maxMarks !== undefined && parsed > maxMarks) {
+    throw new AppError(`${label} cannot exceed ${maxMarks}.`, 400);
+  }
+  return parsed;
+}
+
 async function updateTeamMarks(team, { components, final }) {
   const rubric = await settingsService.getMajorProjectRubric();
-  const rubricKeys = new Set(rubric.map((component) => component.key));
+  const rubricByKey = new Map(rubric.map((component) => [component.key, component]));
 
   if (components && typeof components === "object") {
     for (const key of Object.keys(components)) {
-      if (!rubricKeys.has(key)) {
+      if (!rubricByKey.has(key)) {
         throw new AppError(`Unknown rubric component: ${key}`, 400);
       }
     }
@@ -139,11 +153,12 @@ async function updateTeamMarks(team, { components, final }) {
   }
   if (components && typeof components === "object") {
     for (const [key, value] of Object.entries(components)) {
-      team.marks.components.set(key, value === null || value === undefined ? null : Number(value));
+      const { maxMarks, label } = rubricByKey.get(key);
+      team.marks.components.set(key, parseMarkValue(value, { maxMarks, label }));
     }
   }
   if (final !== undefined) {
-    team.marks.final = final === null ? null : Number(final);
+    team.marks.final = parseMarkValue(final, { maxMarks: null, label: "Final marks" });
   }
   await team.save();
 

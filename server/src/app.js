@@ -1,7 +1,9 @@
 const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
+const rateLimit = require("express-rate-limit");
 const authRoutes = require("./routes/authRoutes");
 const projectRoutes = require("./routes/projectRoutes");
 const teamRoutes = require("./routes/teamRoutes");
@@ -16,6 +18,8 @@ const internalRoutes = require("./routes/internalRoutes");
 const marksRoutes = require("./routes/marksRoutes");
 
 const app = express();
+
+app.use(helmet());
 
 // CLIENT_ORIGIN is a comma-separated list so a preview/staging frontend
 // (e.g. a Vercel PR preview URL) can be added without a code change.
@@ -39,6 +43,17 @@ app.use(
 );
 app.use(express.json());
 app.use(cookieParser());
+
+// Auth endpoints have no other brute-force protection (no account lockout),
+// so throttle by IP here to prevent unlimited password-guessing/mass-registration.
+const authRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many attempts. Please try again later." },
+});
+app.use("/api/auth", authRateLimiter);
 
 app.get("/api/health", (req, res) => {
   res.json({
