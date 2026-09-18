@@ -19,6 +19,13 @@ const marksRoutes = require("./routes/marksRoutes");
 
 const app = express();
 
+// Render puts the app behind exactly one reverse proxy - without this,
+// req.ip resolves to that proxy's address for every request, so the
+// /api/auth rate limiter below would key ALL clients into a single shared
+// bucket instead of one per real client IP. `true` would trust the whole
+// (spoofable) X-Forwarded-For chain, so trust only that one hop.
+app.set("trust proxy", 1);
+
 app.use(helmet());
 
 // CLIENT_ORIGIN is a comma-separated list so a preview/staging frontend
