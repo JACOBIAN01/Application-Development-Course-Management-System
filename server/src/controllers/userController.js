@@ -43,4 +43,18 @@ async function resetPassword(req, res, next) {
   }
 }
 
-module.exports = { listUsers, resetPassword };
+async function removeUser(req, res, next) {
+  try {
+    const { userId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      throw new AppError("Instructor not found.", 404);
+    }
+
+    await userService.removeTeacher(req.user, userId);
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { listUsers, resetPassword, removeUser };

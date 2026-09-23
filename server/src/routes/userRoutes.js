@@ -14,4 +14,8 @@ router.get("/", requireAuth, requireRole(ROLES.ADMIN), userController.listUsers)
 // admin's own, never a student's - see userService.resetUserPassword).
 router.post("/:userId/reset-password", requireAuth, requireRole(ROLES.ADMIN), userController.resetPassword);
 
+// Admin only - removes an instructor account (never the acting admin's
+// own, never an admin's - see userService.removeTeacher's role scoping).
+router.delete("/:userId", requireAuth, requireRole(ROLES.ADMIN), userController.removeUser);
+
 module.exports = router;

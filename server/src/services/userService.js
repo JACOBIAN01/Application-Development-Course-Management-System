@@ -30,4 +30,27 @@ async function resetUserPassword(actingAdmin, targetUserId, customPassword) {
   return newPassword;
 }
 
-module.exports = { resetUserPassword };
+// Lets an admin permanently remove an instructor's account. Unlike
+// resetUserPassword, this is scoped to role: ROLES.TEACHER only (not
+// admin/teacher) - deleting an admin account is a materially bigger risk
+// than resetting one's password, so this endpoint can never be used
+// against an admin no matter what id is passed. Teachers own no other
+// data (no Project/Commit/Team doc references a teacher's id), so unlike
+// studentService.removeStudent there is no cascade to clean up - this is
+// just the User document itself.
+async function removeTeacher(actingAdmin, targetUserId) {
+  if (targetUserId === actingAdmin._id.toString()) {
+    throw new AppError("You cannot remove your own account from here.", 400);
+  }
+
+  const targetUser = await User.findOne({ _id: targetUserId, role: ROLES.TEACHER });
+  if (!targetUser) {
+    throw new AppError("Instructor not found.", 404);
+  }
+
+  await User.deleteOne({ _id: targetUserId });
+
+  console.log(`Admin ${actingAdmin._id} removed instructor ${targetUserId} (${targetUser.email}).`);
+}
+
+module.exports = { resetUserPassword, removeTeacher };
