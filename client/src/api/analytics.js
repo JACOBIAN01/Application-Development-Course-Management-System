@@ -11,3 +11,7 @@ export function getProjectHealth() {
 export function getTeamAnalytics() {
   return request("/analytics/teams");
 }
+
+export function getMyActivity() {
+  return request("/analytics/me");
+}

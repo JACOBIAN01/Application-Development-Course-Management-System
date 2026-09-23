@@ -11,6 +11,7 @@ import StudentProjectsPage from "./pages/StudentProjectsPage";
 import SettingsPage from "./pages/SettingsPage";
 import AdminAnalyticsPage from "./pages/AdminAnalyticsPage";
 import MarksPortalPage from "./pages/MarksPortalPage";
+import ActivityPage from "./pages/ActivityPage";
 import UserListPage from "./pages/UserListPage";
 import CampusListPage from "./pages/CampusListPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -98,6 +99,14 @@ function App() {
             element={
               <ProtectedRoute roles={[ROLES.STUDENT]}>
                 <MarksPortalPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/activity"
+            element={
+              <ProtectedRoute roles={[ROLES.STUDENT]}>
+                <ActivityPage />
               </ProtectedRoute>
             }
           />

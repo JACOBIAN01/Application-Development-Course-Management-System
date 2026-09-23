@@ -28,4 +28,13 @@ async function getTeamAnalytics(req, res, next) {
   }
 }
 
-module.exports = { getWeeklyAnalytics, getProjectHealth, getTeamAnalytics };
+async function getMyActivity(req, res, next) {
+  try {
+    const activity = await analyticsService.getMyActivity(req.user._id);
+    res.json(activity);
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { getWeeklyAnalytics, getProjectHealth, getTeamAnalytics, getMyActivity };

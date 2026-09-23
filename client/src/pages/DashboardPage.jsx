@@ -89,6 +89,12 @@ function DashboardPage() {
         actions={
           <>
             <Link
+              to="/activity"
+              className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
+            >
+              Activity
+            </Link>
+            <Link
               to="/marks"
               className="rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-light hover:text-ink"
             >

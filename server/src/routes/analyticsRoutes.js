@@ -15,4 +15,7 @@ router.get(
 );
 router.get("/teams", requireAuth, requireRole(ROLES.ADMIN, ROLES.TEACHER), analyticsController.getTeamAnalytics);
 
+// No role restriction - scoped to the caller's own commits/projects only.
+router.get("/me", requireAuth, analyticsController.getMyActivity);
+
 module.exports = router;

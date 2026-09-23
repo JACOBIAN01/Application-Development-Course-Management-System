@@ -229,4 +229,77 @@ async function getProjectHealth() {
   return { overall, byCampus, problemStatementBankSize, syncErrors };
 }
 
-module.exports = { getWeeklyAnalytics, getProjectHealth };
+// Distinct calendar days (in UTC) on which the student committed at least
+// once, sorted ascending - the basis for both streak numbers below.
+function distinctCommitDays(commits) {
+  const days = new Set(commits.map((commit) => commit.committedAt.toISOString().slice(0, 10)));
+  return Array.from(days)
+    .map((day) => new Date(`${day}T00:00:00.000Z`))
+    .sort((a, b) => a.getTime() - b.getTime());
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Longest run of consecutive calendar days with a commit, and the length of
+// the run ending on the most recent commit day only if that run reaches
+// today or yesterday (otherwise the "current" streak is considered broken).
+function computeStreaks(commitDays) {
+  if (commitDays.length === 0) {
+    return { currentStreak: 0, longestStreak: 0 };
+  }
+
+  let longestStreak = 1;
+  let runLength = 1;
+  for (let i = 1; i < commitDays.length; i += 1) {
+    const dayGap = Math.round((commitDays[i].getTime() - commitDays[i - 1].getTime()) / DAY_MS);
+    runLength = dayGap === 1 ? runLength + 1 : 1;
+    longestStreak = Math.max(longestStreak, runLength);
+  }
+
+  const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+  const lastCommitDay = commitDays[commitDays.length - 1];
+  const daysSinceLastCommit = Math.round((today.getTime() - lastCommitDay.getTime()) / DAY_MS);
+  const currentStreak = daysSinceLastCommit <= 1 ? runLength : 0;
+
+  return { currentStreak, longestStreak };
+}
+
+// Personal, single-student equivalent of getWeeklyAnalytics above - same
+// week-bucketing utility, but scoped to one student's own commits rather
+// than the whole cohort, so any authenticated user can safely call it for
+// themselves without a role check.
+async function getMyActivity(studentId) {
+  const commits = await Commit.find({ student: studentId })
+    .select("committedAt additions deletions filesChanged")
+    .sort({ committedAt: 1 });
+
+  if (commits.length === 0) {
+    return { weeks: [], currentStreak: 0, longestStreak: 0 };
+  }
+
+  const weeks = groupByWeek(commits, (commit) => commit.committedAt, commits[0].committedAt).map((week) => {
+    const totals = week.items.reduce(
+      (acc, commit) => {
+        acc.additions += commit.additions || 0;
+        acc.deletions += commit.deletions || 0;
+        acc.filesChanged += commit.filesChanged || 0;
+        return acc;
+      },
+      { additions: 0, deletions: 0, filesChanged: 0 }
+    );
+
+    return {
+      weekNumber: week.weekNumber,
+      startDate: week.startDate,
+      endDate: week.endDate,
+      commitCount: week.items.length,
+      ...totals,
+    };
+  });
+
+  const { currentStreak, longestStreak } = computeStreaks(distinctCommitDays(commits));
+
+  return { weeks, currentStreak, longestStreak };
+}
+
+module.exports = { getWeeklyAnalytics, getProjectHealth, getMyActivity };
