@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import Modal from "./Modal";
 import { ROLES } from "../constants/roles";
 
 function EmailEditModal({ onClose }) {
   const { user, updateEmail } = useAuth();
+  const { showToast } = useToast();
   const [email, setEmail] = useState(user?.email || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -15,6 +17,7 @@ function EmailEditModal({ onClose }) {
     setError(null);
     try {
       await updateEmail(email.trim());
+      showToast("Email updated successfully.");
       onClose();
     } catch (err) {
       setError(err.message);

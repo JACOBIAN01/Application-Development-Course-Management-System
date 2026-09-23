@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { submitTeamRepository, verifyTeamRepository } from "../api/teams";
 import Modal from "./Modal";
+import { useToast } from "../context/ToastContext";
 
 // Mirrors RepositoryModal's form exactly, but posts to the team endpoint -
 // kept as a separate component rather than branching RepositoryModal so
@@ -9,6 +10,7 @@ import Modal from "./Modal";
 // shared by both (enforced server-side against the team's single
 // repository record).
 function TeamRepositoryModal({ team, repository, onClose, onSubmitted }) {
+  const { showToast } = useToast();
   const isChange = Boolean(repository);
 
   const [url, setUrl] = useState("");
@@ -51,6 +53,7 @@ function TeamRepositoryModal({ team, repository, onClose, onSubmitted }) {
     setSubmitting(true);
     try {
       const data = await submitTeamRepository(team.id, url);
+      showToast(isChange ? "Repository changed successfully." : "Repository submitted successfully.");
       onSubmitted(data);
     } catch (err) {
       setSubmitError(err.message);

@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import Modal from "./Modal";
 
 function UrnEditModal({ onClose }) {
   const { user, updateUrn } = useAuth();
+  const { showToast } = useToast();
   const [urn, setUrn] = useState(user?.urn || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -14,6 +16,7 @@ function UrnEditModal({ onClose }) {
     setError(null);
     try {
       await updateUrn(urn.trim());
+      showToast("URN updated successfully.");
       onClose();
     } catch (err) {
       setError(err.message);

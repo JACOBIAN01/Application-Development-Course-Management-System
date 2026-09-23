@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { submitAiChatHistoryLink } from "../api/projects";
 import Modal from "./Modal";
+import { useToast } from "../context/ToastContext";
 
 function AiChatHistoryLinkModal({ project, onClose, onSubmitted }) {
+  const { showToast } = useToast();
   const isChange = Boolean(project.aiChatHistoryLink);
   const [url, setUrl] = useState(project.aiChatHistoryLink?.url || "");
   const [submitting, setSubmitting] = useState(false);
@@ -14,6 +16,7 @@ function AiChatHistoryLinkModal({ project, onClose, onSubmitted }) {
     setError(null);
     try {
       const data = await submitAiChatHistoryLink(project.id, url);
+      showToast(isChange ? "AI chat history link updated successfully." : "AI chat history link submitted successfully.");
       onSubmitted(data.project);
     } catch (err) {
       setError(err.message);

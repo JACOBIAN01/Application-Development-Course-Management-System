@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { listProblemStatements, selectProblemStatement } from "../api/problemStatements";
 import Modal from "./Modal";
+import { useToast } from "../context/ToastContext";
 
 function ProblemStatementModal({ project, onClose, onSelected }) {
+  const { showToast } = useToast();
   const isChange = Boolean(project.problemStatement);
   const [problemStatements, setProblemStatements] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -44,6 +46,7 @@ function ProblemStatementModal({ project, onClose, onSelected }) {
     setSelectingId(sheetId);
     try {
       const data = await selectProblemStatement(project.id, sheetId);
+      showToast(isChange ? "Problem statement changed successfully." : "Problem statement selected successfully.");
       onSelected(data.project);
     } catch (err) {
       setSelectError(err.message);

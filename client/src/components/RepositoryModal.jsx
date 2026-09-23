@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { submitRepository, verifyRepository } from "../api/projects";
 import Modal from "./Modal";
+import { useToast } from "../context/ToastContext";
 
 function RepositoryModal({ project, onClose, onSubmitted }) {
+  const { showToast } = useToast();
   const isChange = Boolean(project.repository);
 
   const [url, setUrl] = useState("");
@@ -45,6 +47,7 @@ function RepositoryModal({ project, onClose, onSubmitted }) {
     setSubmitting(true);
     try {
       const data = await submitRepository(project.id, url);
+      showToast(isChange ? "Repository changed successfully." : "Repository submitted successfully.");
       onSubmitted(data.project);
     } catch (err) {
       setSubmitError(err.message);

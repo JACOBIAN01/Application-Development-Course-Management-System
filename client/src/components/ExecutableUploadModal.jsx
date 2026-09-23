@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { submitExecutable } from "../api/projects";
 import Modal from "./Modal";
+import { useToast } from "../context/ToastContext";
 
 const EXTENSION_BY_TYPE = {
   "Desktop Application": ".dmg",
@@ -8,6 +9,7 @@ const EXTENSION_BY_TYPE = {
 };
 
 function ExecutableUploadModal({ project, onClose, onSubmitted }) {
+  const { showToast } = useToast();
   const isReplace = Boolean(project.executable);
   const expectedExt = EXTENSION_BY_TYPE[project.type];
   const [file, setFile] = useState(null);
@@ -35,6 +37,7 @@ function ExecutableUploadModal({ project, onClose, onSubmitted }) {
     setError(null);
     try {
       const data = await submitExecutable(project.id, file);
+      showToast(isReplace ? "Executable replaced successfully." : "Executable submitted successfully.");
       onSubmitted(data.project);
     } catch (err) {
       setError(err.message);

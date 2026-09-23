@@ -11,6 +11,8 @@ import RepositoryModal from "../components/RepositoryModal";
 import TeamRepositoryModal from "../components/TeamRepositoryModal";
 import AiChatHistoryLinkModal from "../components/AiChatHistoryLinkModal";
 import ExecutableUploadModal from "../components/ExecutableUploadModal";
+import LoadingState from "../components/LoadingState";
+import EmptyState from "../components/EmptyState";
 
 function DashboardPage() {
   const { user } = useAuth();
@@ -108,9 +110,17 @@ function DashboardPage() {
           Manage your project submissions, repositories, progress, and evaluation status.
         </p>
 
-        {error && <p className="mt-6 text-sm text-danger">Unable to load your projects. Please try again.</p>}
+        {error && (
+          <div className="mt-6">
+            <EmptyState message="Unable to load your projects. Please try again." tone="danger" />
+          </div>
+        )}
 
-        {!error && !projects && <p className="mt-6 text-sm text-ink-muted">Loading projects...</p>}
+        {!error && !projects && (
+          <div className="mt-6">
+            <LoadingState message="Loading projects..." />
+          </div>
+        )}
 
         {projects && (
           <div className="mt-5 flex flex-col gap-4">

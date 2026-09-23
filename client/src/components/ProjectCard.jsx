@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import StatusBadge from "./StatusBadge";
 import DeadlineBadge from "./DeadlineBadge";
+import ProjectProgressSteps from "./ProjectProgressSteps";
 import { getExecutableDownloadUrl } from "../api/projects";
 
 const EXECUTABLE_PROJECT_TYPES = ["Desktop Application", "Mobile Application"];
@@ -92,6 +93,8 @@ function ProjectCard({
         </div>
       </div>
 
+      <ProjectProgressSteps status={project.status} />
+
       <div className="mt-3 flex-1">
         {project.problemStatement ? (
           <div className="flex items-start justify-between gap-2">
@@ -120,7 +123,10 @@ function ProjectCard({
 
         {problemStatementLocked && onSelectProblemStatement && (
           <p className="mt-1 text-xs text-warning">
-            Resolve the warning above before selecting a problem statement.
+            Resolve the warning above before selecting a problem statement.{" "}
+            <Link to="/profile" className="font-medium text-accent hover:underline">
+              Go to Profile →
+            </Link>
           </p>
         )}
 
