@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { listUsers, resetUserPassword } from "../api/users";
+import { listUsers, resetUserPassword, removeUser } from "../api/users";
 import AppHeader from "../components/AppHeader";
 import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
 import PasswordResetFlow from "../components/PasswordResetFlow";
+import TypedConfirmModal from "../components/TypedConfirmModal";
 import StatCard from "../components/StatCard";
 import { ROLES } from "../constants/roles";
 
@@ -15,6 +16,7 @@ function UserListPage() {
   const [users, setUsers] = useState(null);
   const [error, setError] = useState(null);
   const [resettingUser, setResettingUser] = useState(null);
+  const [removingUser, setRemovingUser] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [campusFilter, setCampusFilter] = useState("all");
@@ -24,6 +26,12 @@ function UserListPage() {
       .then((data) => setUsers(data.users))
       .catch((err) => setError(err.message));
   }, []);
+
+  async function handleRemoveUser() {
+    await removeUser(removingUser.id);
+    setUsers((prev) => prev.filter((u) => u.id !== removingUser.id));
+    setRemovingUser(null);
+  }
 
   const campusOptions = users
     ? [...new Set(users.map((u) => u.campus).filter(Boolean))].sort()
@@ -164,14 +172,24 @@ function UserListPage() {
                     </td>
                     <td className="break-all px-4 py-3 text-ink-muted">{u.urn || "—"}</td>
                     <td className="px-4 py-3 text-right">
-                      {(u.role === ROLES.ADMIN || u.role === ROLES.TEACHER) && u.id !== user?.id && (
-                        <button
-                          onClick={() => setResettingUser(u)}
-                          className="text-xs font-medium text-accent hover:underline"
-                        >
-                          Reset Password
-                        </button>
-                      )}
+                      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+                        {(u.role === ROLES.ADMIN || u.role === ROLES.TEACHER) && u.id !== user?.id && (
+                          <button
+                            onClick={() => setResettingUser(u)}
+                            className="text-xs font-medium text-accent hover:underline"
+                          >
+                            Reset Password
+                          </button>
+                        )}
+                        {u.role === ROLES.TEACHER && u.id !== user?.id && (
+                          <button
+                            onClick={() => setRemovingUser(u)}
+                            className="text-xs font-medium text-danger hover:underline"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -186,6 +204,17 @@ function UserListPage() {
         onClose={() => setResettingUser(null)}
         onReset={(target, newPassword) => resetUserPassword(target.id, newPassword)}
       />
+
+      {removingUser && (
+        <TypedConfirmModal
+          title="Remove Instructor"
+          warning={`This permanently deletes ${removingUser.name}'s instructor account. This cannot be undone.`}
+          expectedText={removingUser.email}
+          confirmLabel="Remove Instructor"
+          onConfirm={handleRemoveUser}
+          onClose={() => setRemovingUser(null)}
+        />
+      )}
     </div>
   );
 }

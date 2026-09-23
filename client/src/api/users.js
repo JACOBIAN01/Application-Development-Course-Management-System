@@ -10,3 +10,7 @@ export function resetUserPassword(userId, newPassword) {
     body: JSON.stringify({ newPassword: newPassword || undefined }),
   });
 }
+
+export function removeUser(userId) {
+  return request(`/users/${userId}`, { method: "DELETE" });
+}
