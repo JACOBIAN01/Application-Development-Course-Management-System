@@ -52,7 +52,11 @@ app.use(express.json());
 app.use(cookieParser());
 
 // Auth endpoints have no other brute-force protection (no account lockout),
-// so throttle by IP here to prevent unlimited password-guessing/mass-registration.
+// so this throttles by IP to prevent unlimited password-guessing/mass-registration.
+// Temporarily not applied anywhere: a blanket mount on /api/auth shared its
+// bucket with GET /me (called on every page load), which was locking out
+// groups of students behind a shared IP. Kept here, unused, to be reattached
+// with per-route scoping (e.g. only /login and /register) later.
 const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
@@ -60,7 +64,6 @@ const authRateLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many attempts. Please try again later." },
 });
-app.use("/api/auth", authRateLimiter);
 
 app.get("/api/health", (req, res) => {
   res.json({
