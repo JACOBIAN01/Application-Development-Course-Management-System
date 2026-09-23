@@ -19,6 +19,12 @@ const EXECUTABLE_EXTENSION_BY_TYPE = {
 // A student always has exactly one project per type. Called after
 // registration, and defensively before listing projects, so a student
 // never ends up missing a slot.
+//
+// Concurrent calls for the same student (e.g. two dashboard requests
+// racing right after login) can both see the same missing types. Each
+// slot is created with an upsert so a losing request's duplicate-key
+// collision on the {student, type} unique index is treated as "the slot
+// already exists" rather than an error.
 async function ensureStudentProjects(studentId) {
   const existing = await Project.find({ student: studentId }).select("type");
   const existingTypes = new Set(existing.map((p) => p.type));
@@ -28,9 +34,23 @@ async function ensureStudentProjects(studentId) {
     return;
   }
 
-  await Project.insertMany(
-    missingTypes.map((type) => ({ student: studentId, type })),
-    { ordered: false }
+  await Promise.all(
+    missingTypes.map(async (type) => {
+      try {
+        await Project.updateOne(
+          { student: studentId, type },
+          { $setOnInsert: { student: studentId, type } },
+          { upsert: true }
+        );
+      } catch (error) {
+        // A concurrent request can still lose a duplicate-key race on the
+        // {student, type} unique index even with an upsert - that means the
+        // slot now exists, which is exactly what this function guarantees.
+        if (error.code !== 11000) {
+          throw error;
+        }
+      }
+    })
   );
 }
 
