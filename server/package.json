@@ -1,6 +1,6 @@
 {
   "name": "ad-portal-server",
-  "version": "4.0.1",
+  "version": "4.0.4",
   "private": true,
   "description": "AD Portal backend API",
   "main": "src/server.js",

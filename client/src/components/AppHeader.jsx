@@ -50,7 +50,7 @@ function AppHeader({ back, actions }) {
           >
             Log Out
           </button>
-          <span className="text-[11px] text-ink-muted">v4.0.1</span>
+          <span className="text-[11px] text-ink-muted">v4.0.4</span>
         </div>
       </div>
 

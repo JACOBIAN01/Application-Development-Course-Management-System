@@ -1,6 +1,6 @@
 {
   "name": "ad-portal",
-  "version": "4.0.1",
+  "version": "4.0.4",
   "private": true,
   "description": "Application Development Course Dashboard",
   "scripts": {
