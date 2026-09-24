@@ -12,15 +12,17 @@ const { ROLES } = require("../constants");
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-// In production the frontend (Vercel) and backend (Render) are on different
-// origins, so the cookie must be sameSite:"none" + secure to be sent at all.
-// In development the Vite dev server proxies /api same-origin, where
-// sameSite:"lax" works and secure would require https on localhost.
+// The frontend always calls a relative /api path, proxied same-origin to
+// this backend - the Vite dev server does it locally, client/vercel.json
+// does it in production (see its comment for why: a genuinely cross-site
+// cookie gets blocked by Safari/Chrome/private browsing). So the cookie
+// is first-party everywhere and sameSite:"lax" is always correct; only
+// `secure` still needs to vary, since dev is plain HTTP.
 function authCookieOptions() {
   const isProduction = process.env.NODE_ENV === "production";
   return {
     httpOnly: true,
-    sameSite: isProduction ? "none" : "lax",
+    sameSite: "lax",
     secure: isProduction,
   };
 }
