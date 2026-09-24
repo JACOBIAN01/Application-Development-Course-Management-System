@@ -17,10 +17,11 @@ const TOKEN_EXPIRY = "7d";
 // (see authService.findOrCreateFromGoogle), which authenticates via
 // Google only and has no passwordHash to compare against.
 async function registerUser({ name, email, password, urn, campus, campusName, role, googleId }) {
-  // urn is only absent for teacher/admin registrants (mandatory for
-  // students, enforced in authController.register) - only include it in
-  // the duplicate check when actually provided, otherwise `{ urn: undefined }`
-  // would match every account that also has no urn set.
+  // urn is always absent here now - the only caller is
+  // findOrCreateFromGoogle, and Google Sign-In collects no URN (a student
+  // adds theirs afterward via Profile/updateUrn). Still guarded rather
+  // than assumed, so a duplicate URN can never silently match every
+  // no-urn account via `{ urn: undefined }`.
   const duplicateFilters = urn
     ? [{ email }, { urn: { $regex: new RegExp(`^${escapeRegExp(urn.trim())}$`, "i") } }]
     : [{ email }];
@@ -83,9 +84,9 @@ async function authenticate(email, password) {
 
 // Domain match is only trustworthy here because the caller (authController.
 // googleSignIn) only reaches this after googleAuthService.verifyGoogleToken
-// has confirmed Google itself verified the email - unlike the old
-// password-registration path (deleted; see authController.register), a
-// self-typed, unverified email can no longer grant this role.
+// has confirmed Google itself verified the email - the password
+// registration endpoint that used to grant this role from a self-typed,
+// unverified email no longer exists at all.
 const INSTRUCTOR_EMAIL_DOMAIN = "newtonschool.co";
 
 function isVerifiedInstructorEmail(email, hostedDomain) {
@@ -114,8 +115,9 @@ async function findOrCreateFromGoogle({ email, name, googleId, hostedDomain }) {
   const role = isVerifiedInstructorEmail(email, hostedDomain) ? ROLES.TEACHER : ROLES.STUDENT;
   const campus = role === ROLES.STUDENT ? await campusService.findActiveCampusByEmail(email) : null;
 
-  // No urn: Google Sign-In collects no URN, unlike password registration.
-  // A student created this way sees the existing missing-URN banner/lock
+  // No urn: Google Sign-In collects no URN (there is no other way to
+  // register anymore). A student created this way sees the existing
+  // missing-URN banner/lock
   // (AppHeader.jsx, ProjectCard.jsx's problemStatementLocked) prompting
   // them to add one via Profile afterward - no separate flow needed.
   return registerUser({

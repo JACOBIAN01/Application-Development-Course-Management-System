@@ -10,7 +10,6 @@ const escapeRegExp = require("../utils/escapeRegExp");
 const { ROLES } = require("../constants");
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 8;
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // In production the frontend (Vercel) and backend (Render) are on different
@@ -39,57 +38,6 @@ function toPublicUser(user) {
     role: user.role,
     campus: user.campus?.name || null,
   };
-}
-
-async function register(req, res, next) {
-  try {
-    const { name, email, password, urn } = req.body;
-
-    if (!name || !name.trim()) {
-      throw new AppError("Name is required.", 400);
-    }
-    if (!email || !EMAIL_REGEX.test(email)) {
-      throw new AppError("A valid email is required.", 400);
-    }
-
-    // Password self-registration always creates a student account -
-    // there is no way to verify a self-typed email's domain/ownership at
-    // this point, so it must never grant an elevated role (that was
-    // exactly the bug: any @newtonschool.co-looking address used to get
-    // instant, unverified Teacher access). Instructor accounts are only
-    // ever created via Google Sign-In (authService.findOrCreateFromGoogle),
-    // where Google itself verifies the email before role is decided.
-    if (!urn || !urn.trim()) {
-      throw new AppError("A URN Number is required.", 400);
-    }
-    if (!password || password.length < MIN_PASSWORD_LENGTH) {
-      throw new AppError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, 400);
-    }
-
-    // Registration is never rejected for an unmatched email domain - a
-    // student whose email doesn't match any active campus simply
-    // registers with no campus assigned. Campus is a routing convenience
-    // (which problem statement pool a student draws from), not a
-    // registration gate.
-    const campus = await campusService.findActiveCampusByEmail(email);
-
-    const user = await authService.registerUser({
-      name,
-      email,
-      password,
-      urn: urn.trim(),
-      campus: campus ? campus._id : null,
-      campusName: campus?.name || null,
-      role: ROLES.STUDENT,
-    });
-    const token = authService.generateToken(user);
-    setAuthCookie(res, token);
-
-    await user.populate("campus", "name");
-    res.status(201).json({ user: toPublicUser(user) });
-  } catch (error) {
-    next(error);
-  }
 }
 
 async function login(req, res, next) {
@@ -149,10 +97,11 @@ async function me(req, res, next) {
 // student who registered with a personal address and has no campus as a
 // result. Re-derives campus for students since it's domain-driven, but
 // deliberately never touches role: role is decided once, at registration
-// (password registration always creates a student; only Google Sign-In,
-// via a Google-verified email, can create a Teacher - see
-// authService.findOrCreateFromGoogle). If this endpoint could also change
-// role, a student could rename their own email to an instructor domain
+// (Google Sign-In only - see authService.findOrCreateFromGoogle - is the
+// only way to create a Teacher, since Google verifies the email; legacy
+// password accounts predate that and are always Student/Teacher/Admin as
+// already set). If this endpoint could also change role, a student could
+// rename their own email to an instructor domain
 // and silently self-promote - a privilege escalation bug.
 //
 // A student's Marks Portal / Viva Marks roster row lives in whichever
@@ -265,4 +214,4 @@ async function updateUrn(req, res, next) {
   }
 }
 
-module.exports = { register, login, googleSignIn, logout, me, updateEmail, updateUrn };
+module.exports = { login, googleSignIn, logout, me, updateEmail, updateUrn };
