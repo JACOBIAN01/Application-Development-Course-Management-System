@@ -23,7 +23,7 @@ function AppHeader({ back, actions }) {
   }
 
   return (
-    <header className="border-b border-surface-border bg-white">
+    <header className="sticky top-0 z-20 border-b border-surface-border bg-white/70 backdrop-blur-md backdrop-saturate-150">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between px-6 py-4">
         <div>
           {back || (

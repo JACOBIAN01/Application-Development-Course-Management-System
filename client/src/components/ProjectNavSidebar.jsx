@@ -1,5 +1,14 @@
+import { useState } from "react";
 import StatusBadge from "./StatusBadge";
 import DeadlineBadge from "./DeadlineBadge";
+
+function ChevronIcon({ className }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className={className} aria-hidden="true">
+      <path d="M12.5 5l-5 5 5 5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 // Mirrors DeadlineBadge's own day-count logic so a row only shows the
 // deadline badge for exactly the cases DeadlineBadge itself renders as
@@ -33,28 +42,51 @@ function NavRow({ label, isActive, onClick, children }) {
 }
 
 function ProjectNavSidebar({ projects, deadlines, selectedProjectId, onSelect }) {
-  return (
-    <nav aria-label="Projects" className="lg:w-64 lg:shrink-0">
-      <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
-        <NavRow label="Overview" isActive={!selectedProjectId} onClick={() => onSelect(null)} />
+  const [isOpen, setIsOpen] = useState(true);
 
-        {projects.map((project) => {
-          const deadline = deadlines[project.type];
-          return (
-            <NavRow
-              key={project.id}
-              label={project.type}
-              isActive={project.id === selectedProjectId}
-              onClick={() => onSelect(project.id)}
-            >
-              <span className="flex flex-wrap items-center gap-1.5">
-                <StatusBadge status={project.status} />
-                {isUrgentDeadline(deadline) && <DeadlineBadge deadline={deadline} />}
-              </span>
-            </NavRow>
-          );
-        })}
-      </ul>
+  return (
+    <nav aria-label="Projects" className="lg:shrink-0">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className={`text-xs font-semibold uppercase tracking-wide text-ink-muted ${isOpen ? "" : "lg:hidden"}`}>
+          Projects
+        </span>
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-expanded={isOpen}
+          aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
+          className="shrink-0 rounded-md border border-surface-border p-1 text-ink-muted transition-colors duration-150 ease-apple hover:bg-surface-light hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1"
+        >
+          <ChevronIcon className={`h-3.5 w-3.5 transition-transform duration-300 ease-apple ${isOpen ? "" : "rotate-180"}`} />
+        </button>
+      </div>
+
+      <div
+        className={`overflow-hidden transition-all duration-300 ease-apple ${
+          isOpen ? "max-h-[999px] opacity-100 lg:w-64" : "max-h-0 opacity-0 lg:max-h-none lg:w-0"
+        }`}
+      >
+        <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
+          <NavRow label="Overview" isActive={!selectedProjectId} onClick={() => onSelect(null)} />
+
+          {projects.map((project) => {
+            const deadline = deadlines[project.type];
+            return (
+              <NavRow
+                key={project.id}
+                label={project.type}
+                isActive={project.id === selectedProjectId}
+                onClick={() => onSelect(project.id)}
+              >
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <StatusBadge status={project.status} />
+                  {isUrgentDeadline(deadline) && <DeadlineBadge deadline={deadline} />}
+                </span>
+              </NavRow>
+            );
+          })}
+        </ul>
+      </div>
     </nav>
   );
 }

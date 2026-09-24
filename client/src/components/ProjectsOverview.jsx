@@ -6,7 +6,7 @@ function ProjectsOverview({ projects, deadlines, onSelectProject, userName }) {
   const firstName = userName?.split(" ")[0];
 
   return (
-    <div className="rounded border border-surface-border bg-white p-6 shadow-card">
+    <div className="rounded-lg border border-surface-border bg-white p-6 shadow-card">
       <h3 className="text-base font-semibold tracking-tight text-ink">
         Welcome back{firstName ? `, ${firstName}` : ""}.
       </h3>
@@ -25,7 +25,7 @@ function ProjectsOverview({ projects, deadlines, onSelectProject, userName }) {
               key={project.id}
               type="button"
               onClick={() => onSelectProject(project.id)}
-              className="flex flex-col items-start gap-2 rounded-md border border-surface-border bg-white p-4 text-left transition-all duration-150 ease-apple hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1"
+              className="flex flex-col items-start gap-2 rounded-lg border border-surface-border bg-white p-4 text-left transition-all duration-150 ease-apple hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1"
             >
               <div className="flex w-full flex-wrap items-start justify-between gap-2">
                 <span className="text-sm font-semibold text-ink">{project.type}</span>
