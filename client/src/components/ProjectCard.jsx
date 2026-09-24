@@ -84,7 +84,7 @@ function ProjectCard({
 }) {
   const isTeamProject = project.type === "Major Project" && majorProjectMode === "group";
   return (
-    <div className="flex h-full flex-col rounded border border-surface-border bg-white p-6">
+    <div className="flex h-full flex-col rounded-lg border border-surface-border bg-white p-6 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="min-w-0 flex-1 text-base font-semibold tracking-tight text-ink">{project.type}</h3>
         <div className="flex shrink-0 items-center gap-2">
@@ -95,210 +95,237 @@ function ProjectCard({
 
       <ProjectProgressSteps status={project.status} />
 
-      <div className="mt-3 flex-1">
-        {project.problemStatement ? (
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-sm text-ink-muted">{project.problemStatement.title}</p>
-            {project.problemStatement.canChange && onSelectProblemStatement && (
-              <button
-                onClick={() => onSelectProblemStatement(project)}
-                disabled={problemStatementLocked}
-                className="shrink-0 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline"
-              >
-                Change
-              </button>
-            )}
-          </div>
-        ) : onSelectProblemStatement ? (
-          <button
-            onClick={() => onSelectProblemStatement(project)}
-            disabled={problemStatementLocked}
-            className="inline-block rounded border border-accent/40 px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:border-accent hover:bg-accent/5 disabled:cursor-not-allowed disabled:border-surface-border disabled:text-ink-muted disabled:hover:bg-transparent"
-          >
-            Select Problem Statement
-          </button>
-        ) : (
-          <p className="text-sm text-ink-muted">No problem statement selected yet</p>
-        )}
-
-        {problemStatementLocked && onSelectProblemStatement && (
-          <p className="mt-1 text-xs text-warning">
-            Resolve the warning above before selecting a problem statement.{" "}
-            <Link to="/profile" className="font-medium text-accent hover:underline">
-              Go to Profile →
-            </Link>
-          </p>
-        )}
-
-        {isTeamProject && (
-          <div className="mt-2">
-            {project.team ? (
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Team</p>
-                <ul className="mt-1 space-y-1">
-                  {project.team.members.map((member) => (
-                    <li key={member.id} className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-                      <span>
-                        {member.name}
-                        {member.id === currentUserId && " (You)"}
-                      </span>
-                      {member.id === currentUserId && onUpdateGithubUsername ? (
-                        <GithubAccountField
-                          member={member}
-                          onSave={(username) => onUpdateGithubUsername(project, username)}
-                        />
-                      ) : (
-                        <span>{member.githubUsername ? `@${member.githubUsername}` : "No GitHub account yet"}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : project.pendingGroup ? (
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Team</p>
-                <p className="mt-1 text-sm text-ink-muted">
-                  Waiting for all of {project.pendingGroup.groupName}'s members to register before your team is formed.
-                </p>
-                <ul className="mt-1 space-y-1">
-                  {project.pendingGroup.members.map((member) => (
-                    <li key={member.name} className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-                      <span>{member.name}</span>
-                      <span className={member.registered ? "text-success" : "text-ink-muted"}>
-                        {member.registered ? "Registered" : "Not registered yet"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <p className="text-sm text-ink-muted">Team not yet assigned</p>
-            )}
-          </div>
-        )}
-
-        {(!isTeamProject || project.team) && (
-          <div className="mt-2">
-            {project.repository ? (
-              <div className="flex items-start justify-between gap-2">
-                <a
-                  href={project.repository.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block truncate text-sm text-accent hover:underline"
-                >
-                  {project.repository.url.replace("https://github.com/", "")}
-                </a>
-                {project.repository.canChange && (isTeamProject ? onSubmitTeamRepository : onSubmitRepository) && (
-                  <button
-                    onClick={() =>
-                      isTeamProject ? onSubmitTeamRepository(project) : onSubmitRepository(project)
-                    }
-                    className="shrink-0 text-xs font-medium text-accent hover:underline"
-                  >
-                    Change
-                  </button>
-                )}
-              </div>
-            ) : (isTeamProject ? onSubmitTeamRepository : onSubmitRepository) ? (
-              <button
-                onClick={() => (isTeamProject ? onSubmitTeamRepository(project) : onSubmitRepository(project))}
-                className="inline-block rounded border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
-              >
-                Submit Repository
-              </button>
-            ) : (
-              <p className="text-sm text-ink-muted">No repository submitted yet</p>
-            )}
-          </div>
-        )}
-
-        <div className="mt-2">
-          {project.aiChatHistoryLink ? (
-            <div className="flex items-start justify-between gap-2">
-              <a
-                href={project.aiChatHistoryLink.url}
-                target="_blank"
-                rel="noreferrer"
-                className="block truncate text-sm text-accent hover:underline"
-              >
-                AI Chat History Link
-              </a>
-              {onSubmitAiChatHistoryLink && (
+      <div className="mt-4 flex flex-1 flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
+        <div className="w-full space-y-5 lg:w-auto lg:max-w-xl">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Problem Statement</p>
+            <div className="mt-1.5">
+              {project.problemStatement ? (
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm text-ink-muted">{project.problemStatement.title}</p>
+                  {project.problemStatement.canChange && onSelectProblemStatement && (
+                    <button
+                      onClick={() => onSelectProblemStatement(project)}
+                      disabled={problemStatementLocked}
+                      className="shrink-0 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline"
+                    >
+                      Change
+                    </button>
+                  )}
+                </div>
+              ) : onSelectProblemStatement ? (
                 <button
-                  onClick={() => onSubmitAiChatHistoryLink(project)}
-                  className="shrink-0 text-xs font-medium text-accent hover:underline"
+                  onClick={() => onSelectProblemStatement(project)}
+                  disabled={problemStatementLocked}
+                  className="inline-block rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white transition-colors duration-150 ease-apple hover:bg-accent/90 disabled:cursor-not-allowed disabled:bg-surface-border disabled:text-ink-muted"
                 >
-                  Update
+                  Select Problem Statement
                 </button>
+              ) : (
+                <p className="text-sm text-ink-muted">No problem statement selected yet</p>
+              )}
+
+              {problemStatementLocked && onSelectProblemStatement && (
+                <p className="mt-1 text-xs text-warning">
+                  Resolve the warning above before selecting a problem statement.{" "}
+                  <Link to="/profile" className="font-medium text-accent hover:underline">
+                    Go to Profile →
+                  </Link>
+                </p>
               )}
             </div>
-          ) : onSubmitAiChatHistoryLink ? (
-            <button
-              onClick={() => onSubmitAiChatHistoryLink(project)}
-              className="inline-block rounded border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
-            >
-              Submit AI Chat History Link
-            </button>
-          ) : (
-            <p className="text-sm text-ink-muted">No AI chat history link submitted yet</p>
+          </div>
+
+          {isTeamProject && (
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Team</p>
+              <div className="mt-1.5">
+                {project.team ? (
+                  <ul className="space-y-1">
+                    {project.team.members.map((member) => (
+                      <li key={member.id} className="flex items-center justify-between gap-2 text-xs text-ink-muted">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium ${
+                            member.id === currentUserId
+                              ? "border-accent/20 bg-accent/10 text-accent"
+                              : "border-surface-border bg-surface-light text-ink"
+                          }`}
+                        >
+                          {member.name}
+                          {member.id === currentUserId && " · You"}
+                        </span>
+                        {member.id === currentUserId && onUpdateGithubUsername ? (
+                          <GithubAccountField
+                            member={member}
+                            onSave={(username) => onUpdateGithubUsername(project, username)}
+                          />
+                        ) : (
+                          <span>{member.githubUsername ? `@${member.githubUsername}` : "No GitHub account yet"}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : project.pendingGroup ? (
+                  <>
+                    <p className="text-sm text-ink-muted">
+                      Waiting for all of {project.pendingGroup.groupName}'s members to register before your team is
+                      formed.
+                    </p>
+                    <ul className="mt-1 space-y-1">
+                      {project.pendingGroup.members.map((member) => (
+                        <li key={member.name} className="flex items-center justify-between gap-2 text-xs text-ink-muted">
+                          <span>{member.name}</span>
+                          <span className={member.registered ? "text-success" : "text-ink-muted"}>
+                            {member.registered ? "Registered" : "Not registered yet"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="text-sm text-ink-muted">Team not yet assigned</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {(!isTeamProject || project.team) && (
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Repository</p>
+              <div className="mt-1.5">
+                {project.repository ? (
+                  <div className="flex items-start justify-between gap-2">
+                    <a
+                      href={project.repository.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block truncate text-sm text-accent hover:underline"
+                    >
+                      {project.repository.url.replace("https://github.com/", "")}
+                    </a>
+                    {project.repository.canChange && (isTeamProject ? onSubmitTeamRepository : onSubmitRepository) && (
+                      <button
+                        onClick={() =>
+                          isTeamProject ? onSubmitTeamRepository(project) : onSubmitRepository(project)
+                        }
+                        className="shrink-0 text-xs font-medium text-accent hover:underline"
+                      >
+                        Change
+                      </button>
+                    )}
+                  </div>
+                ) : (isTeamProject ? onSubmitTeamRepository : onSubmitRepository) ? (
+                  <button
+                    onClick={() => (isTeamProject ? onSubmitTeamRepository(project) : onSubmitRepository(project))}
+                    className="inline-block rounded-md border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+                  >
+                    Submit Repository
+                  </button>
+                ) : (
+                  <p className="text-sm text-ink-muted">No repository submitted yet</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">AI Chat History</p>
+            <div className="mt-1.5">
+              {project.aiChatHistoryLink ? (
+                <div className="flex items-start justify-between gap-2">
+                  <a
+                    href={project.aiChatHistoryLink.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block truncate text-sm text-accent hover:underline"
+                  >
+                    AI Chat History Link
+                  </a>
+                  {onSubmitAiChatHistoryLink && (
+                    <button
+                      onClick={() => onSubmitAiChatHistoryLink(project)}
+                      className="shrink-0 text-xs font-medium text-accent hover:underline"
+                    >
+                      Update
+                    </button>
+                  )}
+                </div>
+              ) : onSubmitAiChatHistoryLink ? (
+                <button
+                  onClick={() => onSubmitAiChatHistoryLink(project)}
+                  className="inline-block rounded-md border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+                >
+                  Submit AI Chat History Link
+                </button>
+              ) : (
+                <p className="text-sm text-ink-muted">No AI chat history link submitted yet</p>
+              )}
+            </div>
+          </div>
+
+          {EXECUTABLE_PROJECT_TYPES.includes(project.type) && (
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Executable</p>
+              <div className="mt-1.5">
+                {project.executable ? (
+                  <div className="flex items-start justify-between gap-2">
+                    <a
+                      href={getExecutableDownloadUrl(project.id)}
+                      className="block truncate text-sm text-accent hover:underline"
+                    >
+                      {project.executable.filename}
+                    </a>
+                    {onSubmitExecutable && (
+                      <button
+                        onClick={() => onSubmitExecutable(project)}
+                        className="shrink-0 text-xs font-medium text-accent hover:underline"
+                      >
+                        Replace
+                      </button>
+                    )}
+                  </div>
+                ) : onSubmitExecutable ? (
+                  <button
+                    onClick={() => onSubmitExecutable(project)}
+                    className="inline-block rounded-md border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+                  >
+                    Submit Executable ({EXECUTABLE_EXTENSION_BY_TYPE[project.type]})
+                  </button>
+                ) : (
+                  <p className="text-sm text-ink-muted">No executable submitted yet</p>
+                )}
+              </div>
+            </div>
           )}
         </div>
 
-        {EXECUTABLE_PROJECT_TYPES.includes(project.type) && (
-          <div className="mt-2">
-            {project.executable ? (
-              <div className="flex items-start justify-between gap-2">
-                <a
-                  href={getExecutableDownloadUrl(project.id)}
-                  className="block truncate text-sm text-accent hover:underline"
-                >
-                  {project.executable.filename}
-                </a>
-                {onSubmitExecutable && (
-                  <button
-                    onClick={() => onSubmitExecutable(project)}
-                    className="shrink-0 text-xs font-medium text-accent hover:underline"
-                  >
-                    Replace
-                  </button>
-                )}
+        <div className="w-full space-y-4 border-t border-surface-border pt-4 lg:w-56 lg:shrink-0 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">At a Glance</p>
+          <dl className="space-y-4">
+            <div>
+              <dt className="text-xs text-ink-muted">Repository</dt>
+              <dd className="mt-0.5 text-sm font-medium text-ink">{project.repository ? "Submitted" : "Not submitted"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-muted">Commits</dt>
+              <dd className="mt-0.5 text-sm font-medium text-ink">{project.commitCount}</dd>
+            </div>
+            {project.repository && (
+              <div>
+                <dt className="text-xs text-ink-muted">Last Synced</dt>
+                <dd className="mt-0.5 text-xs text-ink-muted">
+                  {project.lastSyncStatus === "error" ? (
+                    <span className="text-danger">Unable to synchronize repository.</span>
+                  ) : project.lastSyncedAt ? (
+                    new Date(project.lastSyncedAt).toLocaleString()
+                  ) : (
+                    "Not yet synchronized — synced automatically by the platform on the configured schedule, no action needed"
+                  )}
+                </dd>
               </div>
-            ) : onSubmitExecutable ? (
-              <button
-                onClick={() => onSubmitExecutable(project)}
-                className="inline-block rounded border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
-              >
-                Submit Executable ({EXECUTABLE_EXTENSION_BY_TYPE[project.type]})
-              </button>
-            ) : (
-              <p className="text-sm text-ink-muted">No executable submitted yet</p>
             )}
-          </div>
-        )}
-
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
-          <div>
-            <dt className="text-ink-muted">Repository</dt>
-            <dd className="mt-0.5 font-medium text-ink">{project.repository ? "Submitted" : "Not submitted"}</dd>
-          </div>
-          <div>
-            <dt className="text-ink-muted">Commits</dt>
-            <dd className="mt-0.5 font-medium text-ink">{project.commitCount}</dd>
-          </div>
-        </dl>
-
-        {project.repository && (
-          <p className="mt-3 text-xs text-ink-muted">
-            {project.lastSyncStatus === "error" ? (
-              <span className="text-danger">Unable to synchronize repository.</span>
-            ) : project.lastSyncedAt ? (
-              `Last synced ${new Date(project.lastSyncedAt).toLocaleString()}`
-            ) : (
-              "Not yet synchronized — synced automatically by the platform on the configured schedule, no action needed"
-            )}
-          </p>
-        )}
+          </dl>
+        </div>
       </div>
 
       {adminActions && (
