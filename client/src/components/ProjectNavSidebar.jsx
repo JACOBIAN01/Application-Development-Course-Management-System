@@ -34,7 +34,7 @@ function NavRow({ label, isActive, onClick, children }) {
 
 function ProjectNavSidebar({ projects, deadlines, selectedProjectId, onSelect }) {
   return (
-    <nav aria-label="Projects" className="lg:w-60 lg:shrink-0">
+    <nav aria-label="Projects" className="lg:w-64 lg:shrink-0">
       <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
         <NavRow label="Overview" isActive={!selectedProjectId} onClick={() => onSelect(null)} />
 

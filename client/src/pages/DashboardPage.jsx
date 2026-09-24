@@ -114,7 +114,7 @@ function DashboardPage() {
         }
       />
 
-      <main className="mx-auto max-w-5xl px-6 py-6">
+      <main className="mx-auto max-w-[1440px] px-6 py-6">
         <h2 className="text-xl font-semibold tracking-tight text-ink">Your Projects</h2>
         <p className="mt-1 text-sm text-ink-muted">
           Manage your project submissions, repositories, progress, and evaluation status.

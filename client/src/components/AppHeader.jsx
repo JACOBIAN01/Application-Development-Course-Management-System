@@ -24,7 +24,7 @@ function AppHeader({ back, actions }) {
 
   return (
     <header className="border-b border-surface-border bg-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between px-6 py-4">
         <div>
           {back || (
             <>
@@ -56,7 +56,7 @@ function AppHeader({ back, actions }) {
 
       {profileWarning && (
         <div className="border-t border-warning/30 bg-warning/10 px-6 py-2">
-          <p className="mx-auto flex max-w-5xl items-center justify-center gap-2 text-xs font-medium text-warning">
+          <p className="mx-auto flex max-w-[1440px] items-center justify-center gap-2 text-xs font-medium text-warning">
             {profileWarning.message}
             <Link to="/profile" className="underline hover:no-underline">
               {profileWarning.linkLabel}
