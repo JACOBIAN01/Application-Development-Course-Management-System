@@ -13,6 +13,7 @@ import StatCard from "../components/StatCard";
 import EmailEditModal from "../components/EmailEditModal";
 import UrnEditModal from "../components/UrnEditModal";
 import { ROLES } from "../constants/roles";
+import { COOKIE_BLOCKED_MESSAGE, isMissingAuthCookie } from "../utils/authError";
 
 function getInitials(name) {
   if (!name) return "?";
@@ -151,7 +152,11 @@ function ProfilePage() {
                 <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Projects</h2>
 
                 {projectsError && (
-                  <p className="mt-3 text-sm text-danger">Unable to load projects. Please try again.</p>
+                  <p className="mt-3 text-sm text-danger">
+                    {isMissingAuthCookie(projectsError)
+                      ? COOKIE_BLOCKED_MESSAGE
+                      : "Unable to load projects. Please try again."}
+                  </p>
                 )}
                 {!projectsError && !projects && <p className="mt-3 text-sm text-ink-muted">Loading projects...</p>}
 
@@ -180,7 +185,11 @@ function ProfilePage() {
               <section className="rounded-lg border border-surface-border bg-white p-6 shadow-card">
                 <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Marks</h2>
 
-                {marksError && <p className="mt-3 text-sm text-danger">Unable to load marks. Please try again.</p>}
+                {marksError && (
+                  <p className="mt-3 text-sm text-danger">
+                    {isMissingAuthCookie(marksError) ? COOKIE_BLOCKED_MESSAGE : "Unable to load marks. Please try again."}
+                  </p>
+                )}
                 {!marksError && (!marks || !viva) && (
                   <p className="mt-3 text-sm text-ink-muted">Loading marks...</p>
                 )}

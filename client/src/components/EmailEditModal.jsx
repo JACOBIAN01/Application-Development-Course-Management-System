@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import Modal from "./Modal";
 import { ROLES } from "../constants/roles";
+import { COOKIE_BLOCKED_MESSAGE, isMissingAuthCookie } from "../utils/authError";
 
 function EmailEditModal({ onClose }) {
   const { user, updateEmail } = useAuth();
@@ -20,7 +21,7 @@ function EmailEditModal({ onClose }) {
       showToast("Email updated successfully.");
       onClose();
     } catch (err) {
-      setError(err.message);
+      setError(isMissingAuthCookie(err.message) ? COOKIE_BLOCKED_MESSAGE : err.message);
       setSaving(false);
     }
   }

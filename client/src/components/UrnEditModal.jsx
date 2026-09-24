@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import Modal from "./Modal";
+import { COOKIE_BLOCKED_MESSAGE, isMissingAuthCookie } from "../utils/authError";
 
 function UrnEditModal({ onClose }) {
   const { user, updateUrn } = useAuth();
@@ -19,7 +20,7 @@ function UrnEditModal({ onClose }) {
       showToast("URN updated successfully.");
       onClose();
     } catch (err) {
-      setError(err.message);
+      setError(isMissingAuthCookie(err.message) ? COOKIE_BLOCKED_MESSAGE : err.message);
       setSaving(false);
     }
   }
