@@ -1,21 +1,26 @@
 import { Link } from "react-router-dom";
 import { useStreak } from "../context/StreakContext";
 
-// Hidden at a 0-day streak rather than shown greyed-out - this app avoids
-// decorative/always-on icons (see StatCard's "restrained visual language"
-// comment), so the flame only appears when there's something to show.
+// Hidden while the streak hasn't loaded yet (or for non-students), but once
+// loaded it's always shown, LeetCode-style - grey at 0, amber once there's
+// an active streak - so the badge stays a reliable, always-present link to
+// /activity rather than appearing/disappearing as the streak changes.
 function StreakBadge() {
   const { currentStreak } = useStreak();
 
-  if (!currentStreak) {
+  if (currentStreak === null) {
     return null;
   }
+
+  const isActive = currentStreak > 0;
 
   return (
     <Link
       to="/activity"
       aria-label={`Current streak: ${currentStreak} day${currentStreak === 1 ? "" : "s"}`}
-      className="flex items-center gap-1 rounded border border-surface-border px-3 py-1.5 text-xs font-medium text-warning transition-colors hover:bg-surface-light"
+      className={`flex items-center gap-1 rounded border border-surface-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-surface-light ${
+        isActive ? "text-warning" : "text-ink-muted"
+      }`}
     >
       <svg
         aria-hidden="true"
