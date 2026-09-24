@@ -7,9 +7,9 @@ Base path: `/api`. All responses are JSON. Errors are always
 went wrong. Please try again." regardless of the underlying cause.
 
 Authentication is a JWT in an httpOnly `token` cookie, set on
-register/login and cleared on logout. Every protected endpoint below
-requires this cookie (sent automatically by the browser); there is no
-separate `Authorization` header scheme for the frontend.
+login/Google Sign-In and cleared on logout. Every protected endpoint
+below requires this cookie (sent automatically by the browser); there is
+no separate `Authorization` header scheme for the frontend.
 
 Roles: `student`, `teacher`, `admin`.
 
@@ -17,27 +17,30 @@ Roles: `student`, `teacher`, `admin`.
 
 ## Auth — `/api/auth`
 
-### `POST /api/auth/register`
-Public. Creates a **student** account (teacher/admin accounts are not
-self-service) and its four project slots, sets the auth cookie.
-
-Body: `{ name, email, password, urn }` — `urn` is required for every
-student registrant (400 otherwise); not required when `email` ends in
-`@newtonschool.co`, which registers a teacher account instead. `password`
-must be ≥ 8 characters. 409 if the email or (when provided) URN is
-already taken.
-
-Response `201`: `{ user: { id, name, email, urn, role } }`
-
-If the new student has a URN, a best-effort roster row (URN, name, email)
-is added to the Marks Portal Google Sheet (Phase 23) — never fails the
-registration itself if the Sheets write fails.
-
 ### `POST /api/auth/login`
 Public. Body: `{ email, password }`. 401 on invalid credentials (same
 message for "no such user" and "wrong password" — doesn't reveal which).
+400 if the account has no password set (a Google-only account — see
+`POST /api/auth/google` below).
 
 Response `200`: `{ user: { id, name, email, urn, role } }`
+
+### `POST /api/auth/google`
+Public. The only way to create a new account — there is no self-service
+password registration. Body: `{ credential }`, a Google Identity Services
+ID token from the frontend's "Sign in with Google" button.
+
+Verifies the token via `google-auth-library` (401 if invalid/expired, or
+if Google reports the email as unverified), then finds the account by
+Google id or email, links Google onto an existing password account by
+email if one exists with no Google id yet, or creates a new one. A new
+account gets the **teacher** role only when the Google-verified email
+ends in `@newtonschool.co` (and, where present, the token's `hd` claim
+matches) — otherwise **student**. A new student account has no `urn` set
+(Google collects none); they add it afterward via `PUT /api/auth/urn`.
+
+Response `200`: `{ user: { id, name, email, urn, role } }`, same shape as
+login, and also sets the auth cookie.
 
 ### `POST /api/auth/logout`
 Public (no-op if not authenticated). Clears the auth cookie.

@@ -66,13 +66,15 @@ Teachers/Instructors cannot:
 - Perform any other write/destructive action (reset a student's password, remove a student, remove an instructor, clear/reset a project) - these remain Administrator-only
 
 Registrants with an `@newtonschool.co` email are automatically registered
-as Teacher/Instructor instead of Student, but only via Google Sign-In,
-where Google itself verifies the email before the role is assigned (see
-§27). Self-service registration with an email and password can no longer
-grant this role - it always creates a Student account, regardless of
-email domain, since an unverified self-typed email provides no real proof
-of identity. Google Sign-In is available to every role, alongside
-password-based login/registration.
+as Teacher/Instructor instead of Student. Every new account, for every
+role, is created exclusively through Google Sign-In, where Google itself
+verifies the email before the role is assigned (see §27) - there is no
+self-service password registration at all. Existing password-based
+accounts (created before this change) keep logging in with their
+password unchanged; Google Sign-In is simply available to every role
+alongside that, and signing in with Google using an email that already
+has a password account links Google onto it rather than creating a
+duplicate.
 
 ### Administrator
 
@@ -879,10 +881,10 @@ Environment variables should be used for sensitive configuration.
 16. Problem statement selection is exclusive per campus, not globally — the same problem statement may be held by one student in each campus at a time.
 17. Teacher/administrator visibility is not scoped by campus.
 18. An admin-designated "Shared" problem statement may be selected by unlimited students and is restricted to Minor Projects.
-19. A registrant with a Google-verified `@newtonschool.co` email is automatically registered as Teacher/Instructor instead of Student; this is decided once, at registration, and only Google Sign-In can grant it — self-service email+password registration always creates a Student account, regardless of email domain, since it has no way to verify the registrant actually owns that email.
+19. A registrant with a Google-verified `@newtonschool.co` email is automatically registered as Teacher/Instructor instead of Student; this is decided once, at registration. There is no self-service password registration — every new account, of any role, is created exclusively through Google Sign-In, since only Google can verify the registrant actually owns the email.
 20. A student may edit their own email; doing so re-derives their campus but never changes their role.
 21. Teacher/Instructor access is read-only except for triggering a manual GitHub sync ("Sync Now") and entering/editing a Major Project team's marks; editing sync frequency, managing campuses, viewing the full Users list, and resetting or removing any account remain Administrator-only.
-22. Google Sign-In is available to every role alongside password-based login/registration (not a replacement) — signing in with Google using an email that already has a password-based account links Google to that existing account rather than creating a duplicate.
+22. Google Sign-In is required to create a new account, but existing password-based accounts (created before self-service password registration was removed) keep logging in with their password unchanged — Google Sign-In is available to them too, alongside their password, and signing in with Google using an email that already has a password-based account links Google to that existing account rather than creating a duplicate.
 23. A student may submit or update their AI chat history link for a project at any time — unlike the problem statement and repository fields, there is no one-time-change restriction, and the link is not externally verified.
 24. An administrator may reset another administrator's or a teacher's password, but never their own account's password, and never a student's password through that same action — students have their own dedicated reset action.
 25. A URN is mandatory for every student registrant (see §5b); a student without one sees a warning, matching the "no campus assigned" warning pattern (§5a), and may add or edit their own URN at any time from their Profile page. A student created via Google Sign-In has no URN until they add one this way.
