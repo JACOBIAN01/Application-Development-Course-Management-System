@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Modal from "../components/Modal";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 
 function RegisterPage() {
   const { register } = useAuth();
@@ -114,11 +115,16 @@ function RegisterPage() {
           </button>
         </form>
 
+        <GoogleSignInButton />
+
         <p className="mt-6 text-center text-sm text-ink-muted">
           Already have an account?{" "}
           <Link to="/login" className="font-medium text-accent hover:underline">
             Sign in
           </Link>
+        </p>
+        <p className="mt-2 text-center text-sm text-ink-muted">
+          Course staff: sign in with your @newtonschool.co Google account above.
         </p>
       </div>
 

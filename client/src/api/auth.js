@@ -14,6 +14,13 @@ export function register(name, email, password, urn) {
   });
 }
 
+export function googleSignIn(credential) {
+  return request("/auth/google", {
+    method: "POST",
+    body: JSON.stringify({ credential }),
+  });
+}
+
 export function logout() {
   return request("/auth/logout", { method: "POST" });
 }

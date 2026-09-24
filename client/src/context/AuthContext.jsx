@@ -27,6 +27,12 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
+  const googleSignIn = useCallback(async (credential) => {
+    const data = await authApi.googleSignIn(credential);
+    setUser(data.user);
+    return data.user;
+  }, []);
+
   const logout = useCallback(async () => {
     await authApi.logout();
     setUser(null);
@@ -45,7 +51,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateEmail, updateUrn }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, register, googleSignIn, logout, updateEmail, updateUrn }}
+    >
       {children}
     </AuthContext.Provider>
   );
