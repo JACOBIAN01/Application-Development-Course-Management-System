@@ -1,4 +1,5 @@
 const authService = require("../services/authService");
+const googleAuthService = require("../services/googleAuthService");
 const campusService = require("../services/campusService");
 const marksPortalService = require("../services/marksPortalService");
 const vivaService = require("../services/vivaService");
@@ -110,6 +111,22 @@ async function login(req, res, next) {
   }
 }
 
+async function googleSignIn(req, res, next) {
+  try {
+    const { credential } = req.body;
+    const googleProfile = await googleAuthService.verifyGoogleToken(credential);
+    const user = await authService.findOrCreateFromGoogle(googleProfile);
+
+    const token = authService.generateToken(user);
+    setAuthCookie(res, token);
+
+    await user.populate("campus", "name");
+    res.json({ user: toPublicUser(user) });
+  } catch (error) {
+    next(error);
+  }
+}
+
 function logout(req, res) {
   res.clearCookie("token", authCookieOptions());
   res.status(204).send();
@@ -132,9 +149,10 @@ async function me(req, res, next) {
 // student who registered with a personal address and has no campus as a
 // result. Re-derives campus for students since it's domain-driven, but
 // deliberately never touches role: role is decided once, at registration
-// (password registration always creates a student now). If this endpoint
-// could also change role, a student could rename their own email to an
-// instructor-looking domain
+// (password registration always creates a student; only Google Sign-In,
+// via a Google-verified email, can create a Teacher - see
+// authService.findOrCreateFromGoogle). If this endpoint could also change
+// role, a student could rename their own email to an instructor domain
 // and silently self-promote - a privilege escalation bug.
 //
 // A student's Marks Portal / Viva Marks roster row lives in whichever
@@ -247,4 +265,4 @@ async function updateUrn(req, res, next) {
   }
 }
 
-module.exports = { register, login, logout, me, updateEmail, updateUrn };
+module.exports = { register, login, googleSignIn, logout, me, updateEmail, updateUrn };

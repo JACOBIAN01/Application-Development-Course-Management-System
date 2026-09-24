@@ -11,8 +11,19 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
-    passwordHash: { type: String, required: true },
+    // Absent for a Google Sign-In-created account, which authenticates via
+    // Google only (see authService.authenticate/findOrCreateFromGoogle).
+    passwordHash: { type: String, default: null },
     role: { type: String, enum: Object.values(ROLES), required: true },
+    // Google's stable account id ("sub" claim), set the first time this
+    // account signs in with Google - either at creation, or linked onto a
+    // pre-existing password account the first time they use the same
+    // email with Google (see authService.findOrCreateFromGoogle). No
+    // `default` (matching `urn` below) - a password-only account must
+    // leave this genuinely absent, not explicitly null, since the sparse
+    // unique index below only skips documents where the field is absent,
+    // not ones where it's present with a null value.
+    googleId: { type: String },
     // Mandatory for students (enforced at registration and via the
     // self-service update endpoint, not schema-wide, since teacher/admin
     // accounts are admin/seed-created and have none). Matches viva marks
@@ -29,5 +40,9 @@ const userSchema = new mongoose.Schema(
 // Sparse: only enforced among documents where urn is actually set, so
 // teacher/admin accounts (no urn) never collide with each other.
 userSchema.index({ urn: 1 }, { unique: true, sparse: true });
+
+// Sparse: only enforced among documents where googleId is actually set,
+// so password-only accounts (no googleId) never collide with each other.
+userSchema.index({ googleId: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model("User", userSchema);
