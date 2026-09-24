@@ -18,7 +18,7 @@ function Modal({ onClose, ariaLabel, maxWidthClassName = "max-w-md", children })
         aria-modal="true"
         aria-label={ariaLabel}
         onClick={(event) => event.stopPropagation()}
-        className={`max-h-[85vh] w-full overflow-y-auto rounded-md border border-surface-border bg-white p-6 ${maxWidthClassName}`}
+        className={`animate-panel-in max-h-[85vh] w-full overflow-y-auto rounded-lg border border-surface-border bg-white p-6 shadow-card ${maxWidthClassName}`}
       >
         {children}
       </div>

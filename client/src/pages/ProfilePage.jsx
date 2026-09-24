@@ -8,9 +8,22 @@ import { GRAND_TOTAL_MAX, formatMark, computeGrandTotal } from "../utils/marks";
 import AppHeader from "../components/AppHeader";
 import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
+import StatusBadge from "../components/StatusBadge";
+import StatCard from "../components/StatCard";
 import EmailEditModal from "../components/EmailEditModal";
 import UrnEditModal from "../components/UrnEditModal";
 import { ROLES } from "../constants/roles";
+
+function getInitials(name) {
+  if (!name) return "?";
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+}
 
 function ProfilePage() {
   const navigate = useNavigate();
@@ -53,6 +66,59 @@ function ProfilePage() {
   }, [isStudent]);
 
   const grandTotal = computeGrandTotal(marks, viva);
+  const totalCommits = projects?.reduce((sum, project) => sum + project.commitCount, 0) ?? 0;
+
+  const identityCard = (
+    <div className="rounded-lg border border-surface-border bg-white p-6 shadow-card">
+      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-xl font-semibold text-white">
+        {getInitials(user?.name)}
+      </div>
+
+      <h1 className="mt-4 text-lg font-semibold text-ink">{user?.name}</h1>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <RoleBadge role={user?.role} />
+        {isStudent && <CampusBadge campus={user?.campus} />}
+      </div>
+
+      <div className="mt-4 space-y-3 border-t border-surface-border pt-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Email</p>
+          <div className="mt-1 flex items-start justify-between gap-2">
+            <p className="break-all text-sm text-ink-muted">{user?.email}</p>
+            <button
+              type="button"
+              onClick={() => setShowEmailModal(true)}
+              className="shrink-0 text-xs font-medium text-accent hover:underline"
+            >
+              Edit
+            </button>
+          </div>
+        </div>
+
+        {isStudent && (
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">URN</p>
+            <div className="mt-1 flex items-start justify-between gap-2">
+              <p className="text-sm text-ink-muted">{user?.urn || "—"}</p>
+              <button
+                type="button"
+                onClick={() => setShowUrnModal(true)}
+                className="shrink-0 text-xs font-medium text-accent hover:underline"
+              >
+                {user?.urn ? "Edit" : "Add"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {profileWarningMessage && (
+        <p className="mt-4 border-t border-surface-border pt-4 text-xs font-medium text-warning">
+          {profileWarningMessage}
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-surface-subtle">
@@ -64,97 +130,80 @@ function ProfilePage() {
         }
       />
 
-      <main className="mx-auto max-w-2xl px-6 py-8">
-        <div className="space-y-8">
-          <section className="rounded-md border border-surface-border bg-white p-6">
-            <h1 className="text-xl font-semibold text-ink">{user?.name}</h1>
-            <p className="mt-1 text-sm text-ink-muted">{user?.email}</p>
+      <main className="mx-auto max-w-4xl px-6 py-8">
+        {isStudent ? (
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+            <aside className="w-full lg:w-72 lg:shrink-0">{identityCard}</aside>
 
-            <div className="mt-4 flex items-center gap-2">
-              <RoleBadge role={user?.role} />
-              {isStudent && <CampusBadge campus={user?.campus} />}
-            </div>
-
-            {isStudent && <p className="mt-3 text-sm text-ink-muted">URN: {user?.urn || "—"}</p>}
-
-            {profileWarningMessage && (
-              <p className="mt-3 text-xs font-medium text-warning">{profileWarningMessage}</p>
-            )}
-
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setShowEmailModal(true)}
-                className="rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
-              >
-                Edit Email
-              </button>
-              {isStudent && (
-                <button
-                  type="button"
-                  onClick={() => setShowUrnModal(true)}
-                  className="rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent"
-                >
-                  {user?.urn ? "Edit URN" : "Add URN"}
-                </button>
-              )}
-            </div>
-          </section>
-
-          {isStudent && (
-            <section className="rounded-md border border-surface-border bg-white p-6">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Projects</h2>
-
-              {projectsError && (
-                <p className="mt-3 text-sm text-danger">Unable to load projects. Please try again.</p>
-              )}
-              {!projectsError && !projects && <p className="mt-3 text-sm text-ink-muted">Loading projects...</p>}
-
-              {projects && (
-                <ul className="mt-2 divide-y divide-surface-border">
-                  {projects.map((project) => (
-                    <li key={project.id}>
-                      <Link
-                        to={`/projects/${project.id}`}
-                        className="flex items-center justify-between py-3 text-sm transition-colors hover:text-accent"
-                      >
-                        <span className="text-ink">{project.type}</span>
-                        <span className="text-ink-muted">
-                          {project.commitCount} commit{project.commitCount === 1 ? "" : "s"}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-
-          {isStudent && (
-            <section className="rounded-md border border-surface-border bg-white p-6">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Marks</h2>
-
-              {marksError && <p className="mt-3 text-sm text-danger">Unable to load marks. Please try again.</p>}
-              {!marksError && (!marks || !viva) && (
-                <p className="mt-3 text-sm text-ink-muted">Loading marks...</p>
-              )}
-
-              {marks && viva && (
-                <div className="mt-3 flex items-center justify-between">
-                  <span className="text-sm font-medium text-ink">Total</span>
-                  <span className="text-sm font-semibold text-ink">
-                    {formatMark(grandTotal)}
-                    {grandTotal !== null ? ` / ${GRAND_TOTAL_MAX}` : ""}
-                  </span>
+            <div className="min-w-0 flex-1 space-y-6">
+              {projects && marks && viva && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <StatCard label="Projects" value={projects.length} />
+                  <StatCard label="Total Commits" value={totalCommits} />
+                  <StatCard
+                    label="Marks"
+                    value={grandTotal !== null ? `${formatMark(grandTotal)} / ${GRAND_TOTAL_MAX}` : "—"}
+                  />
                 </div>
               )}
 
-              <Link to="/marks" className="mt-4 inline-block text-sm font-medium text-accent hover:underline">
-                View Full Marks Portal →
-              </Link>
-            </section>
-          )}
-        </div>
+              <section className="rounded-lg border border-surface-border bg-white p-6 shadow-card">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Projects</h2>
+
+                {projectsError && (
+                  <p className="mt-3 text-sm text-danger">Unable to load projects. Please try again.</p>
+                )}
+                {!projectsError && !projects && <p className="mt-3 text-sm text-ink-muted">Loading projects...</p>}
+
+                {projects && (
+                  <ul className="mt-2 divide-y divide-surface-border">
+                    {projects.map((project) => (
+                      <li key={project.id}>
+                        <Link
+                          to={`/projects/${project.id}`}
+                          className="flex items-center justify-between gap-2 py-3 text-sm transition-colors hover:text-accent"
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="text-ink">{project.type}</span>
+                            <StatusBadge status={project.status} />
+                          </span>
+                          <span className="shrink-0 text-ink-muted">
+                            {project.commitCount} commit{project.commitCount === 1 ? "" : "s"}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="rounded-lg border border-surface-border bg-white p-6 shadow-card">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Marks</h2>
+
+                {marksError && <p className="mt-3 text-sm text-danger">Unable to load marks. Please try again.</p>}
+                {!marksError && (!marks || !viva) && (
+                  <p className="mt-3 text-sm text-ink-muted">Loading marks...</p>
+                )}
+
+                {marks && viva && (
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="text-sm font-medium text-ink">Total</span>
+                    <span className="text-sm font-semibold text-ink">
+                      {formatMark(grandTotal)}
+                      {grandTotal !== null ? ` / ${GRAND_TOTAL_MAX}` : ""}
+                    </span>
+                  </div>
+                )}
+
+                <Link to="/marks" className="mt-4 inline-block text-sm font-medium text-accent hover:underline">
+                  View Full Marks Portal →
+                </Link>
+              </section>
+            </div>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-md">{identityCard}</div>
+        )}
       </main>
 
       {showEmailModal && <EmailEditModal onClose={() => setShowEmailModal(false)} />}
