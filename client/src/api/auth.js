@@ -7,13 +7,6 @@ export function login(email, password) {
   });
 }
 
-export function register(name, email, password, urn) {
-  return request("/auth/register", {
-    method: "POST",
-    body: JSON.stringify({ name, email, password, urn }),
-  });
-}
-
 export function googleSignIn(credential) {
   return request("/auth/google", {
     method: "POST",

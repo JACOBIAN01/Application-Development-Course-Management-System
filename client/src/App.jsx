@@ -5,7 +5,6 @@ import { ToastProvider } from "./context/ToastContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RedirectIfAuthenticated from "./components/RedirectIfAuthenticated";
 import LoginPage from "./pages/LoginPage";
-import RegisterPage from "./pages/RegisterPage";
 import HomePage from "./pages/HomePage";
 import ProjectDetailPage from "./pages/ProjectDetailPage";
 import StudentProjectsPage from "./pages/StudentProjectsPage";
@@ -29,14 +28,6 @@ function App() {
               element={
                 <RedirectIfAuthenticated>
                   <LoginPage />
-                </RedirectIfAuthenticated>
-              }
-            />
-            <Route
-              path="/register"
-              element={
-                <RedirectIfAuthenticated>
-                  <RegisterPage />
                 </RedirectIfAuthenticated>
               }
             />
