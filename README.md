@@ -165,14 +165,16 @@ This runs the backend (`nodemon`, port 5001) and frontend (Vite, port 5173) conc
 | `GOOGLE_SHEETS_VIVA_MARKS_ID` | Spreadsheet ID for viva marks (read-only) |
 | `GOOGLE_SHEETS_MARKS_PORTAL_ID` | Spreadsheet ID for the marks-portal roster (read/write) |
 | `SYNC_TRIGGER_SECRET` | Shared secret required on `X-Sync-Secret` to call the internal sync-sweep endpoint |
+| `GOOGLE_OAUTH_CLIENT_ID` | Google OAuth 2.0 Client ID (Web application type), used to verify Google Sign-In credentials. Public/non-secret value — no client secret is needed, since the app uses Google Identity Services' client-side ID-token flow. |
 
 ### `client/.env`
 
 | Variable | Purpose |
 |---|---|
 | `VITE_API_URL` | Base URL of the backend API. Omit in local development to use the Vite proxy; set to the deployed backend URL (e.g. `https://ad-portal.onrender.com/api`) in production. |
+| `VITE_GOOGLE_OAUTH_CLIENT_ID` | Same value as `GOOGLE_OAUTH_CLIENT_ID` above — safe to ship in the client bundle. The "Sign in with Google" button only renders when this is set. |
 
-None of the above are ever sent to the frontend, logged, or returned in an API response. Real values live only in `server/.env` (gitignored) and the hosting platform's environment configuration.
+None of the above are ever sent to the frontend, logged, or returned in an API response, except `VITE_GOOGLE_OAUTH_CLIENT_ID` which is a public identifier by design (not a secret). Real values live only in `server/.env` (gitignored) and the hosting platform's environment configuration.
 
 ## Development
 
