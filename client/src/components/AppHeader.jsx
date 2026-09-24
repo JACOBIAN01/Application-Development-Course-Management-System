@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import RoleBadge from "./RoleBadge";
 import CampusBadge from "./CampusBadge";
+import StreakBadge from "./StreakBadge";
 import { ROLES } from "../constants/roles";
 
 function AppHeader({ back, actions }) {
@@ -41,6 +42,7 @@ function AppHeader({ back, actions }) {
           )}
         </div>
         <div className="flex items-center gap-2">
+          {user?.role === ROLES.STUDENT && <StreakBadge />}
           {actions}
           <button
             onClick={logout}
