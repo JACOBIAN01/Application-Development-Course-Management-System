@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { listProjects } from "../api/projects";
 import { getDeadlines, getMajorProjectConfig } from "../api/settings";
 import { updateMyGithubUsername } from "../api/teams";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import ProjectCard from "../components/ProjectCard";
+import ProjectNavSidebar from "../components/ProjectNavSidebar";
+import ProjectsOverview from "../components/ProjectsOverview";
 import ProblemStatementModal from "../components/ProblemStatementModal";
 import RepositoryModal from "../components/RepositoryModal";
 import TeamRepositoryModal from "../components/TeamRepositoryModal";
@@ -17,6 +19,7 @@ import EmptyState from "../components/EmptyState";
 function DashboardPage() {
   const { user } = useAuth();
   const problemStatementLocked = Boolean(user && (!user.campus || !user.urn));
+  const [searchParams, setSearchParams] = useSearchParams();
   const [projects, setProjects] = useState(null);
   const [deadlines, setDeadlines] = useState({});
   const [error, setError] = useState(null);
@@ -83,6 +86,13 @@ function DashboardPage() {
     await refreshProjects();
   }
 
+  const selectedProjectId = searchParams.get("project");
+  const selectedProject = projects?.find((p) => p.id === selectedProjectId) ?? null;
+
+  function handleSelectProject(projectId) {
+    setSearchParams(projectId ? { project: projectId } : {});
+  }
+
   return (
     <div className="min-h-screen bg-surface-subtle">
       <AppHeader
@@ -123,23 +133,40 @@ function DashboardPage() {
         )}
 
         {projects && (
-          <div className="mt-5 flex flex-col gap-4">
-            {projects.map((project) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                onSelectProblemStatement={setSelectingProject}
-                problemStatementLocked={problemStatementLocked}
-                onSubmitRepository={setSubmittingRepoProject}
-                onSubmitAiChatHistoryLink={setSubmittingAiChatLinkProject}
-                onSubmitExecutable={setSubmittingExecutableProject}
-                deadline={deadlines[project.type]}
-                majorProjectMode={majorProjectMode}
-                currentUserId={user?.id}
-                onUpdateGithubUsername={handleUpdateGithubUsername}
-                onSubmitTeamRepository={setSubmittingTeamRepoProject}
-              />
-            ))}
+          <div className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-start">
+            <ProjectNavSidebar
+              projects={projects}
+              deadlines={deadlines}
+              selectedProjectId={selectedProject?.id ?? null}
+              onSelect={handleSelectProject}
+            />
+
+            <div className="min-w-0 flex-1">
+              {selectedProject ? (
+                <div key={selectedProject.id} className="animate-panel-in">
+                  <ProjectCard
+                    project={selectedProject}
+                    onSelectProblemStatement={setSelectingProject}
+                    problemStatementLocked={problemStatementLocked}
+                    onSubmitRepository={setSubmittingRepoProject}
+                    onSubmitAiChatHistoryLink={setSubmittingAiChatLinkProject}
+                    onSubmitExecutable={setSubmittingExecutableProject}
+                    deadline={deadlines[selectedProject.type]}
+                    majorProjectMode={majorProjectMode}
+                    currentUserId={user?.id}
+                    onUpdateGithubUsername={handleUpdateGithubUsername}
+                    onSubmitTeamRepository={setSubmittingTeamRepoProject}
+                  />
+                </div>
+              ) : (
+                <ProjectsOverview
+                  projects={projects}
+                  deadlines={deadlines}
+                  onSelectProject={handleSelectProject}
+                  userName={user?.name}
+                />
+              )}
+            </div>
           </div>
         )}
       </main>
