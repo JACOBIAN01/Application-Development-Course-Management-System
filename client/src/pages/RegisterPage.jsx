@@ -3,15 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Modal from "../components/Modal";
 
-// Mirrors authController.isInstructorEmail server-side: registrants from
-// this domain become instructor accounts and never need a URN. Every
-// other registrant becomes a student account, where URN is mandatory.
-const INSTRUCTOR_EMAIL_DOMAIN = "newtonschool.co";
-
-function isUrnRequired(email) {
-  return !email.toLowerCase().trim().endsWith(`@${INSTRUCTOR_EMAIL_DOMAIN}`);
-}
-
 function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -27,7 +18,7 @@ function RegisterPage() {
     event.preventDefault();
     setError(null);
 
-    if (isUrnRequired(email) && !urn.trim()) {
+    if (!urn.trim()) {
       setShowUrnRequiredModal(true);
       return;
     }

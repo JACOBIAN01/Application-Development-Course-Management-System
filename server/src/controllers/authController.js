@@ -12,17 +12,6 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-// Registrants from this domain are course staff (evaluators), not
-// students - they get the existing read-only "teacher" role (displayed
-// as "Instructor" in the UI), expanded with Analytics/Sync Now access.
-// This is only ever consulted at registration - see authController.updateEmail
-// for why an email edit must never re-trigger this and change someone's role.
-const INSTRUCTOR_EMAIL_DOMAIN = "newtonschool.co";
-
-function isInstructorEmail(email) {
-  return email.toLowerCase().endsWith(`@${INSTRUCTOR_EMAIL_DOMAIN}`);
-}
-
 // In production the frontend (Vercel) and backend (Render) are on different
 // origins, so the cookie must be sameSite:"none" + secure to be sent at all.
 // In development the Vite dev server proxies /api same-origin, where
@@ -62,13 +51,14 @@ async function register(req, res, next) {
       throw new AppError("A valid email is required.", 400);
     }
 
-    const role = isInstructorEmail(email) ? ROLES.TEACHER : ROLES.STUDENT;
-
-    // Campus is a student-only concern - an instructor account needs
-    // none. URN is mandatory for every student account (it's what
-    // matches them to viva marks/marks portal rows in Google Sheets) -
-    // only instructor accounts skip it entirely.
-    if (role === ROLES.STUDENT && (!urn || !urn.trim())) {
+    // Password self-registration always creates a student account -
+    // there is no way to verify a self-typed email's domain/ownership at
+    // this point, so it must never grant an elevated role (that was
+    // exactly the bug: any @newtonschool.co-looking address used to get
+    // instant, unverified Teacher access). Instructor accounts are only
+    // ever created via Google Sign-In (authService.findOrCreateFromGoogle),
+    // where Google itself verifies the email before role is decided.
+    if (!urn || !urn.trim()) {
       throw new AppError("A URN Number is required.", 400);
     }
     if (!password || password.length < MIN_PASSWORD_LENGTH) {
@@ -77,19 +67,19 @@ async function register(req, res, next) {
 
     // Registration is never rejected for an unmatched email domain - a
     // student whose email doesn't match any active campus simply
-    // registers with no campus assigned, the same as teacher/admin
-    // accounts. Campus is a routing convenience (which problem statement
-    // pool a student draws from), not a registration gate.
-    const campus = role === ROLES.STUDENT ? await campusService.findActiveCampusByEmail(email) : null;
+    // registers with no campus assigned. Campus is a routing convenience
+    // (which problem statement pool a student draws from), not a
+    // registration gate.
+    const campus = await campusService.findActiveCampusByEmail(email);
 
     const user = await authService.registerUser({
       name,
       email,
       password,
-      urn: role === ROLES.STUDENT && urn && urn.trim() ? urn.trim() : undefined,
+      urn: urn.trim(),
       campus: campus ? campus._id : null,
       campusName: campus?.name || null,
-      role,
+      role: ROLES.STUDENT,
     });
     const token = authService.generateToken(user);
     setAuthCookie(res, token);
@@ -141,9 +131,10 @@ async function me(req, res, next) {
 // Lets a logged-in user correct their own email - most relevantly a
 // student who registered with a personal address and has no campus as a
 // result. Re-derives campus for students since it's domain-driven, but
-// deliberately never re-evaluates role: role is decided once, at
-// registration (see isInstructorEmail above). If this also re-ran that
-// check, a student could rename their own email to an instructor domain
+// deliberately never touches role: role is decided once, at registration
+// (password registration always creates a student now). If this endpoint
+// could also change role, a student could rename their own email to an
+// instructor-looking domain
 // and silently self-promote - a privilege escalation bug.
 //
 // A student's Marks Portal / Viva Marks roster row lives in whichever
