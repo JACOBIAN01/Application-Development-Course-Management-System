@@ -4,7 +4,13 @@ import { useAuth } from "../context/AuthContext";
 import { listProjects } from "../api/projects";
 import { getMyMarks } from "../api/marks";
 import { getMyVivaMarks } from "../api/viva";
-import { GRAND_TOTAL_MAX, formatMark, computeGrandTotal } from "../utils/marks";
+import {
+  INDIVIDUAL_PROJECT_MARK_ROWS,
+  TEAM_PROJECT_MARK_ROWS,
+  formatMark,
+  gradTotalMax,
+  computeGrandTotal,
+} from "../utils/marks";
 import AppHeader from "../components/AppHeader";
 import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
@@ -66,7 +72,9 @@ function ProfilePage() {
       .catch((err) => setMarksError(err.message));
   }, [isStudent]);
 
-  const grandTotal = computeGrandTotal(marks, viva);
+  const projectMarkRows = marks ? (marks.isCapstoneTeamed ? TEAM_PROJECT_MARK_ROWS : INDIVIDUAL_PROJECT_MARK_ROWS) : null;
+  const grandTotal = projectMarkRows ? computeGrandTotal(marks, viva, projectMarkRows) : null;
+  const grandTotalMax = projectMarkRows ? gradTotalMax(projectMarkRows) : null;
   const totalCommits = projects?.reduce((sum, project) => sum + project.commitCount, 0) ?? 0;
 
   const identityCard = (
@@ -143,7 +151,7 @@ function ProfilePage() {
                   <StatCard label="Total Commits" value={totalCommits} />
                   <StatCard
                     label="Marks"
-                    value={grandTotal !== null ? `${formatMark(grandTotal)} / ${GRAND_TOTAL_MAX}` : "—"}
+                    value={grandTotal !== null ? `${formatMark(grandTotal)} / ${grandTotalMax}` : "—"}
                   />
                 </div>
               )}
@@ -199,7 +207,7 @@ function ProfilePage() {
                     <span className="text-sm font-medium text-ink">Total</span>
                     <span className="text-sm font-semibold text-ink">
                       {formatMark(grandTotal)}
-                      {grandTotal !== null ? ` / ${GRAND_TOTAL_MAX}` : ""}
+                      {grandTotal !== null ? ` / ${grandTotalMax}` : ""}
                     </span>
                   </div>
                 )}

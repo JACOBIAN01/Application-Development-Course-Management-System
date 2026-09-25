@@ -5,7 +5,14 @@ import { getMyVivaMarks } from "../api/viva";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import CampusBadge from "../components/CampusBadge";
-import { PROJECT_MARK_ROWS, VIVA_MARK_ROWS, GRAND_TOTAL_MAX, formatMark, computeGrandTotal } from "../utils/marks";
+import {
+  INDIVIDUAL_PROJECT_MARK_ROWS,
+  TEAM_PROJECT_MARK_ROWS,
+  VIVA_MARK_ROWS,
+  formatMark,
+  gradTotalMax,
+  computeGrandTotal,
+} from "../utils/marks";
 
 function MarksPortalPage() {
   const navigate = useNavigate();
@@ -25,10 +32,16 @@ function MarksPortalPage() {
       .catch((err) => setVivaError(err.message));
   }, []);
 
-  const projectRows = marks ? PROJECT_MARK_ROWS.map((row) => ({ ...row, value: marks[row.key] })) : null;
+  const projectMarkRows = marks
+    ? marks.isCapstoneTeamed
+      ? TEAM_PROJECT_MARK_ROWS
+      : INDIVIDUAL_PROJECT_MARK_ROWS
+    : null;
+  const projectRows = marks && projectMarkRows ? projectMarkRows.map((row) => ({ ...row, value: marks[row.key] })) : null;
   const vivaRows = viva ? VIVA_MARK_ROWS.map((row) => ({ ...row, value: viva[row.key] })) : null;
   const allRows = projectRows && vivaRows ? [...projectRows, ...vivaRows] : null;
-  const grandTotal = computeGrandTotal(marks, viva);
+  const grandTotal = projectMarkRows ? computeGrandTotal(marks, viva, projectMarkRows) : null;
+  const grandTotalMax = projectMarkRows ? gradTotalMax(projectMarkRows) : null;
 
   return (
     <div className="min-h-screen bg-surface-subtle">
@@ -43,7 +56,7 @@ function MarksPortalPage() {
       <main className="mx-auto max-w-2xl px-6 py-8">
         <h1 className="text-lg font-semibold text-ink">Marks Portal</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Your project and viva evaluation marks, out of {GRAND_TOTAL_MAX} for continuous assessment.
+          Your project and viva evaluation marks{grandTotalMax !== null ? `, out of ${grandTotalMax} for continuous assessment.` : " for continuous assessment."}
         </p>
 
         <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
@@ -70,7 +83,7 @@ function MarksPortalPage() {
                     <td className="py-3 text-ink">{row.label}</td>
                     <td className="py-3 text-right font-medium text-ink">
                       {formatMark(row.value)}
-                      {row.value !== null && row.value !== undefined ? ` / ${row.max}` : ""}
+                      {row.value !== null && row.value !== undefined && row.max !== null ? ` / ${row.max}` : ""}
                     </td>
                   </tr>
                 ))
@@ -105,7 +118,7 @@ function MarksPortalPage() {
                   <td className="py-3 font-semibold text-ink">Total</td>
                   <td className="py-3 text-right font-semibold text-ink">
                     {formatMark(grandTotal)}
-                    {grandTotal !== null ? ` / ${GRAND_TOTAL_MAX}` : ""}
+                    {grandTotal !== null ? ` / ${grandTotalMax}` : ""}
                   </td>
                 </tr>
               )}

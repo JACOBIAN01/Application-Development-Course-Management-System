@@ -38,6 +38,26 @@ export function removeMajorProjectRubricComponent(key) {
   return request(`/settings/major-project-rubric/${encodeURIComponent(key)}`, { method: "DELETE" });
 }
 
+export function getCapstoneRubrics() {
+  return request("/settings/capstone-rubrics");
+}
+
+export function addCapstoneRubricComponent({ subject, deStack, label, maxMarks }) {
+  return request("/settings/capstone-rubrics", {
+    method: "POST",
+    body: JSON.stringify({ subject, deStack, label, maxMarks }),
+  });
+}
+
+export function removeCapstoneRubricComponent(subject, key, deStack) {
+  const query = deStack ? `?deStack=${encodeURIComponent(deStack)}` : "";
+  return request(`/settings/capstone-rubrics/${subject}/${encodeURIComponent(key)}${query}`, { method: "DELETE" });
+}
+
+export function syncCapstoneMarks() {
+  return request("/settings/sync-capstone-marks", { method: "POST" });
+}
+
 export function getDeadlines({ studentId } = {}) {
   const query = studentId ? `?studentId=${encodeURIComponent(studentId)}` : "";
   return request(`/settings/deadlines${query}`);

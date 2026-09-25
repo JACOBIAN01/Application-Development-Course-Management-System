@@ -13,9 +13,14 @@ import {
   getMajorProjectRubric,
   addMajorProjectRubricComponent,
   removeMajorProjectRubricComponent,
+  getCapstoneRubrics,
+  addCapstoneRubricComponent,
+  removeCapstoneRubricComponent,
+  syncCapstoneMarks,
 } from "../api/settings";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
+import DotsLoader from "../components/DotsLoader";
 import { ROLES } from "../constants/roles";
 
 const FREQUENCY_LABELS = {
@@ -34,6 +39,7 @@ const TABS = [
   { id: "sync", label: "Commit Synchronization" },
   { id: "deadlines", label: "Deadlines" },
   { id: "major-project", label: "Major Project Teams" },
+  { id: "capstone-rubrics", label: "Capstone Rubrics" },
 ];
 
 // datetime-local inputs work in the browser's local time and expect
@@ -43,6 +49,147 @@ function toLocalInputValue(isoString) {
   const date = new Date(isoString);
   const offsetMs = date.getTimezoneOffset() * 60 * 1000;
   return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
+}
+
+// One rubric list per (subject, optional DE stack) - encapsulates its own
+// load/add/remove state so the 5 sections below (ASD, ISD, DE x 3 stacks)
+// don't need 5x copy-pasted state in SettingsPage itself. Otherwise byte-
+// for-byte the same list+form pattern as the Major Project Rubric section
+// above.
+function CapstoneRubricEditor({ subject, deStack, title, description, canEdit }) {
+  const [rubric, setRubric] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [newLabel, setNewLabel] = useState("");
+  const [newMaxMarks, setNewMaxMarks] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [actionError, setActionError] = useState(null);
+  const [removingKey, setRemovingKey] = useState(null);
+
+  function load() {
+    return getCapstoneRubrics()
+      .then((data) => {
+        const list = subject === "de" ? data.rubrics.de?.[deStack] : data.rubrics[subject];
+        setRubric(list || []);
+      })
+      .catch((err) => setLoadError(err.message));
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subject, deStack]);
+
+  async function handleAdd(event) {
+    event.preventDefault();
+    setAdding(true);
+    setActionError(null);
+    try {
+      await addCapstoneRubricComponent({
+        subject,
+        deStack,
+        label: newLabel.trim(),
+        maxMarks: newMaxMarks === "" ? null : Number(newMaxMarks),
+      });
+      setNewLabel("");
+      setNewMaxMarks("");
+      await load();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function handleRemove(key) {
+    setRemovingKey(key);
+    setActionError(null);
+    try {
+      await removeCapstoneRubricComponent(subject, key, deStack);
+      await load();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setRemovingKey(null);
+    }
+  }
+
+  const fieldId = `${subject}-${deStack || "flat"}`;
+
+  return (
+    <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+      <h2 className="text-sm font-semibold text-ink">{title}</h2>
+      {description && <p className="mt-1 text-xs text-ink-muted">{description}</p>}
+
+      {loadError && <p className="mt-3 text-sm text-danger">Unable to load the rubric. Please try again.</p>}
+      {!loadError && !rubric && <p className="mt-3 text-sm text-ink-muted">Loading rubric...</p>}
+      {rubric && rubric.length === 0 && (
+        <p className="mt-3 text-sm text-ink-muted">No rubric components configured yet.</p>
+      )}
+
+      {rubric && rubric.length > 0 && (
+        <ul className="mt-3 divide-y divide-surface-border rounded border border-surface-border">
+          {rubric.map((component) => (
+            <li key={component.key} className="flex items-center justify-between gap-3 p-3 text-sm">
+              <span className="text-ink">
+                {component.label}
+                {component.maxMarks !== null && (
+                  <span className="text-ink-muted"> (out of {component.maxMarks})</span>
+                )}
+              </span>
+              {canEdit && (
+                <button
+                  onClick={() => handleRemove(component.key)}
+                  disabled={removingKey === component.key}
+                  className="shrink-0 text-xs font-medium text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {removingKey === component.key ? "Removing..." : "Remove"}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {actionError && <p className="mt-3 text-sm text-danger">{actionError}</p>}
+
+      {canEdit && (
+        <form onSubmit={handleAdd} className="mt-4 flex flex-wrap items-end gap-3">
+          <div>
+            <label htmlFor={`rubric-label-${fieldId}`} className="block text-xs font-medium text-ink">
+              Component label
+            </label>
+            <input
+              id={`rubric-label-${fieldId}`}
+              type="text"
+              required
+              value={newLabel}
+              onChange={(event) => setNewLabel(event.target.value)}
+              className="mt-1 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor={`rubric-max-${fieldId}`} className="block text-xs font-medium text-ink">
+              Max marks
+            </label>
+            <input
+              id={`rubric-max-${fieldId}`}
+              type="number"
+              value={newMaxMarks}
+              onChange={(event) => setNewMaxMarks(event.target.value)}
+              className="mt-1 w-24 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={adding || !newLabel.trim()}
+            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {adding ? "Adding..." : "Add Component"}
+          </button>
+        </form>
+      )}
+    </section>
+  );
 }
 
 function formatLastSweep(lastSweep) {
@@ -90,6 +237,9 @@ function SettingsPage() {
   const [teamSyncError, setTeamSyncError] = useState(null);
   const [pendingGroups, setPendingGroups] = useState(null);
   const [pendingGroupsLoadError, setPendingGroupsLoadError] = useState(null);
+  const [capstoneSyncSummary, setCapstoneSyncSummary] = useState(null);
+  const [syncingCapstoneMarks, setSyncingCapstoneMarks] = useState(false);
+  const [capstoneSyncError, setCapstoneSyncError] = useState(null);
 
   useEffect(() => {
     getSettings()
@@ -264,6 +414,19 @@ function SettingsPage() {
       setTeamSyncError(err.message);
     } finally {
       setSyncingTeams(false);
+    }
+  }
+
+  async function handleSyncCapstoneMarks() {
+    setSyncingCapstoneMarks(true);
+    setCapstoneSyncError(null);
+    try {
+      const data = await syncCapstoneMarks();
+      setCapstoneSyncSummary(data.summary);
+    } catch (err) {
+      setCapstoneSyncError(err.message);
+    } finally {
+      setSyncingCapstoneMarks(false);
     }
   }
 
@@ -649,13 +812,29 @@ function SettingsPage() {
               </p>
 
               {lastTeamSync?.errors?.length > 0 && (
-                <ul className="mt-2 space-y-1 rounded border border-danger/30 bg-danger/5 p-3 text-xs text-danger">
-                  {lastTeamSync.errors.map((rowError) => (
-                    <li key={`${rowError.row}-${rowError.groupName}`}>
-                      Row {rowError.row} ({rowError.groupName}): {rowError.message}
-                    </li>
-                  ))}
-                </ul>
+                <div className="mt-2 max-h-80 overflow-y-auto rounded border border-danger/30 bg-danger/5">
+                  <table className="w-full table-fixed text-left text-xs">
+                    <thead className="sticky top-0 border-b border-danger/30 bg-surface-subtle uppercase tracking-wide text-danger">
+                      <tr>
+                        <th className="w-[12%] px-3 py-2 font-medium">Row</th>
+                        <th className="w-[23%] px-3 py-2 font-medium">Group</th>
+                        <th className="w-[65%] px-3 py-2 font-medium">Message</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lastTeamSync.errors.map((rowError) => (
+                        <tr
+                          key={`${rowError.row}-${rowError.groupName}`}
+                          className="border-b border-danger/20 text-danger last:border-0"
+                        >
+                          <td className="px-3 py-2">{rowError.row}</td>
+                          <td className="break-words px-3 py-2">{rowError.groupName}</td>
+                          <td className="break-words px-3 py-2">{rowError.message}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
 
               {teamSyncError && <p className="mt-3 text-sm text-danger">{teamSyncError}</p>}
@@ -665,9 +844,10 @@ function SettingsPage() {
                   type="button"
                   onClick={handleSyncTeams}
                   disabled={syncingTeams}
+                  aria-label={syncingTeams ? "Syncing teams" : undefined}
                   className="mt-3 rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {syncingTeams ? "Syncing..." : "Sync Teams"}
+                  {syncingTeams ? <DotsLoader /> : "Sync Teams"}
                 </button>
               )}
             </section>
@@ -695,33 +875,35 @@ function SettingsPage() {
 
               {pendingGroupsLoadError && <p className="mt-3 text-sm text-danger">{pendingGroupsLoadError}</p>}
               {!pendingGroupsLoadError && !pendingGroups && (
-                <p className="mt-3 text-sm text-ink-muted">Loading...</p>
+                <DotsLoader label="Loading pending groups..." className="mt-3" />
               )}
               {pendingGroups && pendingGroups.length === 0 && (
                 <p className="mt-3 text-sm text-ink-muted">No pending groups - every sheet-listed group has a team.</p>
               )}
 
               {pendingGroups && pendingGroups.length > 0 && (
-                <ul className="mt-3 space-y-3">
-                  {pendingGroups.map((group) => (
-                    <li key={group.groupName} className="rounded border border-surface-border p-3">
-                      <p className="text-sm font-medium text-ink">{group.groupName}</p>
-                      <ul className="mt-1 space-y-1">
-                        {group.members.map((member) => (
-                          <li
-                            key={member.urn}
-                            className="flex items-center justify-between gap-2 text-xs text-ink-muted"
-                          >
-                            <span>{member.name}</span>
-                            <span className={member.registered ? "text-success" : "text-ink-muted"}>
-                              {member.registered ? "Registered" : "Not registered yet"}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  ))}
-                </ul>
+                <div className="mt-3 max-h-96 overflow-y-auto pr-1">
+                  <ul className="space-y-3">
+                    {pendingGroups.map((group) => (
+                      <li key={group.groupName} className="rounded border border-surface-border p-3">
+                        <p className="text-sm font-medium text-ink">{group.groupName}</p>
+                        <ul className="mt-1 space-y-1">
+                          {group.members.map((member) => (
+                            <li
+                              key={member.urn}
+                              className="flex items-center justify-between gap-2 text-xs text-ink-muted"
+                            >
+                              <span>{member.name}</span>
+                              <span className={member.registered ? "text-success" : "text-ink-muted"}>
+                                {member.registered ? "Registered" : "Not registered yet"}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </section>
 
@@ -803,6 +985,82 @@ function SettingsPage() {
                 </form>
               )}
             </section>
+          </>
+        )}
+
+        {activeTab === "capstone-rubrics" && (
+          <>
+            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+              <h2 className="text-sm font-semibold text-ink">Sync Capstone Marks from Sheet</h2>
+              <p className="mt-1 text-xs text-ink-muted">
+                Pulls whatever a teacher typed directly into the ASD/ISD/DE sheet tabs back into
+                the app - non-blank cells only overwrite, a blank cell never erases an
+                already-saved value. Manual only, no automatic polling.
+              </p>
+
+              {capstoneSyncSummary && (
+                <p className="mt-3 text-xs text-ink-muted">
+                  Last run: {capstoneSyncSummary.rowsProcessed} row(s) processed
+                  {capstoneSyncSummary.errors?.length ? `, ${capstoneSyncSummary.errors.length} error(s)` : ""}.
+                </p>
+              )}
+              {capstoneSyncSummary?.errors?.length > 0 && (
+                <ul className="mt-2 space-y-1 rounded border border-danger/30 bg-danger/5 p-3 text-xs text-danger">
+                  {capstoneSyncSummary.errors.map((rowError, index) => (
+                    <li key={`${rowError.tab}-${rowError.urn}-${index}`}>
+                      {rowError.tab} ({rowError.urn}): {rowError.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {capstoneSyncError && <p className="mt-3 text-sm text-danger">{capstoneSyncError}</p>}
+
+              {canEditDeadlines && (
+                <button
+                  type="button"
+                  onClick={handleSyncCapstoneMarks}
+                  disabled={syncingCapstoneMarks}
+                  className="mt-3 rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {syncingCapstoneMarks ? "Syncing..." : "Sync Capstone Marks"}
+                </button>
+              )}
+            </section>
+
+            <CapstoneRubricEditor
+              subject="asd"
+              title="ASD Rubric"
+              description="Marking components for the Advanced Software Development subject."
+              canEdit={canEditDeadlines}
+            />
+            <CapstoneRubricEditor
+              subject="isd"
+              title="ISD Rubric"
+              description="Marking components for the Interactive Systems Development subject."
+              canEdit={canEditDeadlines}
+            />
+            <CapstoneRubricEditor
+              subject="de"
+              deStack="rdbms"
+              title="DE Rubric — RDBMS"
+              description="Applies when a student's project uses a relational database."
+              canEdit={canEditDeadlines}
+            />
+            <CapstoneRubricEditor
+              subject="de"
+              deStack="orm"
+              title="DE Rubric — ORM"
+              description="Applies when a student's project accesses its database through an ORM/ODM."
+              canEdit={canEditDeadlines}
+            />
+            <CapstoneRubricEditor
+              subject="de"
+              deStack="mongodb"
+              title="DE Rubric — MongoDB"
+              description="Applies when a student's project uses MongoDB."
+              canEdit={canEditDeadlines}
+            />
           </>
         )}
       </main>

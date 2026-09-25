@@ -35,3 +35,14 @@ export function updateTeamMarks(teamId, { components, final }) {
     body: JSON.stringify({ components, final }),
   });
 }
+
+export function getTeamCapstoneMarks(teamId) {
+  return request(`/teams/${teamId}/capstone-marks`);
+}
+
+export function updateCapstoneMarks(teamId, studentId, subject, payload) {
+  return request(`/teams/${teamId}/capstone-marks/${studentId}/${subject}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}

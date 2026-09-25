@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getProject, getProjectTimeline, getExecutableDownloadUrl } from "../api/projects";
-import { getDeadlines, getMajorProjectRubric } from "../api/settings";
-import { getTeam, updateTeamMarks } from "../api/teams";
+import { getDeadlines, getMajorProjectRubric, getCapstoneRubrics } from "../api/settings";
+import { getTeam, updateTeamMarks, getTeamCapstoneMarks, updateCapstoneMarks } from "../api/teams";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import StatusBadge from "../components/StatusBadge";
@@ -113,6 +113,401 @@ function TeamMarksSection({ team, rubric, canEdit, onSaved }) {
   );
 }
 
+const CAPSTONE_SUBJECTS = [
+  { id: "asd", label: "ASD" },
+  { id: "isd", label: "ISD" },
+  { id: "de", label: "DE" },
+];
+
+const DE_STACKS = [
+  { id: "rdbms", label: "RDBMS" },
+  { id: "orm", label: "ORM" },
+  { id: "mongodb", label: "MongoDB" },
+];
+
+// `mark.student` may come back as a raw id or a populated user ref -
+// normalize either shape to a plain string for comparison against a team
+// member's id.
+function getMarkStudentId(mark) {
+  const student = mark?.student;
+  if (!student) return "";
+  if (typeof student === "object") return String(student.id ?? student._id ?? "");
+  return String(student);
+}
+
+// ASD/ISD: one row per student, one editable number input per rubric
+// criterion plus a manually-typed Final column - mirrors TeamMarksSection's
+// input styling exactly, just scoped per (student, subject) instead of per
+// team.
+function FlatSubjectMarkRow({ team, member, subject, rubric, mark, canEdit, onSaved }) {
+  const [draft, setDraft] = useState(() => ({ ...(mark?.components || {}) }));
+  const [finalDraft, setFinalDraft] = useState(mark?.final ?? null);
+  const [remarksDraft, setRemarksDraft] = useState(mark?.remarks ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(false);
+
+  async function handleSave() {
+    setSaving(true);
+    setError(null);
+    setSuccess(false);
+    try {
+      await updateCapstoneMarks(team.id, member.id, subject, { components: draft, final: finalDraft, remarks: remarksDraft });
+      setSuccess(true);
+      await onSaved();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!canEdit) {
+    return (
+      <tr className="border-b border-surface-border last:border-0">
+        <td className="py-2 pr-3 align-top text-ink">{member.name}</td>
+        {rubric.map((component) => (
+          <td key={component.key} className="py-2 px-3 align-top text-ink">
+            {formatMark(mark?.components?.[component.key])}
+          </td>
+        ))}
+        <td className="py-2 px-3 align-top font-medium text-ink">{formatMark(mark?.final)}</td>
+        <td className="py-2 px-3 align-top text-ink-muted">{mark?.remarks || "—"}</td>
+      </tr>
+    );
+  }
+
+  return (
+    <tr className="border-b border-surface-border last:border-0">
+      <td className="py-2 pr-3 align-top text-ink">{member.name}</td>
+      {rubric.map((component) => (
+        <td key={component.key} className="py-2 px-3 align-top">
+          <input
+            type="number"
+            value={draft[component.key] ?? ""}
+            onChange={(event) =>
+              setDraft((prev) => ({
+                ...prev,
+                [component.key]: event.target.value === "" ? null : Number(event.target.value),
+              }))
+            }
+            className="w-24 rounded-md border border-surface-border px-2 py-1 text-sm text-ink focus:border-accent focus:outline-none"
+          />
+        </td>
+      ))}
+      <td className="py-2 px-3 align-top">
+        <input
+          type="number"
+          value={finalDraft ?? ""}
+          onChange={(event) => setFinalDraft(event.target.value === "" ? null : Number(event.target.value))}
+          className="w-24 rounded-md border border-surface-border px-2 py-1 text-sm text-ink focus:border-accent focus:outline-none"
+        />
+      </td>
+      <td className="py-2 px-3 align-top">
+        <textarea
+          value={remarksDraft}
+          onChange={(event) => setRemarksDraft(event.target.value)}
+          rows={2}
+          placeholder="Optional"
+          className="w-40 rounded-md border border-surface-border px-2 py-1 text-sm text-ink focus:border-accent focus:outline-none"
+        />
+      </td>
+      <td className="py-2 px-3 align-top">
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="rounded-md border border-surface-border px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {saving ? "Saving..." : "Save"}
+        </button>
+        {error && <p className="mt-1 text-xs text-danger">{error}</p>}
+        {success && <p className="mt-1 text-xs text-success">Saved.</p>}
+      </td>
+    </tr>
+  );
+}
+
+function FlatSubjectMarksTable({ team, subject, rubric, members, marks, canEdit, onSaved }) {
+  if (rubric.length === 0) {
+    return <p className="text-sm text-ink-muted">No {subject.toUpperCase()} rubric has been configured yet.</p>;
+  }
+  if (members.length === 0) {
+    return <p className="text-sm text-ink-muted">No {subject.toUpperCase()} marks recorded yet.</p>;
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[520px] border-collapse text-sm">
+        <thead>
+          <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            <th className="py-2 pr-3">Student</th>
+            {rubric.map((component) => (
+              <th key={component.key} className="py-2 px-3 font-semibold">
+                {component.label}
+                {component.maxMarks !== null ? ` (/${component.maxMarks})` : ""}
+              </th>
+            ))}
+            <th className="py-2 px-3 font-semibold">Final</th>
+            <th className="py-2 px-3 font-semibold">Remarks</th>
+            {canEdit && <th className="py-2 px-3 font-semibold"></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((member) => (
+            <FlatSubjectMarkRow
+              key={member.id}
+              team={team}
+              member={member}
+              subject={subject}
+              rubric={rubric}
+              mark={marks.find((mark) => getMarkStudentId(mark) === String(member.id)) || null}
+              canEdit={canEdit}
+              onSaved={onSaved}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// DE: same per-student rows, but the evaluator picks which of the 3
+// sub-rubrics (RDBMS/ORM/MongoDB) apply to a student's actual DB stack via
+// checkboxes, and "Final (Computed)" is always server-derived - never a
+// client-editable input, even for admins/teachers.
+function DeMarksRow({ team, member, rubrics, mark, canEdit, onSaved }) {
+  const [selectedStacks, setSelectedStacks] = useState(() => mark?.deStacks || []);
+  const [subScores, setSubScores] = useState(() => ({
+    rdbms: { ...(mark?.deSubScores?.rdbms || {}) },
+    orm: { ...(mark?.deSubScores?.orm || {}) },
+    mongodb: { ...(mark?.deSubScores?.mongodb || {}) },
+  }));
+  const [remarksDraft, setRemarksDraft] = useState(mark?.remarks ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(false);
+
+  function toggleStack(stackId) {
+    setSelectedStacks((prev) => (prev.includes(stackId) ? prev.filter((id) => id !== stackId) : [...prev, stackId]));
+  }
+
+  function updateScore(stackId, key, value) {
+    setSubScores((prev) => ({
+      ...prev,
+      [stackId]: { ...prev[stackId], [key]: value === "" ? null : Number(value) },
+    }));
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    setError(null);
+    setSuccess(false);
+    try {
+      await updateCapstoneMarks(team.id, member.id, "de", { deStacks: selectedStacks, deSubScores: subScores, remarks: remarksDraft });
+      setSuccess(true);
+      await onSaved();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!canEdit) {
+    return (
+      <tr className="border-b border-surface-border last:border-0">
+        <td className="py-2 pr-3 align-top text-ink">{member.name}</td>
+        {DE_STACKS.map((stack) => (
+          <td key={stack.id} className="py-2 px-3 align-top text-ink-muted">
+            {(mark?.deStacks || []).includes(stack.id) ? "Yes" : "—"}
+          </td>
+        ))}
+        {DE_STACKS.flatMap((stack) =>
+          (rubrics[stack.id] || []).map((component) => (
+            <td key={`${stack.id}-${component.key}`} className="py-2 px-3 align-top text-ink">
+              {(mark?.deStacks || []).includes(stack.id)
+                ? formatMark(mark?.deSubScores?.[stack.id]?.[component.key])
+                : "—"}
+            </td>
+          ))
+        )}
+        <td className="py-2 px-3 align-top font-medium text-ink">{formatMark(mark?.final)}</td>
+        <td className="py-2 px-3 align-top text-ink-muted">{mark?.remarks || "—"}</td>
+      </tr>
+    );
+  }
+
+  return (
+    <tr className="border-b border-surface-border last:border-0">
+      <td className="py-2 pr-3 align-top text-ink">{member.name}</td>
+      {DE_STACKS.map((stack) => (
+        <td key={stack.id} className="py-2 px-3 align-top">
+          <input
+            type="checkbox"
+            checked={selectedStacks.includes(stack.id)}
+            onChange={() => toggleStack(stack.id)}
+            aria-label={`Use ${stack.label} rubric for ${member.name}`}
+            className="h-4 w-4 rounded border-surface-border text-accent focus:outline-none"
+          />
+        </td>
+      ))}
+      {DE_STACKS.flatMap((stack) =>
+        (rubrics[stack.id] || []).map((component) => (
+          <td key={`${stack.id}-${component.key}`} className="py-2 px-3 align-top">
+            <input
+              type="number"
+              disabled={!selectedStacks.includes(stack.id)}
+              value={subScores[stack.id]?.[component.key] ?? ""}
+              onChange={(event) => updateScore(stack.id, component.key, event.target.value)}
+              className="w-20 rounded-md border border-surface-border px-2 py-1 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+            />
+          </td>
+        ))
+      )}
+      <td className="py-2 px-3 align-top font-medium text-ink-muted">{formatMark(mark?.final)}</td>
+      <td className="py-2 px-3 align-top">
+        <textarea
+          value={remarksDraft}
+          onChange={(event) => setRemarksDraft(event.target.value)}
+          rows={2}
+          placeholder="Optional"
+          className="w-40 rounded-md border border-surface-border px-2 py-1 text-sm text-ink focus:border-accent focus:outline-none"
+        />
+      </td>
+      <td className="py-2 px-3 align-top">
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="rounded-md border border-surface-border px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {saving ? "Saving..." : "Save"}
+        </button>
+        {error && <p className="mt-1 text-xs text-danger">{error}</p>}
+        {success && <p className="mt-1 text-xs text-success">Saved.</p>}
+      </td>
+    </tr>
+  );
+}
+
+function DeMarksTable({ team, rubrics, members, marks, canEdit, onSaved }) {
+  const hasAnyRubric = DE_STACKS.some((stack) => (rubrics[stack.id] || []).length > 0);
+  if (!hasAnyRubric) {
+    return <p className="text-sm text-ink-muted">No DE rubric has been configured yet.</p>;
+  }
+  if (members.length === 0) {
+    return <p className="text-sm text-ink-muted">No DE marks recorded yet.</p>;
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[720px] border-collapse text-sm">
+        <thead>
+          <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            <th className="py-2 pr-3">Student</th>
+            {DE_STACKS.map((stack) => (
+              <th key={stack.id} className="py-2 px-3 font-semibold">
+                {stack.label}
+              </th>
+            ))}
+            {DE_STACKS.flatMap((stack) =>
+              (rubrics[stack.id] || []).map((component) => (
+                <th key={`${stack.id}-${component.key}`} className="py-2 px-3 font-semibold">
+                  {stack.label}: {component.label}
+                  {component.maxMarks !== null ? ` (/${component.maxMarks})` : ""}
+                </th>
+              ))
+            )}
+            <th className="py-2 px-3 font-semibold">Final (Computed)</th>
+            <th className="py-2 px-3 font-semibold">Remarks</th>
+            {canEdit && <th className="py-2 px-3 font-semibold"></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((member) => (
+            <DeMarksRow
+              key={member.id}
+              team={team}
+              member={member}
+              rubrics={rubrics}
+              mark={marks.find((mark) => getMarkStudentId(mark) === String(member.id)) || null}
+              canEdit={canEdit}
+              onSaved={onSaved}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Per-student, per-subject (ASD/ISD/DE) capstone grading. Purely additive
+// alongside TeamMarksSection above, which keeps driving the legacy flat
+// per-team rubric unchanged. Tabs (not stacked tables) because the 3
+// subjects are deliberately never compared side-by-side and each table can
+// already run to 3 students x ~10 criteria.
+function CapstoneMarksSection({ team, rubrics, marks, canEdit, onMarksChanged }) {
+  const [activeSubject, setActiveSubject] = useState("asd");
+
+  function marksForSubject(subject) {
+    return marks.filter((mark) => mark.subject === subject);
+  }
+
+  // Staff grade every team member, including ones not graded yet. A student
+  // viewer only ever receives their own record(s) from the API, so deriving
+  // rows from the marks actually returned (rather than from team.members)
+  // keeps a student from seeing a teammate's row rendered at all.
+  function visibleMembers(subjectMarks) {
+    if (canEdit) return team.members;
+    return team.members.filter((member) => subjectMarks.some((mark) => getMarkStudentId(mark) === String(member.id)));
+  }
+
+  const activeSubjectMarks = marksForSubject(activeSubject);
+
+  return (
+    <>
+      <div className="flex gap-1 rounded border border-surface-border p-0.5 text-xs">
+        {CAPSTONE_SUBJECTS.map((subject) => (
+          <button
+            key={subject.id}
+            type="button"
+            onClick={() => setActiveSubject(subject.id)}
+            className={`flex-1 rounded px-3 py-1.5 font-medium transition-colors ${
+              activeSubject === subject.id ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
+            }`}
+          >
+            {subject.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3">
+        {activeSubject === "de" ? (
+          <DeMarksTable
+            team={team}
+            rubrics={rubrics.de}
+            members={visibleMembers(activeSubjectMarks)}
+            marks={activeSubjectMarks}
+            canEdit={canEdit}
+            onSaved={onMarksChanged}
+          />
+        ) : (
+          <FlatSubjectMarksTable
+            team={team}
+            subject={activeSubject}
+            rubric={rubrics[activeSubject] || []}
+            members={visibleMembers(activeSubjectMarks)}
+            marks={activeSubjectMarks}
+            canEdit={canEdit}
+            onSaved={onMarksChanged}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
 function ProjectDetailPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
@@ -126,6 +521,8 @@ function ProjectDetailPage() {
   const [deadlines, setDeadlines] = useState({});
   const [teamDetails, setTeamDetails] = useState(null);
   const [rubric, setRubric] = useState(null);
+  const [capstoneRubrics, setCapstoneRubrics] = useState(null);
+  const [capstoneMarks, setCapstoneMarks] = useState(null);
 
   useEffect(() => {
     // Deadlines depend on the project owner's campus, so this fetch is
@@ -154,6 +551,18 @@ function ProjectDetailPage() {
           getMajorProjectRubric()
             .then((rubricData) => setRubric(rubricData.rubric))
             .catch(() => {});
+          getCapstoneRubrics()
+            .then((rubricsData) => setCapstoneRubrics(rubricsData.rubrics))
+            .catch(() => {
+              // Supplementary - a failure here shouldn't block the rest of
+              // the page from loading.
+            });
+          getTeamCapstoneMarks(data.project.team.id)
+            .then((marksData) => setCapstoneMarks(marksData.marks))
+            .catch(() => {
+              // Supplementary - a failure here shouldn't block the rest of
+              // the page from loading.
+            });
         }
       })
       .catch((err) => setProjectError(err.message));
@@ -162,6 +571,13 @@ function ProjectDetailPage() {
       .then((data) => setWeeks(data.weeks))
       .catch((err) => setTimelineError(err.message));
   }, [projectId]);
+
+  function reloadCapstoneMarks() {
+    if (!project?.team) return Promise.resolve();
+    return getTeamCapstoneMarks(project.team.id)
+      .then((marksData) => setCapstoneMarks(marksData.marks))
+      .catch(() => {});
+  }
 
   const canEditMarks = user?.role === ROLES.ADMIN || user?.role === ROLES.TEACHER;
 
@@ -330,6 +746,24 @@ function ProjectDetailPage() {
                     />
                   </div>
                 )}
+              </section>
+            )}
+
+            {project.team && teamDetails && capstoneRubrics && (
+              <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
+                <h2 className="text-sm font-semibold text-ink">Capstone Marks (ASD / ISD / DE)</h2>
+                <p className="mt-1 text-xs text-ink-muted">
+                  Each team member is graded individually per subject based on their own contribution.
+                </p>
+                <div className="mt-3">
+                  <CapstoneMarksSection
+                    team={teamDetails}
+                    rubrics={capstoneRubrics}
+                    marks={capstoneMarks || []}
+                    canEdit={canEditMarks}
+                    onMarksChanged={reloadCapstoneMarks}
+                  />
+                </div>
               </section>
             )}
 
