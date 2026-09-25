@@ -47,6 +47,22 @@ router.delete(
   requireRole(ROLES.ADMIN),
   settingsController.removeMajorProjectRubricComponent
 );
+// Capstone (ASD/ISD/DE) rubrics - same open-to-all-read, admin-only-edit
+// split as major-project-rubric above. `deStack` (DE only) travels as a
+// body field on POST and a `?deStack=` query param on DELETE.
+router.get("/capstone-rubrics", requireAuth, settingsController.getCapstoneRubrics);
+router.post(
+  "/capstone-rubrics",
+  requireAuth,
+  requireRole(ROLES.ADMIN),
+  settingsController.addCapstoneRubricComponent
+);
+router.delete(
+  "/capstone-rubrics/:subject/:key",
+  requireAuth,
+  requireRole(ROLES.ADMIN),
+  settingsController.removeCapstoneRubricComponent
+);
 // Editing the sync frequency is a write and stays admin-only; viewing
 // status and triggering a sync are read/bounded-trigger, open to Teacher
 // (displayed as "Instructor") too.
@@ -56,6 +72,10 @@ router.post("/sync-now", requireAuth, requireRole(ROLES.ADMIN, ROLES.TEACHER), s
 // infrequent/administrative, driven entirely by an admin editing the
 // sheet then clicking this).
 router.post("/sync-teams", requireAuth, requireRole(ROLES.ADMIN), settingsController.syncTeams);
+// Manual only, admin-only - pulls whatever a teacher typed directly into
+// the ASD/ISD/DE sheet tabs back into CapstoneMark, same non-blank-wins
+// rule as Sync Teams.
+router.post("/sync-capstone-marks", requireAuth, requireRole(ROLES.ADMIN), settingsController.syncCapstoneMarks);
 // Read-only, admin+teacher - lets staff see which sheet-listed groups
 // don't have a team yet and who they're waiting on, without running a
 // full sync.

@@ -1,10 +1,11 @@
 const mongoose = require("mongoose");
 const settingsService = require("../services/settingsService");
 const teamRosterService = require("../services/teamRosterService");
+const capstoneSheetService = require("../services/capstoneSheetService");
 const Campus = require("../models/Campus");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
-const { SYNC_FREQUENCIES, ROLES } = require("../constants");
+const { SYNC_FREQUENCIES, ROLES, MARK_SUBJECTS } = require("../constants");
 
 function toPublicSettings(settings) {
   return {
@@ -233,6 +234,63 @@ async function removeMajorProjectRubricComponent(req, res, next) {
   }
 }
 
+// Open to all authenticated roles - students need to see the ASD/ISD/DE
+// rubrics to understand their own marks breakdown, same as the flat
+// Major Project rubric above.
+async function getCapstoneRubrics(req, res, next) {
+  try {
+    const rubrics = await settingsService.getCapstoneRubrics();
+    res.json({ rubrics });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function addCapstoneRubricComponent(req, res, next) {
+  try {
+    const { subject, deStack, label, maxMarks } = req.body;
+    if (!Object.values(MARK_SUBJECTS).includes(subject)) {
+      throw new AppError("Invalid subject.", 400);
+    }
+    const component = await settingsService.addCapstoneRubricComponent({
+      subject,
+      deStack,
+      label,
+      maxMarks: maxMarks ?? null,
+    });
+    res.status(201).json({ component });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function removeCapstoneRubricComponent(req, res, next) {
+  try {
+    const { subject, key } = req.params;
+    const { deStack } = req.query;
+    if (!Object.values(MARK_SUBJECTS).includes(subject)) {
+      throw new AppError("Invalid subject.", 400);
+    }
+    await settingsService.removeCapstoneRubricComponent({ subject, deStack, key });
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Manual, admin-only pull of whatever a teacher typed directly into the
+// ASD/ISD/DE sheet tabs - parallel to syncTeams above, same response
+// shape ({rowsProcessed, errors}) rendered the same way.
+async function syncCapstoneMarks(req, res, next) {
+  try {
+    const rubrics = await settingsService.getCapstoneRubrics();
+    const summary = await capstoneSheetService.syncCapstoneMarksFromSheet(rubrics);
+    res.json({ summary });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getSettings,
   updateSettings,
@@ -248,4 +306,8 @@ module.exports = {
   getMajorProjectRubric,
   addMajorProjectRubricComponent,
   removeMajorProjectRubricComponent,
+  getCapstoneRubrics,
+  addCapstoneRubricComponent,
+  removeCapstoneRubricComponent,
+  syncCapstoneMarks,
 };

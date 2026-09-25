@@ -63,4 +63,25 @@ router.put(
   teamController.updateMarks
 );
 
+// Capstone (ASD/ISD/DE) per-student marks - purely additive alongside the
+// flat rubric above. GET uses the same member-or-staff view access as
+// getTeam/getCommitBreakdown (the controller narrows a student's own view
+// to their own record(s)); PUT has no membership check, same as
+// /:teamId/marks above - evaluators aren't team members.
+router.get(
+  "/:teamId/capstone-marks",
+  requireAuth,
+  requireRole(ROLES.STUDENT, ROLES.TEACHER, ROLES.ADMIN),
+  loadTeam,
+  requireTeamViewAccess,
+  teamController.getCapstoneMarks
+);
+router.put(
+  "/:teamId/capstone-marks/:studentId/:subject",
+  requireAuth,
+  requireRole(ROLES.ADMIN, ROLES.TEACHER),
+  loadTeam,
+  teamController.updateCapstoneMarks
+);
+
 module.exports = router;

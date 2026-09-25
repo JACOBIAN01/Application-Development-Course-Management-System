@@ -1,6 +1,15 @@
 const mongoose = require("mongoose");
 const { SYNC_FREQUENCIES, MAJOR_PROJECT_MODES } = require("../constants");
 
+// Shared shape for every capstone (ASD/ISD/DE) rubric list below - same
+// {key, label, maxMarks, order} contract as majorProjectRubric.
+const capstoneRubricComponentSchema = {
+  key: String,
+  label: String,
+  maxMarks: { type: Number, default: null },
+  order: Number,
+};
+
 // Application-wide configuration. Intended to be a singleton document,
 // managed via findOneAndUpdate upsert at the service layer.
 const settingsSchema = new mongoose.Schema(
@@ -93,6 +102,23 @@ const settingsSchema = new mongoose.Schema(
       ],
       default: [],
       _id: false,
+    },
+    // Per-subject capstone rubrics (ASD/ISD/DE) - see CapstoneMark and
+    // capstoneMarkService/settingsService's capstone-rubric helpers.
+    // Named fields, not a Map: unlike campusDeadlines/majorProjectTeamConfig
+    // (an open-ended admin-managed campus set), ASD/ISD/DE is a fixed,
+    // closed set of exactly 3 subjects that the service/UI layers
+    // reference explicitly and treat differently (DE has conditional
+    // sub-rubric selection + server-computed averaging; ASD/ISD don't) -
+    // same reasoning already implicit in majorProjectRubric itself being a
+    // plain array, not a Map entry. Purely additive alongside
+    // majorProjectRubric, which stays untouched.
+    asdRubric: { type: [capstoneRubricComponentSchema], default: [], _id: false },
+    isdRubric: { type: [capstoneRubricComponentSchema], default: [], _id: false },
+    deRubric: {
+      rdbms: { type: [capstoneRubricComponentSchema], default: [], _id: false },
+      orm: { type: [capstoneRubricComponentSchema], default: [], _id: false },
+      mongodb: { type: [capstoneRubricComponentSchema], default: [], _id: false },
     },
     // Snapshot of the most recent manual "Sync Teams" run - same
     // purely-informational role as `lastSweep` above.

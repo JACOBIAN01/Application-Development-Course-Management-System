@@ -4,6 +4,7 @@ const Project = require("../models/Project");
 const Commit = require("../models/Commit");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
+const parseMarkValue = require("../utils/parseMarkValue");
 const { PROJECT_TYPES, TEAM_STATUSES } = require("../constants");
 const settingsService = require("./settingsService");
 const projectService = require("./projectService");
@@ -11,6 +12,7 @@ const marksPortalService = require("./marksPortalService");
 const campusService = require("./campusService");
 const githubService = require("./githubService");
 const teamRosterService = require("./teamRosterService");
+const capstoneMarkService = require("./capstoneMarkService");
 
 const MEMBER_POPULATE = { path: "members.student", select: "name email urn" };
 
@@ -83,6 +85,9 @@ async function submitTeamRepository(team, url, actingStudent) {
   const result = await projectService.submitRepository(primaryProject, url, primaryStudent);
   await syncRepositoryLinkForOtherMembers(team, primaryProject);
   await teamRosterService.updateGroupRepositoryLink(team, result.project.repository.url);
+  // Shared repo changed - refreshes all 3 members' leading columns in
+  // ASD/ISD/DE (best-effort, never fails this request on a Sheets hiccup).
+  await capstoneMarkService.refreshTeamSheetRows(team);
   return result;
 }
 
@@ -92,7 +97,9 @@ async function clearTeamRepository(team) {
     throw new AppError("Unable to locate this team's project. Contact an admin.", 500);
   }
   const primaryStudent = await User.findById(primaryProject.student);
-  return projectService.clearRepository(primaryProject, primaryStudent);
+  const result = await projectService.clearRepository(primaryProject, primaryStudent);
+  await capstoneMarkService.refreshTeamSheetRows(team);
+  return result;
 }
 
 // Verified against GitHub before being accepted - a typo just means that
@@ -109,26 +116,15 @@ async function updateMyGithubUsername(team, student, username) {
   await team.save();
 
   await teamRosterService.updateGroupMemberGithubUsername(team, String(student._id), username);
+  // Refreshes just this student's row's leading columns in ASD/ISD/DE
+  // (best-effort, never fails this request on a Sheets hiccup).
+  await capstoneMarkService.refreshStudentSheetRows(team, student._id);
   return team;
 }
 
 // Admin/teacher marks entry - validated against the current rubric, saved
 // to Mongo, then mirrored immediately into the sheet (not deferred to the
 // next manual "Sync Teams" pull) - see the Marks direction rules.
-function parseMarkValue(value, { maxMarks, label }) {
-  if (value === null || value === undefined) {
-    return null;
-  }
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 0) {
-    throw new AppError(`${label} must be a non-negative number.`, 400);
-  }
-  if (maxMarks !== null && maxMarks !== undefined && parsed > maxMarks) {
-    throw new AppError(`${label} cannot exceed ${maxMarks}.`, 400);
-  }
-  return parsed;
-}
-
 async function updateTeamMarks(team, { components, final }) {
   const rubric = await settingsService.getMajorProjectRubric();
   const rubricByKey = new Map(rubric.map((component) => [component.key, component]));

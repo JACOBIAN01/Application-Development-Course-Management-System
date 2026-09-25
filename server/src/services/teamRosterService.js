@@ -4,6 +4,7 @@ const Project = require("../models/Project");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
 const escapeRegExp = require("../utils/escapeRegExp");
+const columnLetter = require("../utils/sheetColumns");
 const { ROLES, PROJECT_TYPES, TEAM_STATUSES, MAJOR_PROJECT_MODES } = require("../constants");
 const settingsService = require("./settingsService");
 const { readRange, updateRange, getSheetId, insertColumnBefore, deleteColumn } = require("./googleSheetsClient");
@@ -23,16 +24,6 @@ const COLUMN = {
   PROJECT_REPO: 10,
 };
 const RUBRIC_START = 11;
-
-function columnLetter(index) {
-  let letter = "";
-  let n = index;
-  while (n >= 0) {
-    letter = String.fromCharCode((n % 26) + 65) + letter;
-    n = Math.floor(n / 26) - 1;
-  }
-  return letter;
-}
 
 function requireSpreadsheetId() {
   const spreadsheetId = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
@@ -81,13 +72,26 @@ async function findRowNumberByGroupName(spreadsheetId, groupName) {
   return index === -1 ? null : index + 2;
 }
 
+// A campus with no min/max override has an exact required size (teamSize
+// itself, both ends). One with an override accepts any count in
+// [min, max]. Defensively normalized in case two separate partial admin
+// updates left an inverted stored range (min > max) - see
+// settingsService.updateMajorProjectConfig, which only cross-validates
+// the fields present in a single update call, not the full stored state.
+function resolveTeamSizeRange(config) {
+  const min = config.minTeamSize ?? config.teamSize;
+  const max = config.maxTeamSize ?? config.teamSize;
+  return { min: Math.min(min, max), max: Math.max(min, max) };
+}
+
 async function syncOneRow({ row, rowNumber, groupName, rubric, finalMarksColumn }) {
   // The sheet always has 3 member column groups, but a campus's
   // configured `teamSize` (admin-set, defaults to 3 - see
   // settingsService.resolveMajorProjectConfigForCampus) may require fewer
   // of them to actually be filled in. Blank slots beyond that are simply
-  // unused; a row is otherwise expected to have exactly `teamSize` filled
-  // slots, no more and no fewer.
+  // unused; a row's filled-slot count must fall within the campus's
+  // configured range (exactly `teamSize` when no min/max override is set
+  // - see resolveTeamSizeRange).
   const allSlots = [0, 1, 2].map((i) => ({
     name: (row[COLUMN.MEMBER_NAME[i]] || "").trim(),
     urn: (row[COLUMN.MEMBER_URN[i]] || "").trim(),
@@ -126,9 +130,11 @@ async function syncOneRow({ row, rowNumber, groupName, rubric, finalMarksColumn 
   if (config.mode !== MAJOR_PROJECT_MODES.GROUP) {
     throw new AppError(`'${groupName}''s campus is not configured for Group mode.`, 400);
   }
-  if (memberInputs.length !== config.teamSize) {
+  const { min, max } = resolveTeamSizeRange(config);
+  if (memberInputs.length < min || memberInputs.length > max) {
+    const requirement = min === max ? `teams of ${min}` : `teams of between ${min} and ${max}`;
     throw new AppError(
-      `'${groupName}''s campus requires teams of ${config.teamSize}, but this row has ${memberInputs.length}.`,
+      `'${groupName}''s campus requires ${requirement}, but this row has ${memberInputs.length}.`,
       400
     );
   }
@@ -597,6 +603,12 @@ async function removeRubricComponent(key) {
 }
 
 module.exports = {
+  resolveTeamSizeRange,
+  // Exported for direct testability of the team-size/member-validation
+  // logic without going through the Google Sheets API - not otherwise
+  // used outside this file (syncTeamsFromSheet/trySyncTeamForUrn call it
+  // internally).
+  syncOneRow,
   syncTeamsFromSheet,
   trySyncTeamForUrn,
   getPendingGroupStatus,

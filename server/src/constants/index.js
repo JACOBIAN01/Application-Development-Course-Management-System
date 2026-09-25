@@ -44,6 +44,16 @@ const TEAM_STATUSES = Object.freeze({
   DISSOLVED: "dissolved",
 });
 
+// The 3 subjects that independently grade a Group-mode capstone (Major
+// Project) team, each per-student rather than once per team - see
+// CapstoneMark.
+const MARK_SUBJECTS = Object.freeze({ ASD: "asd", ISD: "isd", DE: "de" });
+
+// DE's rubric is conditional on a student's actual DB stack - one, two,
+// or all three may apply, and CapstoneMark.deSubScores/deRubric are keyed
+// by these same values - see capstoneMarkService.computeDeFinal.
+const DE_STACKS = Object.freeze({ RDBMS: "rdbms", ORM: "orm", MONGODB: "mongodb" });
+
 module.exports = {
   ROLES,
   PROJECT_TYPES,
@@ -51,4 +61,6 @@ module.exports = {
   SYNC_FREQUENCIES,
   MAJOR_PROJECT_MODES,
   TEAM_STATUSES,
+  MARK_SUBJECTS,
+  DE_STACKS,
 };

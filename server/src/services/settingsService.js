@@ -1,8 +1,14 @@
 const Settings = require("../models/Settings");
-const { SYNC_FREQUENCIES, PROJECT_TYPES, MAJOR_PROJECT_MODES } = require("../constants");
+const { SYNC_FREQUENCIES, PROJECT_TYPES, MAJOR_PROJECT_MODES, MARK_SUBJECTS, DE_STACKS } = require("../constants");
 const AppError = require("../utils/AppError");
 const syncScheduler = require("./syncScheduler");
 const campusService = require("./campusService");
+// Safe to require at the top: capstoneSheetService never requires
+// settingsService (or capstoneMarkService) back, unlike teamRosterService
+// below, which does require settingsService and so has to be required
+// lazily to avoid a cycle.
+const capstoneSheetService = require("./capstoneSheetService");
+const CapstoneMark = require("../models/CapstoneMark");
 
 const DEADLINE_FIELD_BY_TYPE = {
   [PROJECT_TYPES.MAJOR_PROJECT]: "majorProject",
@@ -26,6 +32,9 @@ async function getSettings() {
       defaultMajorTeamMaxSize: null,
       majorProjectTeamConfig: new Map(),
       majorProjectRubric: [],
+      asdRubric: [],
+      isdRubric: [],
+      deRubric: { rdbms: [], orm: [], mongodb: [] },
       lastTeamSync: null,
     }
   );
@@ -236,6 +245,113 @@ async function removeMajorProjectRubricComponent(key) {
   await Settings.findOneAndUpdate({}, { $pull: { majorProjectRubric: { key } } });
 }
 
+// --- Capstone (ASD/ISD/DE) rubric CRUD ---
+//
+// Lives here rather than teamRosterService: unlike the existing
+// majorProjectRubric CRUD, these ARE Sheets-aware (each subject has its
+// own tab - see capstoneSheetService), but they have no relationship to
+// the "Dash" tab/team-roster sync flow that justifies teamRosterService's
+// existence, so coupling them there instead would mix two unrelated
+// sheet flows into one file for no reason.
+
+function sortRubric(list) {
+  return [...(list || [])].sort((a, b) => a.order - b.order);
+}
+
+// Same slugify shape as teamRosterService's slugifyRubricLabel (label ->
+// lowercase-hyphenated + a timestamp suffix so re-adding a removed
+// criterion with the same label never collides with old CapstoneMark
+// records still keyed by the old key).
+function slugify(label) {
+  const base = label
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+  return `${base || "component"}-${Date.now().toString(36)}`;
+}
+
+function capstoneRubricField(subject, deStack) {
+  if (subject === MARK_SUBJECTS.ASD) return "asdRubric";
+  if (subject === MARK_SUBJECTS.ISD) return "isdRubric";
+  if (subject === MARK_SUBJECTS.DE) {
+    if (!Object.values(DE_STACKS).includes(deStack)) throw new AppError("A valid DE stack is required.", 400);
+    return `deRubric.${deStack}`;
+  }
+  throw new AppError("Invalid subject.", 400);
+}
+
+async function getCapstoneRubrics() {
+  const settings = await getSettings();
+  return {
+    asd: sortRubric(settings.asdRubric),
+    isd: sortRubric(settings.isdRubric),
+    de: {
+      rdbms: sortRubric(settings.deRubric?.rdbms),
+      orm: sortRubric(settings.deRubric?.orm),
+      mongodb: sortRubric(settings.deRubric?.mongodb),
+    },
+  };
+}
+
+// Column index of a new criterion for a subject/stack: for ASD/ISD it
+// lands right before that tab's Final column (start + current length,
+// same as majorProjectRubric's addRubricComponent); for DE it also has
+// to skip over the other 2 sub-rubric blocks' own criteria + subtotal
+// columns that precede or follow it in the fixed RDBMS/ORM/MongoDB tab
+// order - same "column position = start + preceding lengths" math
+// teamRosterService already uses.
+function capstoneColumnIndex(subject, deStack, rubrics, currentLength) {
+  if (subject !== MARK_SUBJECTS.DE) {
+    return capstoneSheetService.FLAT_RUBRIC_START + currentLength;
+  }
+  let index = capstoneSheetService.DE_RUBRIC_START;
+  for (const stack of Object.values(DE_STACKS)) {
+    if (stack === deStack) {
+      return index + currentLength;
+    }
+    index += (rubrics.de[stack] || []).length + 1; // +1 for that stack's subtotal column
+  }
+  return index;
+}
+
+async function addCapstoneRubricComponent({ subject, deStack, label, maxMarks }) {
+  if (!label || typeof label !== "string") throw new AppError("A rubric component label is required.", 400);
+  const field = capstoneRubricField(subject, deStack);
+  const rubrics = await getCapstoneRubrics();
+  const currentList = subject === MARK_SUBJECTS.DE ? rubrics.de[deStack] : rubrics[subject];
+  const component = { key: slugify(label), label, maxMarks: maxMarks ?? null, order: currentList.length };
+
+  // Structure changes propagate failures (not best-effort) and happen
+  // before the Mongo write - a Sheets failure aborts before Settings
+  // changes, so the column layout can never silently drift out of sync
+  // (same ordering as teamRosterService.addRubricComponent).
+  const insertAtIndex = capstoneColumnIndex(subject, deStack, rubrics, currentList.length);
+  await capstoneSheetService.insertRubricColumn(subject, insertAtIndex, label);
+
+  await Settings.findOneAndUpdate({}, { $push: { [field]: component } }, { upsert: true, setDefaultsOnInsert: true });
+  return component;
+}
+
+async function removeCapstoneRubricComponent({ subject, deStack, key }) {
+  const field = capstoneRubricField(subject, deStack);
+  const rubrics = await getCapstoneRubrics();
+  const currentList = subject === MARK_SUBJECTS.DE ? rubrics.de[deStack] : rubrics[subject];
+  const index = currentList.findIndex((component) => component.key === key);
+  if (index === -1) throw new AppError("Rubric component not found.", 404);
+
+  const columnIndex = capstoneColumnIndex(subject, deStack, rubrics, index);
+  await capstoneSheetService.deleteRubricColumn(subject, columnIndex);
+
+  await Settings.findOneAndUpdate({}, { $pull: { [field]: { key } } });
+
+  if (subject === MARK_SUBJECTS.DE) {
+    await CapstoneMark.updateMany({}, { $unset: { [`deSubScores.${deStack}.${key}`]: "" } });
+  } else {
+    await CapstoneMark.updateMany({}, { $unset: { [`components.${key}`]: "" } });
+  }
+}
+
 async function recordTeamSyncSummary(summary) {
   await Settings.findOneAndUpdate(
     {},
@@ -287,4 +403,7 @@ module.exports = {
   addMajorProjectRubricComponent,
   removeMajorProjectRubricComponent,
   recordTeamSyncSummary,
+  getCapstoneRubrics,
+  addCapstoneRubricComponent,
+  removeCapstoneRubricComponent,
 };
