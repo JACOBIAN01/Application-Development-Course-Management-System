@@ -360,7 +360,8 @@ has 3 member column groups. Staff maintain that sheet (a Google Sheet)
 listing each group's name and its members (name + URN, up to 3); an
 administrator imports it into the app via a manual **"Sync Teams"**
 action in Config — a row is rejected with a clear error if its member
-count doesn't match the campus's configured Team Size. A membership
+count falls outside the campus's configured range (Team Size alone when
+no Min/Max override is set, otherwise between Min and Max). A membership
 change to an already-synced group is not applied automatically — the
 admin must dissolve the existing team first, then re-sync, so a
 mistaken/corrected sheet edit can never silently reassign already-captured
