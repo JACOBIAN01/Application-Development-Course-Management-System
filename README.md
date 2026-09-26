@@ -7,6 +7,7 @@ The core problem it solves: development activity and evaluation evidence (commit
 ## Contents
 
 - [Key Features](#key-features)
+- [By the Numbers](#by-the-numbers)
 - [Architecture](#architecture)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
@@ -19,21 +20,43 @@ The core problem it solves: development activity and evaluation evidence (commit
 
 ## Key Features
 
+**Platform-wide**
+- Google Sign-In is the only way to create an account — self-service password registration was deliberately removed. Campus and, where applicable, teacher role are auto-assigned from the verified email domain.
+- Multi-campus support: problem statements, sync deadlines, and the Marks Portal / Viva Marks / team-roster Google Sheets are all scoped per campus, with admin-configurable overrides.
+
 **For students**
 - Four fixed project slots (Major Project, Terminal Application, Desktop Application, Mobile Application), each tracked through `Not Started → Problem Selected → Repository Submitted → In Progress → Completed`.
 - Problem statement selection sourced live from a Google Sheet, with a one-time-change allowance per project.
 - GitHub repository submission with server-side verification before it's accepted, also allowing one change (which deliberately clears previously captured commits for that project — see [Data Integrity](#engineering-principles)).
 - A read-only, week-bucketed commit timeline built from real GitHub history, plus per-commit diff detail.
 - A personal Marks Portal view combining project marks and viva marks.
+- Students on a staff-formed group project are linked into a team: the repository and commit history live on one member's project and are shared read-only with teammates.
 
 **For teachers and administrators**
-- A student roster and a per-student, per-project view of the same status, repository, and commit timeline data students see.
-- Cross-student weekly analytics: commit counts, students who went quiet, and week-over-week trend per student.
+- A student roster and a per-student, per-project view of the same status, repository, and commit timeline data students see, plus the equivalent team-level view for group projects.
+- Cross-student and cross-team weekly analytics: commit counts, students/teams who went quiet, and week-over-week trend.
+- Capstone grading across ASD, ISD, and DE subjects — evaluator-entered component scores, with the DE final score always computed server-side from a configurable rubric, never accepted from the client.
 
 **For administrators**
 - Configurable GitHub sync frequency (once / twice / three times per week) and a manual "sync now" trigger.
+- Campus management: create or deactivate campuses, and configure per-campus Google Sheet IDs and deadline overrides.
+- Capstone rubric configuration (component weights and structure per subject) through an admin UI, without a code change.
 - Student lifecycle management: clear a submitted repository, reset a project, remove a student, or reset a student's password (admin-chosen or randomly generated) — each destructive action gated behind a typed confirmation.
 - A full user directory across all roles.
+
+## By the Numbers
+
+Every figure below is derived directly from the repository (`git log`, route/model/service file counts) — nothing here is aspirational.
+
+| | |
+|---|---|
+| API endpoints | 61, across 12 resource route files |
+| Mongoose models | 7 (`User`, `Project`, `Commit`, `Settings`, `Campus`, `Team`, `CapstoneMark`) |
+| Backend services | 23, plus 14 controllers keeping HTTP concerns out of business logic |
+| Frontend | 32 components, 13 pages, 12 API client modules |
+| Backend tests | 6 Jest suites on `mongodb-memory-server`, covering auth, analytics, project provisioning, and team-roster validation |
+| Commit history | 246 commits since project start (2026-08-17 → 2026-09-26) |
+| Engineering docs | 6 living documents (product requirements, architecture, data model, API reference, integrations, phase log) tracking 37 implementation phases |
 
 ## Architecture
 
@@ -48,9 +71,10 @@ Express API
         │
         ▼
   MongoDB (Mongoose)          External integrations
-  Users · Projects              ├── GitHub (verify repo, sync commits)
-  Commits · Settings            └── Google Sheets (problem statements,
-                                     viva marks, marks-portal roster)
+  Users · Projects · Campuses   ├── GitHub (verify repo, sync commits)
+  Commits · Teams · Settings    └── Google Sheets (problem statements,
+  CapstoneMarks                      viva marks, marks-portal roster,
+                                      team roster, capstone marks)
 ```
 
 Notable architectural decisions:
@@ -95,7 +119,8 @@ ADCMS/
 │       ├── controllers/          Parse request, call a service, shape the response
 │       ├── services/              Business logic: auth, projects, commit sync, analytics,
 │       │                          GitHub integration, Google Sheets integration
-│       ├── models/                 Mongoose schemas: User, Project, Commit, Settings
+│       ├── models/                 Mongoose schemas: User, Project, Commit, Settings,
+│       │                          Campus, Team, CapstoneMark
 │       ├── middleware/            requireAuth, requireRole, project ownership, sync-secret check
 │       ├── constants/              Roles, project types, project statuses, sync frequencies
 │       ├── config/                  Database connection
@@ -116,7 +141,7 @@ Each backend layer has one responsibility: routes never contain business logic, 
 - Node.js and npm
 - A MongoDB connection string (local or hosted)
 - A GitHub personal access token (for repository verification and commit sync)
-- A Google Cloud service account with access to three Google Sheets (problem statements, viva marks, marks-portal roster)
+- A Google Cloud service account with access to the per-campus Google Sheets (problem statements, viva marks, marks-portal roster, team roster, capstone marks)
 
 ### Install
 
@@ -184,7 +209,11 @@ npm run dev --prefix server    # backend only (nodemon)
 npm run dev --prefix client    # frontend only (Vite)
 ```
 
-There is currently no automated test suite (no Jest/Vitest/RTL configured); verification is manual against the running app. Areas most worth covering if a test suite is introduced: authorization/ownership checks, commit deduplication on repeat sync, and the one-time-change rules for problem statement and repository.
+```bash
+npm test --prefix server       # Jest, backed by mongodb-memory-server (no external DB needed)
+```
+
+The backend has 6 Jest suites covering the behavior most likely to break silently: Google Sign-In account creation/linking (including domain-based teacher assignment), Google ID-token verification, idempotent/concurrent-safe creation of a student's four project slots, team-size roster validation against per-campus overrides, activity-analytics aggregation, and admin teacher removal. The frontend has no test setup yet (no Vitest/RTL configured) — verification there is manual against the running app.
 
 ## Deployment
 
@@ -208,9 +237,10 @@ This project is developed using an AI-native workflow: Claude Code acts as an ac
 Human direction → AI-assisted implementation → Engineering review → Testing → Production
 ```
 
-- **The human owns requirements, architecture, and final decisions.** Product scope lives in [`docs/product-requirements.md`](docs/product-requirements.md); every implementation phase and its outcome — including one abandoned approach reverted after a real deployment constraint surfaced — is tracked in [`docs/phases.md`](docs/phases.md).
+- **The human owns requirements, architecture, and final decisions.** Product scope lives in [`docs/product-requirements.md`](docs/product-requirements.md); every implementation phase and its outcome — 37 phases and counting, across 246 commits — is tracked in [`docs/phases.md`](docs/phases.md), including phases that were built, reverted, and rebuilt differently once a constraint became clear.
 - **Claude assists with implementation, debugging, refactoring, and documentation** within that scope: exploring the existing codebase before changing it, implementing features against the documented data model and API contracts, and keeping `docs/` synchronized with actual backend behavior as it changes.
-- **Repository-level instructions in [`.claude/`](.claude/) encode project context and engineering standards** so that assistance stays consistent across sessions: `CLAUDE.md` defines project identity, the documentation source-of-truth hierarchy, and architecture constraints; `rules/` defines concrete standards for backend, frontend, database, security, integrations, and UI/UX work (for example: ownership must always be re-verified server-side, captured commits must remain immutable, and external API credentials must never reach the frontend).
+- **Repository-level instructions in [`.claude/`](.claude/) encode project context and engineering standards** so that assistance stays consistent across sessions: `CLAUDE.md` defines project identity, the documentation source-of-truth hierarchy, and architecture constraints; seven `rules/` files define concrete standards for backend, frontend, database, security, integrations, and UI/UX work (for example: ownership must always be re-verified server-side, captured commits must remain immutable, and external API credentials must never reach the frontend).
 - **Every change is still subject to engineering review before it's considered done** — verifying the requested behavior actually works, checking for regressions, and confirming security-sensitive rules remain enforced, per the completion checklists in `.claude/rules/`.
+- **Proposals get scoped and documented before they get built, and are deferred in the open when they don't clear the bar.** `Evaluation Plan.md` at the repo root, for instance, is a written proposal for AI-assisted rubric evaluation — deliberately left as a documented proposal rather than shipped, pending a clearer case for it against the existing evaluator workflow.
 
 This structure is what allowed real defects to be found and fixed deliberately rather than accidentally — for example, the incremental-sync data-loss bug (Phase 24) and the abandoned email-based password reset (Phase 18) were both identified, documented, and corrected as part of the normal review process, not discovered after the fact.
