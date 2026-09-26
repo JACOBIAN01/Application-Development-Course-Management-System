@@ -31,7 +31,6 @@ async function getSettings() {
       defaultMajorTeamMinSize: null,
       defaultMajorTeamMaxSize: null,
       majorProjectTeamConfig: new Map(),
-      majorProjectRubric: [],
       asdRubric: [],
       isdRubric: [],
       deRubric: { rdbms: [], orm: [], mongodb: [] },
@@ -226,42 +225,21 @@ async function updateMajorProjectConfig(campusId, config) {
   };
 }
 
-// Sorted by `order` so a freshly-added component always lands last, right
-// before Final Marks, matching the sheet's column layout.
-async function getMajorProjectRubric() {
-  const settings = await getSettings();
-  return [...(settings.majorProjectRubric || [])].sort((a, b) => a.order - b.order);
-}
-
-async function addMajorProjectRubricComponent(component) {
-  await Settings.findOneAndUpdate(
-    {},
-    { $push: { majorProjectRubric: component } },
-    { upsert: true, setDefaultsOnInsert: true }
-  );
-}
-
-async function removeMajorProjectRubricComponent(key) {
-  await Settings.findOneAndUpdate({}, { $pull: { majorProjectRubric: { key } } });
-}
-
 // --- Capstone (ASD/ISD/DE) rubric CRUD ---
 //
-// Lives here rather than teamRosterService: unlike the existing
-// majorProjectRubric CRUD, these ARE Sheets-aware (each subject has its
-// own tab - see capstoneSheetService), but they have no relationship to
-// the "Dash" tab/team-roster sync flow that justifies teamRosterService's
-// existence, so coupling them there instead would mix two unrelated
-// sheet flows into one file for no reason.
+// Lives here rather than teamRosterService: these are Sheets-aware (each
+// subject has its own tab - see capstoneSheetService), but they have no
+// relationship to the "Dash" tab/team-roster sync flow that justifies
+// teamRosterService's existence, so coupling them there instead would mix
+// two unrelated sheet flows into one file for no reason.
 
 function sortRubric(list) {
   return [...(list || [])].sort((a, b) => a.order - b.order);
 }
 
-// Same slugify shape as teamRosterService's slugifyRubricLabel (label ->
-// lowercase-hyphenated + a timestamp suffix so re-adding a removed
-// criterion with the same label never collides with old CapstoneMark
-// records still keyed by the old key).
+// label -> lowercase-hyphenated + a timestamp suffix so re-adding a
+// removed criterion with the same label never collides with old
+// CapstoneMark records still keyed by the old key.
 function slugify(label) {
   const base = label
     .toLowerCase()
@@ -295,12 +273,10 @@ async function getCapstoneRubrics() {
 }
 
 // Column index of a new criterion for a subject/stack: for ASD/ISD it
-// lands right before that tab's Final column (start + current length,
-// same as majorProjectRubric's addRubricComponent); for DE it also has
-// to skip over the other 2 sub-rubric blocks' own criteria + subtotal
-// columns that precede or follow it in the fixed RDBMS/ORM/MongoDB tab
-// order - same "column position = start + preceding lengths" math
-// teamRosterService already uses.
+// lands right before that tab's Final column (start + current length);
+// for DE it also has to skip over the other 2 sub-rubric blocks' own
+// criteria + subtotal columns that precede or follow it in the fixed
+// RDBMS/ORM/MongoDB tab order.
 function capstoneColumnIndex(subject, deStack, rubrics, currentLength) {
   if (subject !== MARK_SUBJECTS.DE) {
     return capstoneSheetService.FLAT_RUBRIC_START + currentLength;
@@ -324,8 +300,7 @@ async function addCapstoneRubricComponent({ subject, deStack, label, maxMarks })
 
   // Structure changes propagate failures (not best-effort) and happen
   // before the Mongo write - a Sheets failure aborts before Settings
-  // changes, so the column layout can never silently drift out of sync
-  // (same ordering as teamRosterService.addRubricComponent).
+  // changes, so the column layout can never silently drift out of sync.
   const insertAtIndex = capstoneColumnIndex(subject, deStack, rubrics, currentList.length);
   await capstoneSheetService.insertRubricColumn(subject, insertAtIndex, label);
 
@@ -365,9 +340,10 @@ async function triggerManualSync() {
   return getSettings();
 }
 
-// Lazily required - teamRosterService imports settingsService (for rubric
-// access), so requiring it back at the top of this file would create a
-// require cycle. Required inline instead, at call time only.
+// Lazily required - teamRosterService imports settingsService (for major
+// project config access), so requiring it back at the top of this file
+// would create a require cycle. Required inline instead, at call time
+// only.
 async function triggerTeamSync() {
   const teamRosterService = require("./teamRosterService");
   return teamRosterService.syncTeamsFromSheet();
@@ -399,9 +375,6 @@ module.exports = {
   resolveMajorProjectConfigForCampus,
   getMajorProjectConfigTable,
   updateMajorProjectConfig,
-  getMajorProjectRubric,
-  addMajorProjectRubricComponent,
-  removeMajorProjectRubricComponent,
   recordTeamSyncSummary,
   getCapstoneRubrics,
   addCapstoneRubricComponent,

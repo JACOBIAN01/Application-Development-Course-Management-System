@@ -4,9 +4,7 @@ const Project = require("../models/Project");
 const Commit = require("../models/Commit");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
-const parseMarkValue = require("../utils/parseMarkValue");
 const { PROJECT_TYPES, TEAM_STATUSES } = require("../constants");
-const settingsService = require("./settingsService");
 const projectService = require("./projectService");
 const marksPortalService = require("./marksPortalService");
 const campusService = require("./campusService");
@@ -119,39 +117,6 @@ async function updateMyGithubUsername(team, student, username) {
   // Refreshes just this student's row's leading columns in ASD/ISD/DE
   // (best-effort, never fails this request on a Sheets hiccup).
   await capstoneMarkService.refreshStudentSheetRows(team, student._id);
-  return team;
-}
-
-// Admin/teacher marks entry - validated against the current rubric, saved
-// to Mongo, then mirrored immediately into the sheet (not deferred to the
-// next manual "Sync Teams" pull) - see the Marks direction rules.
-async function updateTeamMarks(team, { components, final }) {
-  const rubric = await settingsService.getMajorProjectRubric();
-  const rubricByKey = new Map(rubric.map((component) => [component.key, component]));
-
-  if (components && typeof components === "object") {
-    for (const key of Object.keys(components)) {
-      if (!rubricByKey.has(key)) {
-        throw new AppError(`Unknown rubric component: ${key}`, 400);
-      }
-    }
-  }
-
-  if (!team.marks) {
-    team.marks = { components: new Map(), final: null };
-  }
-  if (components && typeof components === "object") {
-    for (const [key, value] of Object.entries(components)) {
-      const { maxMarks, label } = rubricByKey.get(key);
-      team.marks.components.set(key, parseMarkValue(value, { maxMarks, label }));
-    }
-  }
-  if (final !== undefined) {
-    team.marks.final = parseMarkValue(final, { maxMarks: null, label: "Final marks" });
-  }
-  await team.save();
-
-  await teamRosterService.updateGroupMarks(team, rubric);
   return team;
 }
 
@@ -303,7 +268,6 @@ module.exports = {
   submitTeamRepository,
   clearTeamRepository,
   updateMyGithubUsername,
-  updateTeamMarks,
   getMemberCommitBreakdown,
   dissolveTeam,
   getTeamForProject,

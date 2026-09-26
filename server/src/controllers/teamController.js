@@ -22,10 +22,6 @@ function toPublicTeam(team) {
       ...toPublicUserRef(entry.student),
       githubUsername: entry.githubUsername || null,
     })),
-    marks: {
-      components: team.marks?.components ? Object.fromEntries(team.marks.components) : {},
-      final: team.marks?.final ?? null,
-    },
   };
 }
 
@@ -119,17 +115,6 @@ async function updateGithubUsername(req, res, next) {
   }
 }
 
-async function updateMarks(req, res, next) {
-  try {
-    const { components, final } = req.body;
-    const team = await teamService.updateTeamMarks(req.team, { components, final });
-    await team.populate(TEAM_POPULATE);
-    res.json({ team: toPublicTeam(team) });
-  } catch (error) {
-    next(error);
-  }
-}
-
 async function getCommitBreakdown(req, res, next) {
   try {
     const breakdown = await teamService.getMemberCommitBreakdown(req.team);
@@ -202,7 +187,6 @@ module.exports = {
   submitRepository,
   verifyRepository,
   updateGithubUsername,
-  updateMarks,
   getCommitBreakdown,
   getCapstoneMarks,
   updateCapstoneMarks,

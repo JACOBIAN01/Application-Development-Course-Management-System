@@ -23,21 +23,6 @@ export function getMajorProjectPendingGroups() {
   return request("/settings/major-project-pending-groups");
 }
 
-export function getMajorProjectRubric() {
-  return request("/settings/major-project-rubric");
-}
-
-export function addMajorProjectRubricComponent({ label, maxMarks }) {
-  return request("/settings/major-project-rubric", {
-    method: "POST",
-    body: JSON.stringify({ label, maxMarks }),
-  });
-}
-
-export function removeMajorProjectRubricComponent(key) {
-  return request(`/settings/major-project-rubric/${encodeURIComponent(key)}`, { method: "DELETE" });
-}
-
 export function getCapstoneRubrics() {
   return request("/settings/capstone-rubrics");
 }

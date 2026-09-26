@@ -203,37 +203,6 @@ async function getMajorProjectPendingGroups(req, res, next) {
   }
 }
 
-// Open to all authenticated roles - students need to see the rubric to
-// understand their own marks breakdown.
-async function getMajorProjectRubric(req, res, next) {
-  try {
-    const rubric = await settingsService.getMajorProjectRubric();
-    res.json({ rubric });
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function addMajorProjectRubricComponent(req, res, next) {
-  try {
-    const { label, maxMarks } = req.body;
-    const component = await teamRosterService.addRubricComponent({ label, maxMarks: maxMarks ?? null });
-    res.status(201).json({ component });
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function removeMajorProjectRubricComponent(req, res, next) {
-  try {
-    const { key } = req.params;
-    await teamRosterService.removeRubricComponent(key);
-    res.status(204).send();
-  } catch (error) {
-    next(error);
-  }
-}
-
 // Open to all authenticated roles - students need to see the ASD/ISD/DE
 // rubrics to understand their own marks breakdown, same as the flat
 // Major Project rubric above.
@@ -303,9 +272,6 @@ module.exports = {
   getMajorProjectConfig,
   getMajorProjectConfigTable,
   updateMajorProjectConfig,
-  getMajorProjectRubric,
-  addMajorProjectRubricComponent,
-  removeMajorProjectRubricComponent,
   getCapstoneRubrics,
   addCapstoneRubricComponent,
   removeCapstoneRubricComponent,

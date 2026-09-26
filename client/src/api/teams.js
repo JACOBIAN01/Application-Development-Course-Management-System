@@ -29,13 +29,6 @@ export function getTeamCommitBreakdown(teamId) {
   return request(`/teams/${teamId}/commit-breakdown`);
 }
 
-export function updateTeamMarks(teamId, { components, final }) {
-  return request(`/teams/${teamId}/marks`, {
-    method: "PUT",
-    body: JSON.stringify({ components, final }),
-  });
-}
-
 export function getTeamCapstoneMarks(teamId) {
   return request(`/teams/${teamId}/capstone-marks`);
 }

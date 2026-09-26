@@ -3,8 +3,7 @@ const { MARK_SUBJECTS, DE_STACKS } = require("../constants");
 
 // One document per (team, student, subject) - the capstone (Major
 // Project, Group mode) is graded per-student per-subject rather than
-// once per team, unlike the flat Team.marks this is purely additive
-// alongside. A dedicated collection (rather than nesting under Team) lets
+// once per team. A dedicated collection (rather than nesting under Team) lets
 // each of a team's up to 9 records be written atomically via
 // findOneAndUpdate, so an ASD grader and a DE grader saving around the
 // same time never clobber each other via a whole-document team.save().
@@ -16,10 +15,10 @@ const capstoneMarkSchema = new mongoose.Schema(
 
     // ASD/ISD only, keyed by that rubric's component `key`.
     components: { type: Map, of: { type: Number, default: null }, default: () => new Map() },
-    // ASD/ISD: manually entered by the evaluator (matches Team.marks.final's
-    // UX). DE: always server-computed (see capstoneMarkService.computeDeFinal)
-    // - never accepted from the client, so it always stays consistent with
-    // the visible per-stack sub-scores.
+    // ASD/ISD: manually entered by the evaluator. DE: always
+    // server-computed (see capstoneMarkService.computeDeFinal) - never
+    // accepted from the client, so it always stays consistent with the
+    // visible per-stack sub-scores.
     final: { type: Number, default: null },
 
     // DE only: which sub-rubric(s) apply to this student's actual DB stack.

@@ -59,21 +59,6 @@ const teamSchema = new mongoose.Schema(
       ref: "Project",
       default: null,
     },
-    // Rubric-shaped marks - `components` keys match Settings.majorProjectRubric
-    // entries' `key` at the time they were entered; a removed rubric
-    // component's leftover key is best-effort cleaned up (see
-    // teamRosterService.removeRubricComponent) but harmless if it lingers.
-    // Populated by the sheet sync AND directly editable in-app by
-    // admin/teacher (teamService.updateTeamMarks) - see the Marks section
-    // of docs/product-requirements.md for the two-way sync rules.
-    marks: {
-      components: {
-        type: Map,
-        of: { type: Number, default: null },
-        default: () => new Map(),
-      },
-      final: { type: Number, default: null },
-    },
     dissolvedAt: { type: Date, default: null },
     dissolvedReason: { type: String, default: null },
   },

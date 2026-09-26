@@ -31,24 +31,9 @@ router.put(
   requireRole(ROLES.ADMIN),
   settingsController.updateMajorProjectConfig
 );
-// Open to all authenticated roles - students need the rubric to
-// understand their own marks breakdown; add/remove is admin-only, since
-// it also restructures the Group Project MasterSheet's columns.
-router.get("/major-project-rubric", requireAuth, settingsController.getMajorProjectRubric);
-router.post(
-  "/major-project-rubric",
-  requireAuth,
-  requireRole(ROLES.ADMIN),
-  settingsController.addMajorProjectRubricComponent
-);
-router.delete(
-  "/major-project-rubric/:key",
-  requireAuth,
-  requireRole(ROLES.ADMIN),
-  settingsController.removeMajorProjectRubricComponent
-);
-// Capstone (ASD/ISD/DE) rubrics - same open-to-all-read, admin-only-edit
-// split as major-project-rubric above. `deStack` (DE only) travels as a
+// Capstone (ASD/ISD/DE) rubrics - open-to-all-read, admin-only-edit,
+// since editing also restructures the Group Project MasterSheet's
+// columns. `deStack` (DE only) travels as a
 // body field on POST and a `?deStack=` query param on DELETE.
 router.get("/capstone-rubrics", requireAuth, settingsController.getCapstoneRubrics);
 router.post(

@@ -102,7 +102,7 @@ describe("syncOneRow", () => {
     const row = buildRow("Group X", members);
 
     await expect(
-      syncOneRow({ row, rowNumber: 2, groupName: "Group X", rubric: [], finalMarksColumn: 11 })
+      syncOneRow({ row, rowNumber: 2, groupName: "Group X" })
     ).rejects.toThrow("requires teams of 3, but this row has 2.");
   });
 
@@ -114,8 +114,6 @@ describe("syncOneRow", () => {
       row,
       rowNumber: 2,
       groupName: "Group X",
-      rubric: [],
-      finalMarksColumn: 11,
     });
 
     expect(outcome).toBe("created");
@@ -128,7 +126,7 @@ describe("syncOneRow", () => {
     const row = buildRow("Group X", members);
 
     await expect(
-      syncOneRow({ row, rowNumber: 2, groupName: "Group X", rubric: [], finalMarksColumn: 11 })
+      syncOneRow({ row, rowNumber: 2, groupName: "Group X" })
     ).rejects.toThrow("requires teams of between 2 and 3, but this row has 1.");
   });
 });

@@ -53,21 +53,10 @@ router.get(
   teamController.getCommitBreakdown
 );
 
-// Marks entry is an evaluator action, not a team-membership one - admin
-// and teacher, not the generic member-only requireTeamAccess above.
-router.put(
-  "/:teamId/marks",
-  requireAuth,
-  requireRole(ROLES.ADMIN, ROLES.TEACHER),
-  loadTeam,
-  teamController.updateMarks
-);
-
-// Capstone (ASD/ISD/DE) per-student marks - purely additive alongside the
-// flat rubric above. GET uses the same member-or-staff view access as
+// Capstone (ASD/ISD/DE) per-student marks. GET uses the same member-or-staff view access as
 // getTeam/getCommitBreakdown (the controller narrows a student's own view
-// to their own record(s)); PUT has no membership check, same as
-// /:teamId/marks above - evaluators aren't team members.
+// to their own record(s)); PUT has no membership check - evaluators
+// aren't team members.
 router.get(
   "/:teamId/capstone-marks",
   requireAuth,

@@ -10,9 +10,6 @@ import {
   updateCampusDeadlines,
   getMajorProjectConfigTable,
   updateMajorProjectConfig,
-  getMajorProjectRubric,
-  addMajorProjectRubricComponent,
-  removeMajorProjectRubricComponent,
   getCapstoneRubrics,
   addCapstoneRubricComponent,
   removeCapstoneRubricComponent,
@@ -53,9 +50,7 @@ function toLocalInputValue(isoString) {
 
 // One rubric list per (subject, optional DE stack) - encapsulates its own
 // load/add/remove state so the 5 sections below (ASD, ISD, DE x 3 stacks)
-// don't need 5x copy-pasted state in SettingsPage itself. Otherwise byte-
-// for-byte the same list+form pattern as the Major Project Rubric section
-// above.
+// don't need 5x copy-pasted state in SettingsPage itself.
 function CapstoneRubricEditor({ subject, deStack, title, description, canEdit }) {
   const [rubric, setRubric] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -225,13 +220,6 @@ function SettingsPage() {
   const [savingTeamConfig, setSavingTeamConfig] = useState(false);
   const [teamConfigSaveError, setTeamConfigSaveError] = useState(null);
   const [teamConfigSaveSuccess, setTeamConfigSaveSuccess] = useState(false);
-  const [rubric, setRubric] = useState(null);
-  const [rubricLoadError, setRubricLoadError] = useState(null);
-  const [newRubricLabel, setNewRubricLabel] = useState("");
-  const [newRubricMaxMarks, setNewRubricMaxMarks] = useState("");
-  const [addingRubric, setAddingRubric] = useState(false);
-  const [rubricActionError, setRubricActionError] = useState(null);
-  const [removingRubricKey, setRemovingRubricKey] = useState(null);
   const [lastTeamSync, setLastTeamSync] = useState(null);
   const [syncingTeams, setSyncingTeams] = useState(false);
   const [teamSyncError, setTeamSyncError] = useState(null);
@@ -252,7 +240,6 @@ function SettingsPage() {
       .catch((err) => setLoadError(err.message));
     loadCampusDeadlines();
     loadTeamConfig();
-    loadRubric();
     loadPendingGroups();
   }, []);
 
@@ -266,12 +253,6 @@ function SettingsPage() {
     return getMajorProjectConfigTable()
       .then((data) => setTeamConfigRows(data.majorProjectConfig))
       .catch((err) => setTeamConfigLoadError(err.message));
-  }
-
-  function loadRubric() {
-    return getMajorProjectRubric()
-      .then((data) => setRubric(data.rubric))
-      .catch((err) => setRubricLoadError(err.message));
   }
 
   function loadPendingGroups() {
@@ -369,38 +350,6 @@ function SettingsPage() {
       setTeamConfigSaveSuccess(true);
     }
     setSavingTeamConfig(false);
-  }
-
-  async function handleAddRubricComponent(event) {
-    event.preventDefault();
-    setAddingRubric(true);
-    setRubricActionError(null);
-    try {
-      await addMajorProjectRubricComponent({
-        label: newRubricLabel.trim(),
-        maxMarks: newRubricMaxMarks === "" ? null : Number(newRubricMaxMarks),
-      });
-      setNewRubricLabel("");
-      setNewRubricMaxMarks("");
-      await loadRubric();
-    } catch (err) {
-      setRubricActionError(err.message);
-    } finally {
-      setAddingRubric(false);
-    }
-  }
-
-  async function handleRemoveRubricComponent(key) {
-    setRemovingRubricKey(key);
-    setRubricActionError(null);
-    try {
-      await removeMajorProjectRubricComponent(key);
-      await loadRubric();
-    } catch (err) {
-      setRubricActionError(err.message);
-    } finally {
-      setRemovingRubricKey(null);
-    }
   }
 
   async function handleSyncTeams() {
@@ -907,84 +856,6 @@ function SettingsPage() {
               )}
             </section>
 
-            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-              <h2 className="text-sm font-semibold text-ink">Major Project Rubric</h2>
-              <p className="mt-1 text-xs text-ink-muted">
-                Marking components for a team's Major Project. Adding or removing a component
-                inserts or deletes the matching column in the Group Project MasterSheet.
-              </p>
-
-              {rubricLoadError && (
-                <p className="mt-3 text-sm text-danger">Unable to load the rubric. Please try again.</p>
-              )}
-              {!rubricLoadError && !rubric && <p className="mt-3 text-sm text-ink-muted">Loading rubric...</p>}
-              {rubric && rubric.length === 0 && (
-                <p className="mt-3 text-sm text-ink-muted">No rubric components configured yet.</p>
-              )}
-
-              {rubric && rubric.length > 0 && (
-                <ul className="mt-3 divide-y divide-surface-border rounded border border-surface-border">
-                  {rubric.map((component) => (
-                    <li key={component.key} className="flex items-center justify-between gap-3 p-3 text-sm">
-                      <span className="text-ink">
-                        {component.label}
-                        {component.maxMarks !== null && (
-                          <span className="text-ink-muted"> (out of {component.maxMarks})</span>
-                        )}
-                      </span>
-                      {canEditDeadlines && (
-                        <button
-                          onClick={() => handleRemoveRubricComponent(component.key)}
-                          disabled={removingRubricKey === component.key}
-                          className="shrink-0 text-xs font-medium text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          {removingRubricKey === component.key ? "Removing..." : "Remove"}
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {rubricActionError && <p className="mt-3 text-sm text-danger">{rubricActionError}</p>}
-
-              {canEditDeadlines && (
-                <form onSubmit={handleAddRubricComponent} className="mt-4 flex flex-wrap items-end gap-3">
-                  <div>
-                    <label htmlFor="rubric-label" className="block text-xs font-medium text-ink">
-                      Component label
-                    </label>
-                    <input
-                      id="rubric-label"
-                      type="text"
-                      required
-                      value={newRubricLabel}
-                      onChange={(event) => setNewRubricLabel(event.target.value)}
-                      className="mt-1 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="rubric-max" className="block text-xs font-medium text-ink">
-                      Max marks
-                    </label>
-                    <input
-                      id="rubric-max"
-                      type="number"
-                      value={newRubricMaxMarks}
-                      onChange={(event) => setNewRubricMaxMarks(event.target.value)}
-                      className="mt-1 w-24 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={addingRubric || !newRubricLabel.trim()}
-                    className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {addingRubric ? "Adding..." : "Add Component"}
-                  </button>
-                </form>
-              )}
-            </section>
           </>
         )}
 

@@ -85,34 +85,13 @@ const settingsSchema = new mongoose.Schema(
       ),
       default: () => new Map(),
     },
-    // Admin-configurable Major Project marking rubric (see
-    // teamRosterService.addRubricComponent/removeRubricComponent) - a
-    // single global list, course-wide rather than per-campus. Each
-    // component's `key` also names its entry in Team.marks.components,
-    // and its position here always mirrors that component's column in the
-    // Group Project MasterSheet.
-    majorProjectRubric: {
-      type: [
-        {
-          key: { type: String, required: true },
-          label: { type: String, required: true },
-          maxMarks: { type: Number, default: null },
-          order: { type: Number, required: true },
-        },
-      ],
-      default: [],
-      _id: false,
-    },
     // Per-subject capstone rubrics (ASD/ISD/DE) - see CapstoneMark and
     // capstoneMarkService/settingsService's capstone-rubric helpers.
     // Named fields, not a Map: unlike campusDeadlines/majorProjectTeamConfig
     // (an open-ended admin-managed campus set), ASD/ISD/DE is a fixed,
     // closed set of exactly 3 subjects that the service/UI layers
     // reference explicitly and treat differently (DE has conditional
-    // sub-rubric selection + server-computed averaging; ASD/ISD don't) -
-    // same reasoning already implicit in majorProjectRubric itself being a
-    // plain array, not a Map entry. Purely additive alongside
-    // majorProjectRubric, which stays untouched.
+    // sub-rubric selection + server-computed averaging; ASD/ISD don't).
     asdRubric: { type: [capstoneRubricComponentSchema], default: [], _id: false },
     isdRubric: { type: [capstoneRubricComponentSchema], default: [], _id: false },
     deRubric: {
