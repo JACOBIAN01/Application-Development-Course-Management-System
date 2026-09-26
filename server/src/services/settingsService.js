@@ -9,6 +9,7 @@ const campusService = require("./campusService");
 // lazily to avoid a cycle.
 const capstoneSheetService = require("./capstoneSheetService");
 const CapstoneMark = require("../models/CapstoneMark");
+const { SHEET_DEFINITIONS, buildSheetUrl, getSpreadsheetId } = require("../config/sheetsConfig");
 
 const DEADLINE_FIELD_BY_TYPE = {
   [PROJECT_TYPES.MAJOR_PROJECT]: "majorProject",
@@ -327,6 +328,28 @@ async function removeCapstoneRubricComponent({ subject, deStack, key }) {
   }
 }
 
+// Flat list of every currently-configured Google Sheet (name + link) for
+// the admin "Google Sheets" tab - reuses campusService.listCampuses() the
+// same way getCampusDeadlinesTable/getMajorProjectConfigTable already do.
+// A sheet with no env var set yet is simply omitted, not flagged.
+async function getGoogleSheetsDirectory() {
+  const campuses = await campusService.listCampuses();
+  const rows = [];
+
+  for (const def of SHEET_DEFINITIONS) {
+    if (def.scope === "global") {
+      const id = process.env[def.envVar];
+      if (id) rows.push({ name: def.label, url: buildSheetUrl(id) });
+    } else {
+      for (const campus of campuses) {
+        const id = getSpreadsheetId(def.envPrefix, campus.name);
+        if (id) rows.push({ name: `${def.label} — ${campus.name}`, url: buildSheetUrl(id) });
+      }
+    }
+  }
+  return rows;
+}
+
 async function recordTeamSyncSummary(summary) {
   await Settings.findOneAndUpdate(
     {},
@@ -375,6 +398,7 @@ module.exports = {
   resolveMajorProjectConfigForCampus,
   getMajorProjectConfigTable,
   updateMajorProjectConfig,
+  getGoogleSheetsDirectory,
   recordTeamSyncSummary,
   getCapstoneRubrics,
   addCapstoneRubricComponent,

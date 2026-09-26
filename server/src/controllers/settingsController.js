@@ -176,6 +176,18 @@ async function updateMajorProjectConfig(req, res, next) {
   }
 }
 
+// Read-only, admin+teacher - lets staff see every Google Sheet the app
+// integrates with (name + link) in one place, matching the read-view
+// convention of getMajorProjectConfigTable/getCampusDeadlines above.
+async function getGoogleSheetsDirectory(req, res, next) {
+  try {
+    const sheets = await settingsService.getGoogleSheetsDirectory();
+    res.json({ sheets });
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function syncNow(req, res, next) {
   try {
     const settings = await settingsService.triggerManualSync();
@@ -271,6 +283,7 @@ module.exports = {
   updateCampusDeadlines,
   getMajorProjectConfig,
   getMajorProjectConfigTable,
+  getGoogleSheetsDirectory,
   updateMajorProjectConfig,
   getCapstoneRubrics,
   addCapstoneRubricComponent,

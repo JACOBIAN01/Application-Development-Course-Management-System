@@ -31,6 +31,14 @@ router.put(
   requireRole(ROLES.ADMIN),
   settingsController.updateMajorProjectConfig
 );
+// Read-only, admin+teacher - every Google Sheet the app integrates with,
+// name + link, same staff-facing convention as major-project-config/table.
+router.get(
+  "/google-sheets",
+  requireAuth,
+  requireRole(ROLES.ADMIN, ROLES.TEACHER),
+  settingsController.getGoogleSheetsDirectory
+);
 // Capstone (ASD/ISD/DE) rubrics - open-to-all-read, admin-only-edit,
 // since editing also restructures the Group Project MasterSheet's
 // columns. `deStack` (DE only) travels as a

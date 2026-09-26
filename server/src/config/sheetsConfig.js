@@ -9,4 +9,21 @@ function getSpreadsheetId(envPrefix, campusName) {
   return process.env[`${envPrefix}_${campusName.toUpperCase()}`] || null;
 }
 
-module.exports = { getSpreadsheetId };
+// Single inventory of every Google Sheet the app integrates with, used by
+// settingsService.getGoogleSheetsDirectory to build the admin "Google
+// Sheets" tab. Adding a new sheet integration means adding one entry here
+// - nothing else needs to change.
+const SHEET_DEFINITIONS = [
+  { label: "Problem Statements", scope: "global", envVar: "GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID" },
+  { label: "Group Project MasterSheet (Dash / ASD / ISD / DE)", scope: "global", envVar: "GOOGLE_SHEETS_GROUP_PROJECT_ID" },
+  // Covers Major, Terminal, Desktop, and Mobile Application repo links +
+  // marks - all 4 project types are columns in this one per-campus sheet.
+  { label: "Marks Portal (Major/Terminal/Desktop/Mobile)", scope: "campus", envPrefix: "GOOGLE_SHEETS_MARKS_PORTAL_ID" },
+  { label: "Viva Marks", scope: "campus", envPrefix: "GOOGLE_SHEETS_VIVA_MARKS_ID" },
+];
+
+function buildSheetUrl(spreadsheetId) {
+  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
+}
+
+module.exports = { getSpreadsheetId, SHEET_DEFINITIONS, buildSheetUrl };

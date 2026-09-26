@@ -74,3 +74,7 @@ export function updateMajorProjectConfig(campusId, config) {
     body: JSON.stringify(config),
   });
 }
+
+export function getGoogleSheetsDirectory() {
+  return request("/settings/google-sheets");
+}

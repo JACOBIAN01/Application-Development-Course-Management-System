@@ -10,6 +10,7 @@ import {
   updateCampusDeadlines,
   getMajorProjectConfigTable,
   updateMajorProjectConfig,
+  getGoogleSheetsDirectory,
   getCapstoneRubrics,
   addCapstoneRubricComponent,
   removeCapstoneRubricComponent,
@@ -37,6 +38,7 @@ const TABS = [
   { id: "deadlines", label: "Deadlines" },
   { id: "major-project", label: "Major Project Teams" },
   { id: "capstone-rubrics", label: "Capstone Rubrics" },
+  { id: "sheets", label: "Google Sheets" },
 ];
 
 // datetime-local inputs work in the browser's local time and expect
@@ -228,6 +230,8 @@ function SettingsPage() {
   const [capstoneSyncSummary, setCapstoneSyncSummary] = useState(null);
   const [syncingCapstoneMarks, setSyncingCapstoneMarks] = useState(false);
   const [capstoneSyncError, setCapstoneSyncError] = useState(null);
+  const [sheetsDirectory, setSheetsDirectory] = useState(null);
+  const [sheetsLoadError, setSheetsLoadError] = useState(null);
 
   useEffect(() => {
     getSettings()
@@ -241,6 +245,7 @@ function SettingsPage() {
     loadCampusDeadlines();
     loadTeamConfig();
     loadPendingGroups();
+    loadSheetsDirectory();
   }, []);
 
   function loadCampusDeadlines() {
@@ -259,6 +264,12 @@ function SettingsPage() {
     return getMajorProjectPendingGroups()
       .then((data) => setPendingGroups(data.pendingGroups))
       .catch((err) => setPendingGroupsLoadError(err.message));
+  }
+
+  function loadSheetsDirectory() {
+    return getGoogleSheetsDirectory()
+      .then((data) => setSheetsDirectory(data.sheets))
+      .catch((err) => setSheetsLoadError(err.message));
   }
 
   const canEditFrequency = user?.role === ROLES.ADMIN;
@@ -933,6 +944,53 @@ function SettingsPage() {
               canEdit={canEditDeadlines}
             />
           </>
+        )}
+
+        {activeTab === "sheets" && (
+          <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+            <h2 className="text-sm font-semibold text-ink">Google Sheets</h2>
+            <p className="mt-1 text-xs text-ink-muted">
+              Every Google Sheet the app currently integrates with, in one place.
+            </p>
+
+            {sheetsLoadError && (
+              <p className="mt-3 text-sm text-danger">Unable to load the sheets directory. Please try again.</p>
+            )}
+            {!sheetsLoadError && !sheetsDirectory && (
+              <p className="mt-3 text-sm text-ink-muted">Loading sheets...</p>
+            )}
+            {sheetsDirectory && sheetsDirectory.length === 0 && (
+              <p className="mt-3 text-sm text-ink-muted">No Google Sheets are configured yet.</p>
+            )}
+
+            {sheetsDirectory && sheetsDirectory.length > 0 && (
+              <table className="mt-3 w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    <th className="py-2 pr-3">Name</th>
+                    <th className="py-2 pl-3">Link</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sheetsDirectory.map((sheet) => (
+                    <tr key={sheet.name} className="border-b border-surface-border last:border-0">
+                      <td className="py-2 pr-3 align-top text-ink">{sheet.name}</td>
+                      <td className="py-2 pl-3 align-top">
+                        <a
+                          href={sheet.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sm font-medium text-accent hover:underline"
+                        >
+                          Open ↗
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
         )}
       </main>
     </div>
