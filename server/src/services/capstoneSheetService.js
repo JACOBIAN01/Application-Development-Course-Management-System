@@ -3,6 +3,7 @@ const columnLetter = require("../utils/sheetColumns");
 const AppError = require("../utils/AppError");
 const escapeRegExp = require("../utils/escapeRegExp");
 const computeDeFinal = require("../utils/computeDeFinal");
+const parseMarkCell = require("../utils/parseMarkCell");
 const CapstoneMark = require("../models/CapstoneMark");
 const User = require("../models/User");
 const Team = require("../models/Team");
@@ -160,12 +161,6 @@ async function deleteRubricColumn(subject, columnIndex) {
   if (sheetId !== null) await deleteColumn(spreadsheetId, sheetId, columnIndex);
 }
 
-// Blank-tolerant cell parses.
-function parseMarkCell(value) {
-  if (value === undefined || value === null || value === "") return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-}
 function parseTextCell(value) {
   const trimmed = (value || "").trim();
   return trimmed === "" ? null : trimmed;

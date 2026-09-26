@@ -1,6 +1,8 @@
-const { readRange, appendRow, clearRange } = require("./googleSheetsClient");
+const { appendRow, clearRange } = require("./googleSheetsClient");
+const { readAllRows, findRowByUrn } = require("./rosterSheetRows");
 const { getSpreadsheetId } = require("../config/sheetsConfig");
 const AppError = require("../utils/AppError");
+const parseMarkCell = require("../utils/parseMarkCell");
 
 const SHEET_NAME = "Viva Marks";
 const ENV_PREFIX = "GOOGLE_SHEETS_VIVA_MARKS_ID";
@@ -18,22 +20,9 @@ const FULL_APPEND_RANGE = `'${SHEET_NAME}'!A:D`;
 const COLUMN = { URN: 0, NAME: 1, VIVA1: 2, VIVA2: 3 };
 const ROW_WIDTH = 4;
 
-function parseMark(value) {
-  if (value === undefined || value === null || value === "") {
-    return null;
-  }
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-
-async function readAll(spreadsheetId) {
-  const rows = await readRange(spreadsheetId, DATA_RANGE);
-  return rows.map((row, index) => ({ row, rowNumber: index + 2 }));
-}
-
 async function findByUrn(spreadsheetId, urn) {
-  const rows = await readAll(spreadsheetId);
-  return rows.find(({ row }) => row[COLUMN.URN] === urn) || null;
+  const rows = await readAllRows(spreadsheetId, DATA_RANGE);
+  return findRowByUrn(rows, urn, COLUMN.URN);
 }
 
 // A student without a URN, without a matching campus, or one not yet
@@ -58,8 +47,8 @@ async function getVivaMarks(urn, campusName) {
 
   const { row } = match;
   return {
-    viva1: parseMark(row[COLUMN.VIVA1]),
-    viva2: parseMark(row[COLUMN.VIVA2]),
+    viva1: parseMarkCell(row[COLUMN.VIVA1]),
+    viva2: parseMarkCell(row[COLUMN.VIVA2]),
   };
 }
 

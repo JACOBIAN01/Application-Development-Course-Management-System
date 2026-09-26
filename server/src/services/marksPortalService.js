@@ -1,7 +1,9 @@
-const { readRange, updateRange, appendRow, clearRange } = require("./googleSheetsClient");
+const { updateRange, appendRow, clearRange } = require("./googleSheetsClient");
+const { readAllRows, findRowByUrn } = require("./rosterSheetRows");
 const { getSpreadsheetId } = require("../config/sheetsConfig");
 const { PROJECT_TYPES } = require("../constants");
 const AppError = require("../utils/AppError");
+const parseMarkCell = require("../utils/parseMarkCell");
 
 // Sheet-name-qualified ranges, same convention as problemStatementService/
 // vivaService. Confirmed live: an unqualified range (no sheet name) works
@@ -48,22 +50,9 @@ const REPO_COLUMN_BY_PROJECT_TYPE = {
   [PROJECT_TYPES.MINOR_PROJECT_3]: COLUMN.MOBILE_REPO,
 };
 
-function parseMark(value) {
-  if (value === undefined || value === null || value === "") {
-    return null;
-  }
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-
-async function readAll(spreadsheetId) {
-  const rows = await readRange(spreadsheetId, DATA_RANGE);
-  return rows.map((row, index) => ({ row, rowNumber: index + 2 }));
-}
-
 async function findByUrn(spreadsheetId, urn) {
-  const rows = await readAll(spreadsheetId);
-  return rows.find(({ row }) => row[COLUMN.URN] === urn) || null;
+  const rows = await readAllRows(spreadsheetId, DATA_RANGE);
+  return findRowByUrn(rows, urn, COLUMN.URN);
 }
 
 // Best-effort, self-healing: creates a roster row for this URN in the given
@@ -270,11 +259,11 @@ async function getMarksForUrn(urn, campusName) {
 
   const { row } = match;
   return {
-    majorProject: parseMark(row[COLUMN.MAJOR_MARKS]),
-    terminalProject: parseMark(row[COLUMN.TERMINAL_MARKS]),
-    desktopProject: parseMark(row[COLUMN.DESKTOP_MARKS]),
-    mobileProject: parseMark(row[COLUMN.MOBILE_MARKS]),
-    total: parseMark(row[COLUMN.TOTAL_MARKS]),
+    majorProject: parseMarkCell(row[COLUMN.MAJOR_MARKS]),
+    terminalProject: parseMarkCell(row[COLUMN.TERMINAL_MARKS]),
+    desktopProject: parseMarkCell(row[COLUMN.DESKTOP_MARKS]),
+    mobileProject: parseMarkCell(row[COLUMN.MOBILE_MARKS]),
+    total: parseMarkCell(row[COLUMN.TOTAL_MARKS]),
   };
 }
 
