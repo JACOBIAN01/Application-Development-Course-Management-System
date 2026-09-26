@@ -10,7 +10,7 @@ import {
   TEAM_PROJECT_MARK_ROWS,
   VIVA_MARK_ROWS,
   formatMark,
-  gradTotalMax,
+  grandTotalMax as computeGrandTotalMax,
   computeGrandTotal,
 } from "../utils/marks";
 
@@ -41,7 +41,7 @@ function MarksPortalPage() {
   const vivaRows = viva ? VIVA_MARK_ROWS.map((row) => ({ ...row, value: viva[row.key] })) : null;
   const allRows = projectRows && vivaRows ? [...projectRows, ...vivaRows] : null;
   const grandTotal = projectMarkRows ? computeGrandTotal(marks, viva, projectMarkRows) : null;
-  const grandTotalMax = projectMarkRows ? gradTotalMax(projectMarkRows) : null;
+  const grandTotalMax = projectMarkRows ? computeGrandTotalMax(projectMarkRows) : null;
 
   return (
     <div className="min-h-screen bg-surface-subtle">

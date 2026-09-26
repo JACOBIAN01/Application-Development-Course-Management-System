@@ -9,8 +9,8 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "test": "jest",
-    "backfill-campus": "node scripts/backfillCampus.js",
-    "backfill-roster-rows": "node scripts/backfillRosterRows.js"
+    "backfill-campus": "node scripts/archive/backfillCampus.js",
+    "backfill-roster-rows": "node scripts/archive/backfillRosterRows.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

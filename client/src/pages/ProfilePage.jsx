@@ -8,7 +8,7 @@ import {
   INDIVIDUAL_PROJECT_MARK_ROWS,
   TEAM_PROJECT_MARK_ROWS,
   formatMark,
-  gradTotalMax,
+  grandTotalMax as computeGrandTotalMax,
   computeGrandTotal,
 } from "../utils/marks";
 import AppHeader from "../components/AppHeader";
@@ -74,7 +74,7 @@ function ProfilePage() {
 
   const projectMarkRows = marks ? (marks.isCapstoneTeamed ? TEAM_PROJECT_MARK_ROWS : INDIVIDUAL_PROJECT_MARK_ROWS) : null;
   const grandTotal = projectMarkRows ? computeGrandTotal(marks, viva, projectMarkRows) : null;
-  const grandTotalMax = projectMarkRows ? gradTotalMax(projectMarkRows) : null;
+  const grandTotalMax = projectMarkRows ? computeGrandTotalMax(projectMarkRows) : null;
   const totalCommits = projects?.reduce((sum, project) => sum + project.commitCount, 0) ?? 0;
 
   const identityCard = (

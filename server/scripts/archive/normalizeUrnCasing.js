@@ -13,10 +13,10 @@
 //   node scripts/normalizeUrnCasing.js
 require("dotenv").config();
 
-const connectDB = require("../src/config/db");
+const connectDB = require("../../src/config/db");
 const mongoose = require("mongoose");
-const User = require("../src/models/User");
-const { ROLES } = require("../src/constants");
+const User = require("../../src/models/User");
+const { ROLES } = require("../../src/constants");
 
 async function run() {
   await connectDB();

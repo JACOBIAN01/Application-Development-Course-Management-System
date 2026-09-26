@@ -9,12 +9,12 @@
 //   node scripts/backfillCampus.js
 require("dotenv").config();
 
-const connectDB = require("../src/config/db");
+const connectDB = require("../../src/config/db");
 const mongoose = require("mongoose");
-const Campus = require("../src/models/Campus");
-const User = require("../src/models/User");
-const Project = require("../src/models/Project");
-const { ROLES } = require("../src/constants");
+const Campus = require("../../src/models/Campus");
+const User = require("../../src/models/User");
+const Project = require("../../src/models/Project");
+const { ROLES } = require("../../src/constants");
 
 const INITIAL_CAMPUSES = [
   { name: "RU", emailDomain: "nst.rishihood.edu.in" },

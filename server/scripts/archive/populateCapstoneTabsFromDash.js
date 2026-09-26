@@ -14,12 +14,12 @@
 //   node scripts/populateCapstoneTabsFromDash.js
 require("dotenv").config();
 
-const connectDB = require("../src/config/db");
+const connectDB = require("../../src/config/db");
 const mongoose = require("mongoose");
-const settingsService = require("../src/services/settingsService");
-const { readRange, updateRange, appendRow } = require("../src/services/googleSheetsClient");
-const columnLetter = require("../src/utils/sheetColumns");
-const { DE_STACKS } = require("../src/constants");
+const settingsService = require("../../src/services/settingsService");
+const { readRange, updateRange, appendRow } = require("../../src/services/googleSheetsClient");
+const columnLetter = require("../../src/utils/sheetColumns");
+const { DE_STACKS } = require("../../src/constants");
 
 const DASH_SHEET = "Dash";
 // Same layout teamRosterService.js already uses for this tab.

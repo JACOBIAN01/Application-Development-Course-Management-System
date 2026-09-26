@@ -16,7 +16,7 @@ const {
   updateRange,
   getSheetId,
   insertColumnBefore,
-} = require("../src/services/googleSheetsClient");
+} = require("../../src/services/googleSheetsClient");
 
 const SPREADSHEET_ID = process.env.GOOGLE_SHEETS_GROUP_PROJECT_ID;
 const SHEET_NAME = "Dash";

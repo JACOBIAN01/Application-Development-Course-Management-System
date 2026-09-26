@@ -25,7 +25,7 @@ export function formatMark(mark) {
 
 // Total possible marks for a given project row set (skips rows with
 // max: null, such as ASD, which has no fixed total in the source rubric).
-export function gradTotalMax(projectRows) {
+export function grandTotalMax(projectRows) {
   return [...projectRows, ...VIVA_MARK_ROWS].reduce((sum, row) => sum + (row.max ?? 0), 0);
 }
 

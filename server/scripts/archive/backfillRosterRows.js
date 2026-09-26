@@ -9,14 +9,14 @@
 // no-op or overwrite idempotently.
 require("dotenv").config();
 
-const connectDB = require("../src/config/db");
+const connectDB = require("../../src/config/db");
 const mongoose = require("mongoose");
-const User = require("../src/models/User");
-const Project = require("../src/models/Project");
-const marksPortalService = require("../src/services/marksPortalService");
-const vivaService = require("../src/services/vivaService");
-const campusService = require("../src/services/campusService");
-const { ROLES } = require("../src/constants");
+const User = require("../../src/models/User");
+const Project = require("../../src/models/Project");
+const marksPortalService = require("../../src/services/marksPortalService");
+const vivaService = require("../../src/services/vivaService");
+const campusService = require("../../src/services/campusService");
+const { ROLES } = require("../../src/constants");
 
 async function run() {
   await connectDB();
