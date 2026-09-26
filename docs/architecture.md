@@ -38,11 +38,14 @@ Model / External API
 - **Controllers** read the request, call a service, shape the JSON response,
   and forward errors to the central error handler via `next(error)`.
 - **Services** hold the actual business logic (`projectService`,
-  `authService`, `commitSyncService`, `githubService`,
+  `authService`, `googleAuthService`, `commitSyncService`, `githubService`,
   `problemStatementService`, `vivaService`, `timelineService`,
-  `settingsService`). Controllers do not talk to Mongoose models or external
-  APIs directly except in the few small read-only cases where a controller
-  queries a model itself (e.g. `commitController` reading `Commit`).
+  `settingsService`, `campusService`, `teamService`, `teamRosterService`,
+  `capstoneMarkService`, `capstoneSheetService`, `analyticsService`,
+  `teamAnalyticsService`). Controllers do not talk to Mongoose models or
+  external APIs directly except in the few small read-only cases where a
+  controller queries a model itself (e.g. `commitController` reading
+  `Commit`).
 
 ## Middleware chain
 
@@ -57,6 +60,16 @@ Applied per-route, in order:
 4. `requireProjectOwner` / `requireProjectAccess` (same file) — ownership
    check for mutating project routes vs. read-only access for the owning
    student plus any teacher/admin.
+5. `loadTeam` / `requireTeamAccess` / `requireTeamViewAccess`
+   (`server/src/middleware/teamAccess.js`) — the same owner-or-staff
+   pattern as `loadProject`/`requireProjectAccess` above, applied to
+   `/api/teams/:teamId` routes: `requireTeamAccess` requires an active
+   team member (mutating routes), `requireTeamViewAccess` additionally
+   allows any teacher/admin (read routes).
+6. `requireSyncSecret` (`server/src/middleware/requireSyncSecret.js`) — used only
+   by `POST /api/internal/sync-sweep`, in place of the JWT cookie chain
+   above, since that route is called server-to-server with no logged-in
+   user (see "GitHub commit synchronization" below).
 
 ## Authentication and authorization
 
@@ -171,7 +184,8 @@ response shapes, and `docs/phases.md` (Phase 17, 21, 31, and 32) for how it evol
 ```text
 client/src/
 ├── api/          one fetch wrapper module per resource (auth, projects,
-│                 problemStatements, commits, viva, students, settings)
+│                 problemStatements, commits, viva, marks, students, users,
+│                 teams, campuses, analytics, settings)
 ├── components/   reusable, mostly presentational (ProjectCard, Modal,
 │                 AppHeader, StatusBadge, Timeline, DiffView, ...)
 ├── context/      AuthContext — the only global client state (current user)

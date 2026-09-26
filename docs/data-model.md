@@ -11,8 +11,11 @@ Campus (admin-managed)
 User
   ↓ (student ref)
 Project ── (problemStatement snapshot, from Google Sheets)
-  ↓ (project ref)
-Commit
+  │ (project ref)          ↑ (team ref, Major Project + Group mode only)
+  ▼                        │
+Commit                   Team ── (members ref User; primaryProject ref Project)
+                            ↑ (team ref)
+                          CapstoneMark (one per team × student × subject)
 ```
 
 `Settings` is a standalone singleton, unrelated to the above.
@@ -54,15 +57,17 @@ entered, rather than duplicating it.
 |---|---|---|
 | `name` | String | required, trimmed |
 | `email` | String | required, unique, lowercase, trimmed |
-| `passwordHash` | String | required; bcrypt, 10 salt rounds |
-| `role` | String enum | `student` \| `teacher` \| `admin`, required. `teacher` is displayed as "Instructor" in the UI (display-only relabel, no schema change) - registrants with an `@newtonschool.co` email get this role automatically instead of `student`. Role is decided once at registration and never re-evaluated (e.g. a student editing their own email never changes their role) |
-| `urn` | String | trimmed; mandatory at the registration boundary for every student account (not schema-wide), editable afterward via `PUT /api/auth/urn`; absent for teacher/admin accounts |
+| `passwordHash` | String \| null | default `null` — **absent for a Google Sign-In-created account**, which authenticates via Google only (`authService.authenticate`/`findOrCreateFromGoogle`); self-service password registration has been removed, so a password now only exists on an account created before that removal, or one an admin/teacher later reset a password onto |
+| `googleId` | String | Google's stable account id (the `sub` claim); no schema `default`, so it is genuinely **absent** (not `null`) until the account first signs in with Google — either at creation, or linked onto a pre-existing password account the first time it signs in with Google using the same email (`authService.findOrCreateFromGoogle`) |
+| `role` | String enum | `student` \| `teacher` \| `admin`, required. `teacher` is displayed as "Instructor" in the UI (display-only relabel, no schema change) — an account gets this role automatically instead of `student` only when the Google-verified email ends in `@newtonschool.co` (and, where present, the token's `hd` claim matches). Role is decided once, at account creation, and never re-evaluated afterward (e.g. a student editing their own email never changes their role) |
+| `urn` | String | trimmed, stored uppercase; mandatory at the registration boundary for every student account (not schema-wide), editable afterward via `PUT /api/auth/urn`; absent for teacher/admin accounts. Also the key `teamRosterService` matches against the Group Project MasterSheet to link a student into a `Team` |
 | `campus` | ObjectId ref `Campus` \| null | auto-derived at registration from the student's email domain against active campuses; left `null` if no active campus matches (registration is never rejected for this - see `docs/product-requirements.md` §5a). Also `null` for teacher/admin accounts, which aren't scoped to a campus |
 
 **Indexes:** `email` unique (schema-level `unique: true`); `urn` unique but
 **sparse** — only enforced among documents where `urn` is actually set, so
 teacher/admin accounts (no `urn`) never collide with each other or with a
-future student.
+future student; `googleId` unique but **sparse** the same way, so
+password-only accounts (no `googleId`) never collide with each other.
 
 `urn` exists solely to match a student to their row in the Viva Marks Google
 Sheet (Phase 12) — the sheet has no email column to join on, only URN.
@@ -98,6 +103,7 @@ Sheet (Phase 12) — the sheet has no email column to join on, only URN.
 | `lastSyncedAt` | Date \| null | last successful/attempted GitHub sync |
 | `lastSyncStatus` | String enum \| null | `ok` \| `error` |
 | `lastSyncError` | String \| null | message from the last failed sync |
+| `team` | ObjectId ref `Team` \| null | `Major Project` only, and only on a campus configured for Group mode (`Settings.majorProjectTeamConfig`) — set once `teamRosterService.syncTeamsFromSheet` links this student into a staff-formed team. While set, this project's own `repository` field is authoritative only if it is also the team's `primaryProject`; otherwise the team's primary project is the real source of truth and this one is left unused for display (see `teamService.resolveDisplayContext`). Always `null` for every Minor Project and for Individual-mode Major Projects |
 
 Every student always has exactly four `Project` documents, one per `type`
 (`projectService.ensureStudentProjects`, called at registration and
@@ -168,6 +174,83 @@ for Mobile) — MIME type is recorded but not treated as authoritative, since
 browsers/OSes report it inconsistently for these file types. Max upload
 size is 50MB, enforced by `multer`.
 
+## Team
+
+`server/src/models/Team.js`
+
+A Major Project team, for campuses configured as "group" mode (see
+`Settings.majorProjectTeamConfig` below). Teams are formed entirely by
+course staff via the Group Project MasterSheet
+(`teamRosterService.syncTeamsFromSheet`) — a team only ever exists already
+fully formed (`status: "active"`); there is no student-facing formation
+flow.
+
+| Field | Type | Notes |
+|---|---|---|
+| `groupName` | String \| null | the sheet's Group Name column — the stable natural key a sync run matches against to decide "update this team" vs. "create a new one". `null` only for a team formed under the old (removed) invite/accept flow that predates this field |
+| `campus` | ObjectId ref `Campus` | required; all members must share one campus (enforced at sync time) |
+| `status` | String enum | `active` \| `dissolved`; default `active` |
+| `members` | Array of `{ student, joinedAt, githubUsername }` | `student` is an ObjectId ref `User`; `githubUsername` is student-entered and GitHub-verified, used to attribute individual captured commits to the actual author instead of always crediting the primary member (see `commitSyncService.js`) |
+| `primaryProject` | ObjectId ref `Project` \| null | the one member's `Project` document that owns the shared `repository` field and the real `Commit` rows — chosen at team-formation time (the member who already had a repository submission wins, so existing commits are never re-synced or moved); reassigned by `teamService.dissolveTeam` if that member is later removed |
+| `dissolvedAt` | Date \| null | |
+| `dissolvedReason` | String \| null | |
+
+**The repository and its captured commits are not duplicated per member** —
+they live entirely on `primaryProject`. This document only tracks
+membership, the sheet's stable Group Name key, and which `Project` is the
+source of truth; a non-primary member's dashboard reads through to
+`primaryProject` for display (`teamService.resolveDisplayContext`).
+
+**Indexes:**
+- `groupName` unique, **partial** (only `active` teams with an actual
+  string `groupName` are indexed) — a team predating this field
+  (`groupName: null`) is excluded entirely rather than colliding with every
+  other null-groupName document.
+- `(campus, status)` — supports listing a campus's active teams.
+
+**Dissolution** (`teamService.dissolveTeam`, admin-triggered when a member
+is removed from the course or their project is reset): the whole team
+dissolves, since composition is staff-managed via the sheet and there is no
+supported way for a partial team to keep operating outside it. One
+deterministically chosen remaining member inherits the repository and
+captured commit history (a one-time re-pointing of `Commit.project`, never
+a resync or duplication) if the removed member's own project was
+`primaryProject`. An admin can re-form a corrected team by fixing the sheet
+row and re-running "Sync Teams".
+
+## CapstoneMark
+
+`server/src/models/CapstoneMark.js`
+
+One document per `(team, student, subject)` — a Group-mode Major Project
+(the "capstone") is graded per-student, per-subject (`ASD`, `ISD`, `DE`)
+rather than once per team, up to 9 records per team (3 members × 3
+subjects). A dedicated collection (rather than nesting under `Team`) lets
+each record be written atomically via `findOneAndUpdate`, so an ASD grader
+and a DE grader saving around the same time never clobber each other via a
+whole-document `Team.save()`.
+
+| Field | Type | Notes |
+|---|---|---|
+| `team` | ObjectId ref `Team` | required |
+| `student` | ObjectId ref `User` | required |
+| `subject` | String enum | `asd` \| `isd` \| `de`, required |
+| `components` | Map\<rubricKey, Number \| null\> | ASD/ISD only, keyed by that subject's rubric component `key` (see `Settings.asdRubric`/`isdRubric` below); manually entered by the evaluator |
+| `final` | Number \| null | ASD/ISD: manually entered by the evaluator, same as any other component. DE: **always server-computed** (`computeDeFinal`, `server/src/utils/computeDeFinal.js`) — never accepted from the client, so it always stays consistent with the visible per-stack sub-scores: the average of the totals of whichever `deStacks` are currently selected |
+| `deStacks` | Array of String enum (`rdbms` \| `orm` \| `mongodb`) | DE only — which sub-rubric(s) apply to this student's actual database stack; one, two, or all three may apply |
+| `deSubScores.rdbms` / `.orm` / `.mongodb` | Map\<rubricKey, Number \| null\> | DE only, per-selected-stack criterion scores, keyed by `Settings.deRubric.<stack>`'s component `key`s |
+| `remarks` | String \| null | free-text evaluator justification, all subjects; optional, editable alongside Final Marks, synced to the sheet's last column |
+
+**Indexes:** `(team, student, subject)` unique — one record per student per
+subject per team; `student` (non-unique) — supports the Marks Portal
+lookup of a student's own capstone marks across all subjects.
+
+Marks are mirrored (best-effort) to the corresponding ASD/ISD/DE tab of the
+Group Project MasterSheet by `capstoneSheetService.js` on every save, and
+can also be pulled the other direction via the admin-triggered "Sync
+Capstone Marks" action (`POST /api/settings/sync-capstone-marks`) if a
+teacher enters marks directly into the sheet.
+
 ## Commit
 
 `server/src/models/Commit.js`
@@ -220,6 +303,24 @@ A singleton document (no explicit `_id` lookup key — the app always
 | `lastSweep.failed` | Number | default 0 |
 | `lastSweep.forced` | Boolean | default `false`; `true` for an admin-triggered "Sync Now" (Phase 21), `false` for the automatic hourly scheduler |
 | `campusDeadlines` | Map\<campusId, `{majorProject, minorProject1, minorProject2, minorProject3}`\> | per-campus submission deadlines; a campus with no entry, or a `null` field within its entry, means no deadline for that project type at that campus |
+| `defaultMajorProjectMode` | String enum | `individual` \| `group`; default `individual` — the global default for whether Major Project is a solo submission or a staff-formed `Team`, overridable per campus below |
+| `defaultMajorTeamSize` | Number | default `3` — the actual fixed team size `teamRosterService` forms teams at (how many of the Group Project MasterSheet's 3 member column groups must be filled); bounded to 1–3 since the sheet has exactly 3 |
+| `defaultMajorTeamMinSize` / `defaultMajorTeamMaxSize` | Number \| null | default `null` — an optional accepted range around `defaultMajorTeamSize` (e.g. "teams of 2 or 3"), kept intentionally uncoupled from it beyond a sanity check at write time (`min ≤ teamSize ≤ max` when more than one is set) |
+| `majorProjectTeamConfig` | Map\<campusId, `{mode, teamSize, minTeamSize, maxTeamSize}`\> | per-campus override of the four fields above; a campus with no entry, or a field left `null` within its entry, falls back to the matching `default...` value (`settingsService.resolveMajorProjectConfigForCampus`) |
+| `asdRubric` / `isdRubric` | Array of `{key, label, maxMarks, order}` | admin-configured scoring rubric for the ASD/ISD capstone subjects; `key` is a slugified, timestamp-suffixed id generated at creation so re-adding a removed criterion with the same label never collides with old `CapstoneMark` records still keyed by the old `key` |
+| `deRubric.rdbms` / `.orm` / `.mongodb` | Array of `{key, label, maxMarks, order}` | same shape as `asdRubric`/`isdRubric` above, one independent rubric per DE database stack |
+| `lastTeamSync` | `{ranAt, rowsProcessed, teamsCreated, teamsUpdated, errors}` \| null | purely informational snapshot of the most recent "Sync Teams" run (`POST /api/settings/sync-teams`); `errors` is a per-row list of `{row, groupName, message}` for rows that failed validation without aborting the rest of the run |
+
+**Adding/removing a capstone rubric component is not best-effort towards
+Google Sheets, unlike most other sheet mirrors in this app.** Editing a
+rubric also restructures the corresponding tab's columns in the Group
+Project MasterSheet, so `settingsService.addCapstoneRubricComponent`/
+`removeCapstoneRubricComponent` perform the Sheets column insert/delete
+*before* the matching `Settings` write, and let a Sheets failure abort the
+whole operation — so the rubric list here and the sheet's actual column
+layout can never silently drift apart. Removing a component also strips
+that key from every existing `CapstoneMark.components`/`deSubScores` entry
+via `updateMany`, so no orphaned score survives under a deleted rubric key.
 
 `syncFrequency` is read by `syncScheduler.getSyncIntervalMs()` on every
 hourly sweep and written via the admin-only `PUT /api/settings` endpoint

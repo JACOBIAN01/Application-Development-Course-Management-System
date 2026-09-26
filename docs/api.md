@@ -250,6 +250,163 @@ Response `200`:
 
 ---
 
+## Teams — `/api/teams`
+
+A "team" only exists for a `Major Project` on a campus configured for
+Group mode (see `Settings.majorProjectTeamConfig` under Settings below),
+and is always already fully formed by course staff via the Group Project
+MasterSheet — there is no student-facing team-formation flow here. Team
+membership is checked against `req.team`, loaded once by shared middleware
+(`loadTeam`) for every route below that takes a `:teamId`. Public `team`
+shape (`teamController.toPublicTeam`):
+
+```json
+{
+  "id": "...",
+  "status": "active",
+  "groupName": "...",
+  "members": [{ "id": "...", "name": "...", "email": "...", "urn": "...", "githubUsername": "..." | null }]
+}
+```
+
+### `GET /api/teams/mine`
+Requires auth, **student** role. Returns the caller's own active team, or
+`null` if they're not on one (e.g. their campus is Individual mode, or
+staff haven't synced them in yet).
+
+Response `200`: `{ team }` or `{ team: null }`
+
+### `GET /api/teams/:teamId`
+Requires auth. Viewable by the team's own active members, or by any
+teacher/admin — mirrors project ownership access, since
+`ProjectDetailPage` is viewable by staff for any student's project and
+needs this team's data too. 404 if `:teamId` is invalid or doesn't exist;
+403 for a different student who isn't a member.
+
+Response `200`: `{ team, repository: {...} | null, commitCount, lastSyncedAt, lastSyncStatus, lastSyncError }`
+— the repository/commit fields describe the team's shared `primaryProject`
+(same shape as a single project's own fields), not a per-member value.
+
+### `POST /api/teams/:teamId/repository`
+Requires auth, **student** role, must be an **active member** of this
+team (403 otherwise). Body: `{ url }`. Any member may submit — it's
+delegated straight to the same `projectService.submitRepository` used by
+a solo project, against the team's `primaryProject`, so the existing
+one-free-submission-plus-one-change limit, GitHub verification, and
+commit-wiping-on-change transaction are all reused unchanged and shared
+naturally by every member (they're operating on the same underlying
+`Project` document). Also mirrors the URL into the Group Project
+MasterSheet and refreshes every member's row across the ASD/ISD/DE
+capstone tabs (both best-effort).
+
+Response `200`: same repository/commitCount shape as `GET /api/teams/:teamId`.
+
+### `POST /api/teams/:teamId/repository/verify`
+Requires auth, **student** role, active member. Body: `{ url }`. Same
+GitHub existence/visibility check as project repository verification,
+without persisting anything.
+
+Response `200`: `{ repository: { url, owner, name, fullName, description, defaultBranch } }`
+
+### `PUT /api/teams/:teamId/members/me/github-username`
+Requires auth, **student** role, active member. Body: `{ username }`,
+verified against GitHub before being accepted (a typo just means that
+member's commits keep falling back to the primary member's attribution
+until corrected, rather than silently misattributing history). Used by
+`commitSyncService` to attribute each captured commit on the shared
+repository to its actual author rather than always crediting the primary
+member. Mirrors the username into the sheet's matching Member GitHub
+Account column (best-effort).
+
+Response `200`: `{ team }`
+
+### `GET /api/teams/:teamId/commit-breakdown`
+Requires auth. Same member-or-staff view access as `GET /api/teams/:teamId`.
+Per-member commit count/additions/deletions, aggregated from the team's
+shared `primaryProject` commits and attributed by each member's verified
+`githubUsername`.
+
+Response `200`: `{ breakdown: [{ studentId, name, commitCount, additions, deletions }] }`
+
+### `GET /api/teams/:teamId/capstone-marks`
+Requires auth. Same member-or-staff view access as above. A student sees
+only their **own** record(s); staff see the full team (up to 9 records —
+3 members × ASD/ISD/DE).
+
+Response `200`: `{ marks: [capstoneMark, ...] }`, shape:
+```json
+{
+  "id": "...", "student": "...", "subject": "asd",
+  "components": { "<rubricKey>": 0 },
+  "final": 0 | null,
+  "remarks": "..." | null,
+  "deStacks": ["rdbms", "orm", "mongodb"],
+  "deSubScores": { "rdbms": {}, "orm": {}, "mongodb": {} }
+}
+```
+`deStacks`/`deSubScores` are only meaningfully populated for `subject: "de"`.
+
+### `PUT /api/teams/:teamId/capstone-marks/:studentId/:subject`
+Requires auth, **admin or teacher** role — no membership check, since
+evaluators aren't team members. 400 if `:subject` isn't `asd`/`isd`/`de`,
+or if `:studentId` isn't an actual member of this team.
+
+For `asd`/`isd`: body `{ components, final, remarks }` — `components` is a
+partial map keyed by that subject's configured rubric `key`s (400 for an
+unknown key or an out-of-range value against that component's `maxMarks`);
+`final` is evaluator-entered directly, same validation. For `de`: body
+`{ deStacks, deSubScores, remarks }` — `final` is **never accepted from the
+client**; it is always recomputed server-side (`computeDeFinal`) as the
+average of the totals of whichever `deStacks` are selected, so it can never
+drift from the visible per-stack sub-scores. Every save mirrors the
+updated mark to the corresponding sheet tab (best-effort).
+
+Response `200`: `{ mark: capstoneMark }`, same shape as one entry from
+`GET /api/teams/:teamId/capstone-marks` above.
+
+---
+
+## Campuses — `/api/campuses`
+
+Admin-managed reference data — not a fixed enum, so new campuses can be
+added at any time. See `docs/data-model.md` → Campus for the model shape
+and the auto-assignment/reassignment behavior triggered by these writes.
+Every endpoint below requires **admin** role.
+
+### `GET /api/campuses`
+Lists every campus, including inactive ones (the admin table needs to show
+and re-activate them).
+
+Response `200`: `{ campuses: [{ id, name, emailDomain, isActive }] }`
+
+### `POST /api/campuses`
+Body: `{ name, emailDomain }`, both required.
+
+Response `201`: `{ campus }`
+
+### `PUT /api/campuses/:id`
+Body: `{ name, emailDomain }`. 404 if `:id` doesn't exist. Changing
+`emailDomain` triggers `campusService.reassignStudentCampuses()`, which
+re-matches every student's stored email against the current active
+campuses and updates `User.campus` where it has changed — including
+clearing it if no active campus matches anymore.
+
+Response `200`: `{ campus }`
+
+### `POST /api/campuses/:id/deactivate`
+Soft-delete: sets `isActive: false`. An inactive campus is excluded from
+registration/email-domain matching, but students already assigned to it
+keep their existing `campus` reference.
+
+Response `200`: `{ campus }`
+
+### `POST /api/campuses/:id/activate`
+Reverses the above (`isActive: true`).
+
+Response `200`: `{ campus }`
+
+---
+
 ## Problem Statements — `/api/problem-statements`
 
 ### `GET /api/problem-statements`
@@ -503,6 +660,10 @@ Response `200`:
     "syncFrequency": "once_per_week",
     "lastSweep": {
       "ranAt": "...", "projectsChecked": 2, "synced": 2, "failed": 0, "forced": false
+    } | null,
+    "lastTeamSync": {
+      "ranAt": "...", "rowsProcessed": 5, "teamsCreated": 1, "teamsUpdated": 4,
+      "errors": [{ "row": 3, "groupName": "...", "message": "..." }]
     } | null
   },
   "availableFrequencies": ["once_per_week", "twice_per_week", "three_times_per_week"]
@@ -511,7 +672,10 @@ Response `200`:
 
 `lastSweep` is `null` until the very first sweep has ever run; `forced`
 distinguishes a manual "Sync Now" (`true`) from the externally-triggered
-sweep (`false`) — see `POST /api/internal/sync-sweep` below.
+sweep (`false`) — see `POST /api/internal/sync-sweep` below. `lastTeamSync`
+is the same kind of purely-informational snapshot for the most recent
+"Sync Teams" run (`POST /api/settings/sync-teams` below); `null` until
+that has ever been run.
 
 ### `GET /api/settings/deadlines`
 Requires auth, **any authenticated role** (unlike the broader endpoint
@@ -564,6 +728,66 @@ Response `200`: `{ campusId, campusName, isActive, deadlines }` — the
 updated row, same shape as one entry from `GET
 /api/settings/campus-deadlines` above.
 
+### `GET /api/settings/major-project-config`
+Requires auth, **any authenticated role** — same rationale/campus-resolution
+as `GET /api/settings/deadlines` above (accepts the same optional
+`?studentId=` for a teacher/admin viewing a specific student). Resolves
+whether Major Project runs as `individual` or `group` for the target
+student's campus, with the effective team size range.
+
+Response `200`: `{ config: { mode, teamSize, minTeamSize, maxTeamSize } }`
+— `minTeamSize`/`maxTeamSize` are `null` when no override range is set (in
+which case exactly `teamSize` members are required).
+
+### `GET /api/settings/major-project-config/table`
+Requires auth, **admin or teacher** role. Returns every campus's own
+override fields (`null`-filled if unset) — the editable admin table, not
+the merged/resolved view above.
+
+Response `200`: `{ majorProjectConfig: [{ campusId, campusName, isActive, mode, teamSize, minTeamSize, maxTeamSize }] }`
+
+### `PUT /api/settings/major-project-config/:campusId`
+Requires auth, **admin** role only. Body: partial `{ mode, teamSize,
+minTeamSize, maxTeamSize }` — only fields present are changed. 404 if
+`:campusId` doesn't exist. 400 if `mode` isn't `individual`/`group`, if any
+size isn't a whole number in `1..3` (the sheet has exactly 3 member column
+groups, so a team can never require more), or if `minTeamSize` /
+`maxTeamSize` / `teamSize` are set together but out of non-decreasing
+order.
+
+Response `200`: `{ campusId, campusName, isActive, mode, teamSize, minTeamSize, maxTeamSize }`
+
+### `GET /api/settings/capstone-rubrics`
+Requires auth, **any authenticated role** — students need to see the
+ASD/ISD/DE rubrics to understand their own marks breakdown.
+
+Response `200`: `{ rubrics: { asd: [component, ...], isd: [component, ...], de: { rdbms: [...], orm: [...], mongodb: [...] } } }`
+— each `component` is `{ key, label, maxMarks, order }`, sorted by `order`.
+
+### `POST /api/settings/capstone-rubrics`
+Requires auth, **admin** role only. Body: `{ subject, deStack, label,
+maxMarks }` — `deStack` (`rdbms`/`orm`/`mongodb`) is required only when
+`subject` is `de`. 400 for an invalid `subject`/`deStack` or a missing
+`label`. Inserts a matching column into the Group Project MasterSheet's
+corresponding tab **before** writing the new rubric component to
+`Settings` — a Sheets failure aborts the whole request, so the rubric list
+and the sheet's actual columns can never silently drift apart (see
+`docs/data-model.md` → Settings).
+
+Response `201`: `{ component: { key, label, maxMarks, order } }` — `key` is
+a slugified, timestamp-suffixed id generated from `label`.
+
+### `DELETE /api/settings/capstone-rubrics/:subject/:key`
+Requires auth, **admin** role only. Query param `?deStack=` required only
+for `subject: "de"`. 400 for an invalid `subject`; 404 if `:key` isn't a
+component of that subject's current rubric. Deletes the matching sheet
+column the same way the add above inserts one, then removes the component
+from `Settings` and strips that key from every existing `CapstoneMark`
+record that referenced it (`updateMany`), so no orphaned score survives
+under a deleted rubric key.
+
+Response `204`, no body.
+
 ### `PUT /api/settings`
 Requires auth, **admin** role only. Body: `{ syncFrequency }`, optional.
 Must be one of the three enum values (400 otherwise).
@@ -578,6 +802,40 @@ under `syncFrequency`). Does not change `syncFrequency`. Awaits the full
 sweep before responding.
 
 Response `200`: `{ settings: { syncFrequency, lastSweep } }`
+
+### `POST /api/settings/sync-teams`
+Requires auth, **admin** role only. Manual only — no automatic polling,
+since team-roster changes are infrequent/administrative, driven entirely
+by an admin editing the Group Project MasterSheet's "Dash" tab and then
+clicking this. Reads every row, and for each one with a Group Name: forms
+a new `Team` (validating campus consistency, Group-mode configuration, and
+member count against the campus's configured team-size range) or updates
+an existing one's membership. An `AppError` for one bad row (e.g. an
+unregistered URN, a member count outside the campus's allowed range) is
+recorded and that row is skipped, not aborting the rest of the run.
+
+Response `200`: `{ summary: { ranAt, rowsProcessed, teamsCreated, teamsUpdated, errors: [{ row, groupName, message }] } }`
+
+### `GET /api/settings/major-project-pending-groups`
+Requires auth, **admin or teacher** role. Read-only — scans the sheet for
+every Group Name that doesn't have a formed `Team` yet, and reports which
+of its listed members already have a registered account, without running
+an actual sync. Lets staff see who a not-yet-formed group is waiting on in
+one place, instead of only surfacing this via a per-row error during a
+full sync.
+
+Response `200`: `{ pendingGroups: [{ groupName, members: [{ name, urn, registered }] }] }`
+
+### `POST /api/settings/sync-capstone-marks`
+Requires auth, **admin** role only. Manual only, parallel to Sync Teams
+above: pulls whatever a teacher typed directly into the ASD/ISD/DE sheet
+tabs back into `CapstoneMark` (a non-blank sheet value wins over what's
+already stored, same convention as Sync Teams).
+
+Response `200`: `{ summary: { rowsProcessed, errors: [{ tab, urn, message }] } }`
+— non-blank-wins: only sheet cells with an actual value overwrite the
+corresponding `CapstoneMark` field, so a blank cell never erases a mark
+already entered through the app.
 
 ---
 

@@ -1,9 +1,9 @@
 # External Integrations
 
 Two external services: **GitHub** (repository/commit data) and **Google
-Sheets** (problem statements, viva marks, marks portal). Both are
-accessed exclusively from backend services — the frontend never holds
-credentials for either.
+Sheets** (problem statements, viva marks, marks portal, the group-project
+team roster, and capstone marks). Both are accessed exclusively from
+backend services — the frontend never holds credentials for either.
 
 ```text
 Application Logic (services/controllers)
@@ -163,8 +163,10 @@ or deleted.
 **Low-level client:** `server/src/services/googleSheetsClient.js`
 **Config:** `GOOGLE_SHEETS_CLIENT_EMAIL`, `GOOGLE_SHEETS_PRIVATE_KEY` (a
 service account), `GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID` for Problem
-Statements, plus one spreadsheet ID **per campus** for Marks Portal and
-Viva Marks (`GOOGLE_SHEETS_MARKS_PORTAL_ID_ADYPU`,
+Statements, `GOOGLE_SHEETS_GROUP_PROJECT_ID` for the Group Project
+MasterSheet (team roster + capstone marks — one spreadsheet, shared
+platform-wide, **not** per campus), plus one spreadsheet ID **per campus**
+for Marks Portal and Viva Marks (`GOOGLE_SHEETS_MARKS_PORTAL_ID_ADYPU`,
 `GOOGLE_SHEETS_MARKS_PORTAL_ID_RU`, `GOOGLE_SHEETS_VIVA_MARKS_ID_ADYPU`,
 `GOOGLE_SHEETS_VIVA_MARKS_ID_RU`) — see "Per-campus sheets" below.
 
@@ -361,21 +363,100 @@ sheet-name-qualified (`'Sheet1'!...`), matching the other two sheet
 integrations, after confirming an unqualified range specifically breaks
 `append`'s table-detection.
 
-### Failure handling (all three sheets)
+### Group Project MasterSheet (team roster + capstone marks)
+
+**Services:** `server/src/services/teamRosterService.js` (roster sync),
+`server/src/services/capstoneMarkService.js` +
+`server/src/services/capstoneSheetService.js` (capstone marks mirror)
+**Sheet:** one spreadsheet (`GOOGLE_SHEETS_GROUP_PROJECT_ID`), shared
+across every campus (unlike Marks Portal/Viva Marks) — a "Dash" tab for
+team roster, plus one tab each for `ASD`, `ISD`, `DE`.
+
+Unlike the other three sheets, **this is the only Sheets integration that
+is app-authored, not staff-authored, for team formation.** Staff type the
+group composition (`Group Name`, `Member 1/2/3` name + URN, initially
+blank GitHub Account cells) into the "Dash" tab by hand; the app never
+writes those columns. Everything else about team formation flows one
+direction, staff-sheet → app:
+
+```text
+Admin edits "Dash" tab (or a student's URN save triggers a single-row check)
+       ↓
+teamRosterService.syncOneRow: validate campus consistency,
+Group-mode configuration, and member count against the campus's
+configured team-size range
+       ↓
+Team created/updated in MongoDB (staff-facing errors recorded per row,
+not swallowed — see "Sync summaries" below)
+```
+
+- **Trigger:** manual only (`POST /api/settings/sync-teams`, admin-only) —
+  no automatic polling, since roster changes are infrequent/administrative.
+  A single-row best-effort sync also runs automatically right after a
+  student's URN is saved (`teamRosterService.trySyncTeamForUrn`), so a
+  team usually forms as soon as its last member registers, without
+  waiting for an admin to click "Sync Teams" — but this path never throws
+  and never touches the admin-facing sync summary; a failure (row not in
+  the sheet yet, other members still unregistered) is entirely expected.
+- **Validation, not silent best-effort:** unlike the mostly-informational
+  mirrors elsewhere in this document, a bad "Dash" row (an unregistered
+  URN, members split across different campuses, a member count outside
+  the campus's configured team-size range, one member already on a
+  different active team) is a **reported, per-row error** — recorded in
+  `Settings.lastTeamSync.errors` and surfaced to staff — not silently
+  dropped, since a team failing to form is something staff need to act on.
+- **Relabeling, not just create/update:** if every member of a "new" row
+  already belongs together on one existing active team under a different
+  `groupName`, that's treated as staff renaming the group in the sheet —
+  the existing `Team` is relabeled rather than erroring or duplicating it.
+- **Once formed, a team is staff-managed, not self-service:** there is no
+  student-facing team-formation flow; a team is corrected by fixing the
+  "Dash" row and re-running Sync Teams, or dissolved automatically when a
+  member is removed from the course (`teamService.dissolveTeam`).
+- **App → sheet mirrors (best-effort, same convention as Marks Portal):**
+  the shared repository URL (`teamRosterService.updateGroupRepositoryLink`)
+  and each member's verified GitHub username
+  (`updateGroupMemberGithubUsername`) are written back into the "Dash" row
+  whenever they change in the app.
+
+**Capstone marks (ASD/ISD/DE tabs):** one row per **student** (not per
+team, since marks are per-student-per-subject), matched by URN — same
+primary key used everywhere else. `capstoneSheetService.mirrorFlatSubjectMark`/
+`mirrorDeMark` push every in-app mark save to the matching tab
+(best-effort, app → sheet). The reverse direction —
+`POST /api/settings/sync-capstone-marks` — pulls whatever a teacher typed
+directly into a tab back into `CapstoneMark`, **non-blank-wins** (a blank
+cell never erases a mark already entered through the app), with per-row
+failures collected the same way as team sync rather than aborting the
+whole pull. **Rubric structure changes are the one write in this entire
+app that is not best-effort:** adding or removing a rubric component
+(`PUT`/`DELETE /api/settings/capstone-rubrics`) inserts or deletes an
+actual sheet column before the matching `Settings` write, and a Sheets
+failure aborts the whole request — see `docs/data-model.md` → Settings.
+
+### Failure handling (informational read/write mirrors)
 
 Any Sheets API failure while reading is converted to a 502 `AppError`
 ("Unable to load ... right now. Please try again.") rather than exposing a
-raw Google API error. A Sheets *write* failure (the problem-statement
-mark-chosen mirror, or the Marks Portal roster/repo-link writes) is
-caught, logged, and does not fail the caller's request — MongoDB is the
-authoritative record for what actually happened; these sheets are a
-best-effort mirror or supplementary display source, never the source of
-truth for whether the caller's real action succeeded.
+raw Google API error. A Sheets *write* failure on any of the mostly-mirror
+integrations above (the problem-statement mark-chosen mirror, the Marks
+Portal roster/repo-link writes, the team roster's repository/GitHub-username
+mirrors, or a capstone mark mirror) is caught, logged, and does not fail
+the caller's request — MongoDB is the authoritative record for what
+actually happened; these sheets are a best-effort mirror or supplementary
+display source, never the source of truth for whether the caller's real
+action succeeded. The two exceptions, where a Sheets failure **does**
+abort the caller's request, are both structural, not informational: rubric
+column insert/delete (above), and the "Dash"/capstone-tab **sync** actions
+themselves, which report per-row failures back to staff rather than
+swallowing them, since a team or mark that failed to sync is something
+staff need to see and act on.
 
 ## Credentials
 
 All of the above — `GITHUB_TOKEN`, `GOOGLE_SHEETS_CLIENT_EMAIL`,
-`GOOGLE_SHEETS_PRIVATE_KEY` — live only in `server/.env` (gitignored,
-never committed) with empty placeholders in `server/.env.example`. None
-of these values are ever sent to the frontend, logged, or returned in
-an API response.
+`GOOGLE_SHEETS_PRIVATE_KEY`, and every `GOOGLE_SHEETS_*_ID` spreadsheet id
+(including `GOOGLE_SHEETS_GROUP_PROJECT_ID`) — live only in `server/.env`
+(gitignored, never committed) with empty placeholders in
+`server/.env.example`. None of these values are ever sent to the
+frontend, logged, or returned in an API response.
