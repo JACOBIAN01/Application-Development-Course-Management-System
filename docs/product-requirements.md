@@ -149,6 +149,10 @@ A project can have only one selected problem statement at a time. A student
 may change their selection exactly once per project; further changes are
 not allowed.
 
+A Major Project team shares **one** problem statement. Any member may make
+the first pick; it then appears for every teammate, who get no Select or
+Change option. Only the member who selected it may use the one-time change.
+
 **Problem statement exclusivity is per campus, not global.** The same
 problem statement may be selected independently by one student from each
 campus at a time, but not twice within the same campus. See §5a.

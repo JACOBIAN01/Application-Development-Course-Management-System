@@ -131,6 +131,12 @@ teachers/admins — this is a mutating action). Body: `{ sheetId }`.
 below is keyed on campus, so a campus-less student would otherwise be
 pooled with every other campus-less student instead of scoped correctly.
 
+**Teamed Major Projects** share one problem statement, stored on the team's
+primary project. Any active member may make the first pick; afterwards every
+member sees it, and only the member who selected it (`problemStatement.selectedBy`)
+can use the one-time change (403 for teammates). `canChange` is `false` for
+everyone else.
+
 The first selection is unrestricted. A student may then change their
 selection **exactly once** per project (`problemStatement.canChange` on the
 current project reflects whether that change is still available); a further
