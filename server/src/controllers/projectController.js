@@ -14,17 +14,27 @@ const { PROJECT_TYPES } = require("../constants");
 // below then reflect the team's shared state (which, for the non-primary
 // member, lives on their teammate's own Project doc) while `id`/`type`
 // always stay this project's own.
-function toPublicProject(project, commitCount, { displaySource = project, team = null, pendingGroup = null } = {}) {
+function toPublicProject(
+  project,
+  commitCount,
+  { displaySource = project, team = null, pendingGroup = null, viewerId = null } = {}
+) {
+  // A team's problem statement is one shared record on the primary Project
+  // (see teamService.selectTeamProblemStatement). Only the teammate who
+  // selected it sees the one-time Change; everyone else sees it read-only.
+  const problemStatement = displaySource.problemStatement;
+  const selectorId = String(problemStatement?.selectedBy || displaySource.student?._id || displaySource.student);
+  const viewerMayChange = !team || (viewerId && selectorId === String(viewerId));
   return {
     id: project._id,
     type: project.type,
     status: displaySource.status,
-    problemStatement: project.problemStatement?.selectedAt
+    problemStatement: problemStatement?.selectedAt
       ? {
-          title: project.problemStatement.title,
-          description: project.problemStatement.description,
-          selectedAt: project.problemStatement.selectedAt,
-          canChange: !project.problemStatement.changedAt,
+          title: problemStatement.title,
+          description: problemStatement.description,
+          selectedAt: problemStatement.selectedAt,
+          canChange: !problemStatement.changedAt && Boolean(viewerMayChange),
         }
       : null,
     repository: displaySource.repository?.submittedAt
@@ -67,7 +77,7 @@ function toPublicProject(project, commitCount, { displaySource = project, team =
 // (not-yet-fully-registered) group - only relevant for a teamless Major
 // Project, since Minor Projects and Individual-mode Major Projects never
 // appear in the Group Project MasterSheet at all.
-async function toPublicProjectWithTeamContext(project, commitCount, urn) {
+async function toPublicProjectWithTeamContext(project, commitCount, urn, viewerId) {
   const { displaySource, commitCount: effectiveCommitCount, team } = await teamService.resolveDisplayContext(
     project,
     commitCount
@@ -78,7 +88,7 @@ async function toPublicProjectWithTeamContext(project, commitCount, urn) {
     pendingGroup = await teamRosterService.getPendingGroupStatus(urn);
   }
 
-  return toPublicProject(project, effectiveCommitCount, { displaySource, team, pendingGroup });
+  return toPublicProject(project, effectiveCommitCount, { displaySource, team, pendingGroup, viewerId });
 }
 
 function toPublicStudent(student) {
@@ -95,7 +105,7 @@ async function listMyProjects(req, res, next) {
   try {
     const results = await projectService.listStudentProjects(req.user._id);
     const projects = await Promise.all(
-      results.map(({ project, commitCount }) => toPublicProjectWithTeamContext(project, commitCount, req.user.urn))
+      results.map(({ project, commitCount }) => toPublicProjectWithTeamContext(project, commitCount, req.user.urn, req.user._id))
     );
     res.json({ projects });
   } catch (error) {
@@ -107,7 +117,7 @@ async function getProject(req, res, next) {
   try {
     const { project, commitCount } = await projectService.recalculateStatus(req.project);
     await project.populate({ path: "student", select: "name email urn campus", populate: { path: "campus", select: "name" } });
-    const publicProject = await toPublicProjectWithTeamContext(project, commitCount, project.student.urn);
+    const publicProject = await toPublicProjectWithTeamContext(project, commitCount, project.student.urn, req.user._id);
     res.json({ project: publicProject, student: toPublicStudent(project.student) });
   } catch (error) {
     next(error);
@@ -119,6 +129,16 @@ async function selectProblemStatement(req, res, next) {
     const { sheetId } = req.body;
     if (!sheetId || typeof sheetId !== "string") {
       throw new AppError("A problem statement must be specified.", 400);
+    }
+
+    // A teamed Major Project shares one problem statement across the team,
+    // so the pick is made against the team, not this member's own Project.
+    const team = await teamService.getActiveTeamForProject(req.project);
+    if (team) {
+      await teamService.selectTeamProblemStatement(team, sheetId, req.user);
+      const { commitCount } = await projectService.recalculateStatus(req.project);
+      const publicProject = await toPublicProjectWithTeamContext(req.project, commitCount, undefined, req.user._id);
+      return res.json({ project: publicProject });
     }
 
     const { project, commitCount } = await projectService.selectProblemStatement(

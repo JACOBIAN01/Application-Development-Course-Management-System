@@ -154,6 +154,7 @@ async function selectProblemStatement(project, sheetId, student) {
     campus: student.campus,
     shared: isShared,
     selectedAt: new Date(),
+    selectedBy: student._id,
     changedAt: isChange ? new Date() : null,
   };
 
@@ -362,6 +363,7 @@ async function resetProject(project, student) {
         campus: null,
         shared: false,
         selectedAt: null,
+        selectedBy: null,
         changedAt: null,
       };
       project.executable = { filename: null, contentType: null, size: null, gridFsId: null, submittedAt: null };

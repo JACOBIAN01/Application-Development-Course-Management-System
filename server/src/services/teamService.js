@@ -89,6 +89,29 @@ async function submitTeamRepository(team, url, actingStudent) {
   return result;
 }
 
+// A team holds one problem statement, stored on the primary Project (like
+// the repository) so the per-campus exclusivity lock has a single holder.
+// Any active member may make the first pick; afterwards only that member
+// may use the one allowed change. Enforced here, not just hidden in the UI.
+async function selectTeamProblemStatement(team, sheetId, actingStudent) {
+  assertActiveMember(team, actingStudent);
+
+  const primaryProject = await Project.findById(team.primaryProject);
+  if (!primaryProject) {
+    throw new AppError("Unable to locate this team's project. Contact an admin.", 500);
+  }
+
+  const current = primaryProject.problemStatement;
+  if (current?.sheetId) {
+    const selector = String(current.selectedBy || primaryProject.student);
+    if (selector !== String(actingStudent._id)) {
+      throw new AppError("Your team has already selected a problem statement. Only the teammate who selected it can change it.", 403);
+    }
+  }
+
+  return projectService.selectProblemStatement(primaryProject, sheetId, actingStudent);
+}
+
 async function clearTeamRepository(team) {
   const primaryProject = await Project.findById(team.primaryProject);
   if (!primaryProject) {
@@ -237,6 +260,14 @@ async function getTeamForProject(project) {
   return Team.findById(project.team).populate(MEMBER_POPULATE);
 }
 
+async function getActiveTeamForProject(project) {
+  if (project.type !== PROJECT_TYPES.MAJOR_PROJECT) {
+    return null;
+  }
+  const team = await getTeamForProject(project);
+  return team && team.status === TEAM_STATUSES.ACTIVE ? team : null;
+}
+
 // Every member must see the same repository/commit/status data. The
 // primary member's own Project doc already has it (it IS the source of
 // truth); every other member's doc is read through to the primary's
@@ -266,10 +297,12 @@ async function resolveDisplayContext(project, commitCount) {
 module.exports = {
   getMyTeam,
   submitTeamRepository,
+  selectTeamProblemStatement,
   clearTeamRepository,
   updateMyGithubUsername,
   getMemberCommitBreakdown,
   dissolveTeam,
   getTeamForProject,
+  getActiveTeamForProject,
   resolveDisplayContext,
 };

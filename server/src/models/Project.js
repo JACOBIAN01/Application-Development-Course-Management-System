@@ -38,8 +38,14 @@ const projectSchema = new mongoose.Schema(
       // boundary (projectService.selectProblemStatement).
       shared: { type: Boolean, default: false },
       selectedAt: { type: Date, default: null },
+      // The student who made the (latest) selection. For a team's shared
+      // problem statement (stored on Team.primaryProject) this is the
+      // teammate allowed to use the one-time change; absent on older
+      // records, where the project's owner is treated as the selector.
+      selectedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
       // Null until the student's one allowed change (after the initial
-      // selection) has been used. Set once, never cleared.
+      // selection) has been used. Set once; only cleared by a deliberate
+      // admin/script grant of an extra change.
       changedAt: { type: Date, default: null },
     },
     repository: {
