@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   getSettings,
@@ -32,6 +32,14 @@ const FREQUENCY_LABELS = {
 // constants module, matching how FREQUENCY_LABELS above is already
 // hand-mirrored rather than fetched from the server.
 const PROJECT_TYPES = ["Major Project", "Terminal Application", "Desktop Application", "Mobile Application"];
+
+// "Sync Now" starts a sweep in the background (server responds before the
+// sweep finishes - see syncScheduler.startSyncSweepInBackground) and the
+// client polls lastSweep until it reflects that run. 5s x 120 attempts
+// (~10 minutes) comfortably covers a full forced sweep across every
+// project with a submitted repository.
+const SYNC_POLL_INTERVAL_MS = 5000;
+const SYNC_POLL_MAX_ATTEMPTS = 120;
 
 const TABS = [
   { id: "sync", label: "Commit Synchronization" },
@@ -212,6 +220,9 @@ function SettingsPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState(null);
+  const [syncNotice, setSyncNotice] = useState(null);
+  const syncPollCancelledRef = useRef(false);
+  const syncPollTimerRef = useRef(null);
   const [campusRows, setCampusRows] = useState(null);
   const [campusLoadError, setCampusLoadError] = useState(null);
   const [savingCampusDeadlines, setSavingCampusDeadlines] = useState(false);
@@ -246,6 +257,13 @@ function SettingsPage() {
     loadTeamConfig();
     loadPendingGroups();
     loadSheetsDirectory();
+
+    return () => {
+      syncPollCancelledRef.current = true;
+      if (syncPollTimerRef.current) {
+        clearTimeout(syncPollTimerRef.current);
+      }
+    };
   }, []);
 
   function loadCampusDeadlines() {
@@ -405,15 +423,51 @@ function SettingsPage() {
     }
   }
 
+  // Polls lastSweep until it reflects the sweep started at `triggeredAt`
+  // (ranAt advances past it), rather than a fixed delay - a forced sweep's
+  // duration scales with how many projects have a submitted repository,
+  // so there's no single wait time that's both prompt and reliable.
+  function pollForSweepCompletion(triggeredAt, attempt = 0) {
+    syncPollTimerRef.current = setTimeout(async () => {
+      if (syncPollCancelledRef.current) {
+        return;
+      }
+      try {
+        const data = await getSettings();
+        const ranAt = data.settings.lastSweep?.ranAt ? new Date(data.settings.lastSweep.ranAt).getTime() : 0;
+        if (ranAt >= triggeredAt) {
+          setLastSweep(data.settings.lastSweep);
+          setSyncing(false);
+          return;
+        }
+      } catch {
+        // Transient load failure while polling - keep trying rather than
+        // surfacing an error for what's likely a momentary network blip.
+      }
+
+      if (syncPollCancelledRef.current) {
+        return;
+      }
+      if (attempt + 1 >= SYNC_POLL_MAX_ATTEMPTS) {
+        setSyncing(false);
+        setSyncNotice("Sync is still running in the background. Refresh this page in a few minutes to see the result.");
+        return;
+      }
+      pollForSweepCompletion(triggeredAt, attempt + 1);
+    }, SYNC_POLL_INTERVAL_MS);
+  }
+
   async function handleSyncNow() {
     setSyncing(true);
     setSyncError(null);
+    setSyncNotice(null);
     try {
+      const triggeredAt = Date.now();
       const data = await syncNow();
       setLastSweep(data.settings.lastSweep);
+      pollForSweepCompletion(triggeredAt);
     } catch (err) {
       setSyncError(err.message);
-    } finally {
       setSyncing(false);
     }
   }
@@ -518,6 +572,7 @@ function SettingsPage() {
                   </p>
 
                   {syncError && <p className="mt-3 text-sm text-danger">{syncError}</p>}
+                  {syncNotice && <p className="mt-3 text-sm text-ink-muted">{syncNotice}</p>}
 
                   <button
                     type="button"
@@ -527,6 +582,12 @@ function SettingsPage() {
                   >
                     {syncing ? "Syncing..." : "Sync Now"}
                   </button>
+                  {syncing && (
+                    <p className="mt-2 text-xs text-ink-muted">
+                      Synchronizing every project with a submitted repository. This can take a few
+                      minutes for the full project list - status below will update automatically.
+                    </p>
+                  )}
                 </div>
               </>
             )}

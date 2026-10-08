@@ -190,8 +190,11 @@ async function getGoogleSheetsDirectory(req, res, next) {
 
 async function syncNow(req, res, next) {
   try {
-    const settings = await settingsService.triggerManualSync();
-    res.json({ settings: toPublicSettings(settings) });
+    const { started, settings } = await settingsService.triggerManualSync();
+    if (!started) {
+      throw new AppError("A synchronization is already in progress. Please wait for it to finish.", 409);
+    }
+    res.json({ settings: toPublicSettings(settings), syncStarted: true });
   } catch (error) {
     next(error);
   }

@@ -358,9 +358,13 @@ async function recordTeamSyncSummary(summary) {
   );
 }
 
+// Kicks off a full forced sweep in the background and returns immediately
+// (see syncScheduler.startSyncSweepInBackground for why it can't await the
+// sweep itself). `started` is false if a sweep was already running.
 async function triggerManualSync() {
-  await syncScheduler.runSyncSweep({ force: true });
-  return getSettings();
+  const started = syncScheduler.startSyncSweepInBackground({ force: true });
+  const settings = await getSettings();
+  return { started, settings };
 }
 
 // Lazily required - teamRosterService imports settingsService (for major
