@@ -100,6 +100,8 @@ Sheet (Phase 12) — the sheet has no email column to join on, only URN.
 | `executable.size` | Number \| null | bytes |
 | `executable.gridFsId` | ObjectId \| null | id of the file in the `executables` GridFS bucket; never exposed to clients |
 | `executable.submittedAt` | Date \| null | |
+| `buildLink.url` | String \| null | optional link to the build hosted elsewhere, e.g. Google Drive (`Desktop Application`/`Mobile Application` only); validated only as a generic `http`/`https` URL, unlimited resubmission (`projectService.submitBuildLink`) |
+| `buildLink.submittedAt` | Date \| null | |
 | `lastSyncedAt` | Date \| null | last successful/attempted GitHub sync |
 | `lastSyncStatus` | String enum \| null | `ok` \| `error` |
 | `lastSyncError` | String \| null | message from the last failed sync |

@@ -13,6 +13,7 @@ import RepositoryModal from "../components/RepositoryModal";
 import TeamRepositoryModal from "../components/TeamRepositoryModal";
 import AiChatHistoryLinkModal from "../components/AiChatHistoryLinkModal";
 import ExecutableUploadModal from "../components/ExecutableUploadModal";
+import BuildLinkModal from "../components/BuildLinkModal";
 import LoadingState from "../components/LoadingState";
 import EmptyState from "../components/EmptyState";
 
@@ -27,6 +28,7 @@ function DashboardPage() {
   const [submittingRepoProject, setSubmittingRepoProject] = useState(null);
   const [submittingAiChatLinkProject, setSubmittingAiChatLinkProject] = useState(null);
   const [submittingExecutableProject, setSubmittingExecutableProject] = useState(null);
+  const [submittingBuildLinkProject, setSubmittingBuildLinkProject] = useState(null);
   const [majorProjectMode, setMajorProjectMode] = useState(null);
   const [submittingTeamRepoProject, setSubmittingTeamRepoProject] = useState(null);
 
@@ -74,6 +76,11 @@ function DashboardPage() {
   function handleExecutableSubmitted(updatedProject) {
     updateProject(updatedProject);
     setSubmittingExecutableProject(null);
+  }
+
+  function handleBuildLinkSubmitted(updatedProject) {
+    updateProject(updatedProject);
+    setSubmittingBuildLinkProject(null);
   }
 
   function handleTeamRepositorySubmitted() {
@@ -151,6 +158,7 @@ function DashboardPage() {
                     onSubmitRepository={setSubmittingRepoProject}
                     onSubmitAiChatHistoryLink={setSubmittingAiChatLinkProject}
                     onSubmitExecutable={setSubmittingExecutableProject}
+                    onSubmitBuildLink={setSubmittingBuildLinkProject}
                     deadline={deadlines[selectedProject.type]}
                     majorProjectMode={majorProjectMode}
                     currentUserId={user?.id}
@@ -209,6 +217,14 @@ function DashboardPage() {
           project={submittingExecutableProject}
           onClose={() => setSubmittingExecutableProject(null)}
           onSubmitted={handleExecutableSubmitted}
+        />
+      )}
+
+      {submittingBuildLinkProject && (
+        <BuildLinkModal
+          project={submittingBuildLinkProject}
+          onClose={() => setSubmittingBuildLinkProject(null)}
+          onSubmitted={handleBuildLinkSubmitted}
         />
       )}
     </div>

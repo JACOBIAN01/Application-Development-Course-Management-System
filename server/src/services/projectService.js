@@ -259,6 +259,21 @@ async function submitAiChatHistoryLink(project, url) {
   return recalculateStatus(project);
 }
 
+// Desktop Application / Mobile Application only, optional alongside the
+// executable upload. Same rules as the AI chat history link: any http/https
+// URL, no external verification, no change limit.
+async function submitBuildLink(project, url) {
+  if (!EXECUTABLE_EXTENSION_BY_TYPE[project.type]) {
+    throw new AppError("Build link submission is not available for this project type.", 400);
+  }
+  if (!isValidHttpUrl(url)) {
+    throw new AppError("A valid http or https URL is required.", 400);
+  }
+  project.buildLink = { url, submittedAt: new Date() };
+  await project.save();
+  return recalculateStatus(project);
+}
+
 // Desktop Application / Mobile Application only, additional to the
 // repository requirement. Unlike submitRepository, resubmission is
 // unlimited (no changedAt lock) - this is a single current deliverable
@@ -367,6 +382,7 @@ async function resetProject(project, student) {
         changedAt: null,
       };
       project.executable = { filename: null, contentType: null, size: null, gridFsId: null, submittedAt: null };
+      project.buildLink = { url: null, submittedAt: null };
       project.lastSyncedAt = null;
       project.lastSyncStatus = null;
       project.lastSyncError = null;
@@ -431,6 +447,7 @@ module.exports = {
   submitRepository,
   submitAiChatHistoryLink,
   submitExecutable,
+  submitBuildLink,
   clearRepository,
   resetProject,
   listStudentProjects,

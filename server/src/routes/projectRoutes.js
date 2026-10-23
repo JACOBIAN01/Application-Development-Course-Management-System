@@ -48,6 +48,13 @@ router.post(
   projectController.submitAiChatHistoryLink
 );
 router.post(
+  "/:projectId/build-link",
+  requireAuth,
+  loadProject,
+  requireProjectOwner,
+  projectController.submitBuildLink
+);
+router.post(
   "/:projectId/repository/verify",
   requireAuth,
   loadProject,

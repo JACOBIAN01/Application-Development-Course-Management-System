@@ -54,6 +54,9 @@ function toPublicProject(
           submittedAt: project.executable.submittedAt,
         }
       : null,
+    buildLink: project.buildLink?.submittedAt
+      ? { url: project.buildLink.url, submittedAt: project.buildLink.submittedAt }
+      : null,
     lastSyncedAt: displaySource.lastSyncedAt,
     lastSyncStatus: displaySource.lastSyncStatus,
     lastSyncError: displaySource.lastSyncStatus === "error" ? displaySource.lastSyncError : null,
@@ -184,6 +187,20 @@ async function submitAiChatHistoryLink(req, res, next) {
   }
 }
 
+async function submitBuildLink(req, res, next) {
+  try {
+    const { url } = req.body;
+    if (!url || typeof url !== "string") {
+      throw new AppError("A build link is required.", 400);
+    }
+
+    const { project, commitCount } = await projectService.submitBuildLink(req.project, url);
+    res.json({ project: toPublicProject(project, commitCount) });
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function submitExecutable(req, res, next) {
   try {
     if (!req.file) {
@@ -241,6 +258,7 @@ module.exports = {
   submitRepository,
   submitAiChatHistoryLink,
   submitExecutable,
+  submitBuildLink,
   downloadExecutable,
   verifyRepository,
   toPublicProject,

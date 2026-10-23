@@ -77,6 +77,13 @@ const projectSchema = new mongoose.Schema(
       gridFsId: { type: mongoose.Schema.Types.ObjectId, default: null },
       submittedAt: { type: Date, default: null },
     },
+    // Desktop Application / Mobile Application only: an optional link to the
+    // build hosted elsewhere (e.g. Google Drive), alongside the executable
+    // upload. Like aiChatHistoryLink, resubmission is unlimited.
+    buildLink: {
+      url: { type: String, default: null },
+      submittedAt: { type: Date, default: null },
+    },
     lastSyncedAt: { type: Date, default: null },
     lastSyncStatus: { type: String, enum: ["ok", "error"], default: null },
     lastSyncError: { type: String, default: null },

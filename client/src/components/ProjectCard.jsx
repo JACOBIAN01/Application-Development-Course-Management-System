@@ -99,6 +99,7 @@ function ProjectCard({
   onSubmitRepository,
   onSubmitAiChatHistoryLink,
   onSubmitExecutable,
+  onSubmitBuildLink,
   deadline,
   adminActions,
   majorProjectMode,
@@ -321,6 +322,43 @@ function ProjectCard({
                   </button>
                 ) : (
                   <p className="text-sm text-ink-muted">No executable submitted yet</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {EXECUTABLE_PROJECT_TYPES.includes(project.type) && (
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Build Link</p>
+              <div className="mt-1.5">
+                {project.buildLink ? (
+                  <div className="flex items-start justify-between gap-2">
+                    <a
+                      href={project.buildLink.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block truncate text-sm text-accent hover:underline"
+                    >
+                      {project.buildLink.url}
+                    </a>
+                    {onSubmitBuildLink && (
+                      <button
+                        onClick={() => onSubmitBuildLink(project)}
+                        className="shrink-0 text-xs font-medium text-accent hover:underline"
+                      >
+                        Update
+                      </button>
+                    )}
+                  </div>
+                ) : onSubmitBuildLink ? (
+                  <button
+                    onClick={() => onSubmitBuildLink(project)}
+                    className="inline-block rounded-md border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+                  >
+                    Submit Build Link
+                  </button>
+                ) : (
+                  <p className="text-sm text-ink-muted">No build link submitted yet</p>
                 )}
               </div>
             </div>

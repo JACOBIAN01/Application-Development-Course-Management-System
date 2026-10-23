@@ -619,6 +619,29 @@ function ProjectDetailPage() {
               </section>
             )}
 
+            {EXECUTABLE_PROJECT_TYPES.includes(project.type) && (
+              <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
+                <h2 className="text-sm font-semibold text-ink">Build Link</h2>
+                {project.buildLink ? (
+                  <>
+                    <a
+                      href={project.buildLink.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 block break-all text-sm text-accent hover:underline"
+                    >
+                      {project.buildLink.url}
+                    </a>
+                    <p className="mt-1 text-xs text-ink-muted">
+                      Submitted {new Date(project.buildLink.submittedAt).toLocaleString()}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm text-ink-muted">No build link submitted yet.</p>
+                )}
+              </section>
+            )}
+
             {project.team && (
               <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
                 <h2 className="text-sm font-semibold text-ink">Commit Activity by Member</h2>

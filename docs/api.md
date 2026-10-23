@@ -95,6 +95,7 @@ fixed types. See `docs/data-model.md` for the full shape; the API-facing
   "repository": { "url": "...", "submittedAt": "...", "canChange": true } | null,
   "aiChatHistoryLink": { "url": "...", "submittedAt": "..." } | null,
   "executable": { "filename": "...", "size": 0, "submittedAt": "..." } | null,
+  "buildLink": { "url": "...", "submittedAt": "..." } | null,
   "lastSyncedAt": "...",
   "lastSyncStatus": "ok" | "error" | null,
   "lastSyncError": "..." | null,
@@ -202,6 +203,15 @@ file is provided.
 Unlike repository, **resubmission is unlimited** — a student may replace
 their uploaded file as often as needed; there is no `changedAt` lock. The
 file is stored in MongoDB via GridFS, not on local disk.
+
+Response `200`: `{ project }`
+
+### `POST /api/projects/:projectId/build-link`
+Requires auth, must be the **owning student**. `Desktop Application` and
+`Mobile Application` projects only (400 for the other two types). Body:
+`{ url }` — a link to the build hosted elsewhere (e.g. Google Drive),
+validated only as a generic `http`/`https` URL (400 otherwise). Optional and
+additional to the executable upload; resubmission is unlimited.
 
 Response `200`: `{ project }`
 

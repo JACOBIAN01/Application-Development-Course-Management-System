@@ -320,6 +320,12 @@ restriction — a student may replace their submitted executable as often
 as needed. The file is not otherwise validated (e.g. not scanned or
 executed) beyond its extension and size.
 
+Students may also submit a **build link** for these two project types — a
+link to the build hosted elsewhere (e.g. uploaded to Google Drive). It is
+optional, shown alongside the executable to students, teachers and
+administrators, validated only as a generic `http`/`https` URL, and may be
+updated at any time.
+
 ---
 
 ## 8c. Submission Deadlines

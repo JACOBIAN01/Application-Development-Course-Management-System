@@ -26,6 +26,13 @@ export function submitAiChatHistoryLink(projectId, url) {
   });
 }
 
+export function submitBuildLink(projectId, url) {
+  return request(`/projects/${projectId}/build-link`, {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  });
+}
+
 export function verifyRepository(projectId, url) {
   return request(`/projects/${projectId}/repository/verify`, {
     method: "POST",
