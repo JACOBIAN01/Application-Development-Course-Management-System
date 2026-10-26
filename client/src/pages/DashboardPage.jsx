@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { listProjects } from "../api/projects";
+import { listProjects, submitBuildLink, submitSubmissionLink } from "../api/projects";
 import { getDeadlines, getMajorProjectConfig } from "../api/settings";
 import { updateMyGithubUsername } from "../api/teams";
 import { useAuth } from "../context/AuthContext";
@@ -13,7 +13,7 @@ import RepositoryModal from "../components/RepositoryModal";
 import TeamRepositoryModal from "../components/TeamRepositoryModal";
 import AiChatHistoryLinkModal from "../components/AiChatHistoryLinkModal";
 import ExecutableUploadModal from "../components/ExecutableUploadModal";
-import BuildLinkModal from "../components/BuildLinkModal";
+import LinkSubmissionModal from "../components/LinkSubmissionModal";
 import LoadingState from "../components/LoadingState";
 import EmptyState from "../components/EmptyState";
 
@@ -29,6 +29,7 @@ function DashboardPage() {
   const [submittingAiChatLinkProject, setSubmittingAiChatLinkProject] = useState(null);
   const [submittingExecutableProject, setSubmittingExecutableProject] = useState(null);
   const [submittingBuildLinkProject, setSubmittingBuildLinkProject] = useState(null);
+  const [submittingSubmissionLinkProject, setSubmittingSubmissionLinkProject] = useState(null);
   const [majorProjectMode, setMajorProjectMode] = useState(null);
   const [submittingTeamRepoProject, setSubmittingTeamRepoProject] = useState(null);
 
@@ -81,6 +82,11 @@ function DashboardPage() {
   function handleBuildLinkSubmitted(updatedProject) {
     updateProject(updatedProject);
     setSubmittingBuildLinkProject(null);
+  }
+
+  function handleSubmissionLinkSubmitted(updatedProject) {
+    updateProject(updatedProject);
+    setSubmittingSubmissionLinkProject(null);
   }
 
   function handleTeamRepositorySubmitted() {
@@ -159,6 +165,7 @@ function DashboardPage() {
                     onSubmitAiChatHistoryLink={setSubmittingAiChatLinkProject}
                     onSubmitExecutable={setSubmittingExecutableProject}
                     onSubmitBuildLink={setSubmittingBuildLinkProject}
+                    onSubmitSubmissionLink={setSubmittingSubmissionLinkProject}
                     deadline={deadlines[selectedProject.type]}
                     majorProjectMode={majorProjectMode}
                     currentUserId={user?.id}
@@ -221,10 +228,30 @@ function DashboardPage() {
       )}
 
       {submittingBuildLinkProject && (
-        <BuildLinkModal
+        <LinkSubmissionModal
           project={submittingBuildLinkProject}
+          label="Build Link"
+          currentUrl={submittingBuildLinkProject.buildLink?.url}
+          submit={submitBuildLink}
+          helpText={`Upload your ${
+            submittingBuildLinkProject.type === "Mobile Application" ? ".apk" : ".dmg"
+          } file to Google Drive (or similar), set sharing to "Anyone with the link", and paste the link here.`}
           onClose={() => setSubmittingBuildLinkProject(null)}
           onSubmitted={handleBuildLinkSubmitted}
+        />
+      )}
+
+      {submittingSubmissionLinkProject && (
+        <LinkSubmissionModal
+          project={submittingSubmissionLinkProject}
+          label="Submission Link"
+          currentUrl={submittingSubmissionLinkProject.submissionLink?.url}
+          submit={submitSubmissionLink}
+          helpText={`Upload your files to Google Drive (or similar), set sharing to "Anyone with the link", and paste the link here.${
+            submittingSubmissionLinkProject.team ? " This link is shared with your team." : ""
+          }`}
+          onClose={() => setSubmittingSubmissionLinkProject(null)}
+          onSubmitted={handleSubmissionLinkSubmitted}
         />
       )}
     </div>

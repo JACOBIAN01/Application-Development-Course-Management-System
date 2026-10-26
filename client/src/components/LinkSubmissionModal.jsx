@@ -1,27 +1,25 @@
 import { useState } from "react";
-import { submitBuildLink } from "../api/projects";
 import Modal from "./Modal";
 import { useToast } from "../context/ToastContext";
 
-const EXECUTABLE_EXTENSION_BY_TYPE = {
-  "Desktop Application": ".dmg",
-  "Mobile Application": ".apk",
-};
-
-function BuildLinkModal({ project, onClose, onSubmitted }) {
+// Shared by the Build Link (Desktop/Mobile) and Submission Link (Major
+// Project) fields - both are plain self-reported http/https links with no
+// change limit.
+function LinkSubmissionModal({ project, label, currentUrl, submit, helpText, onClose, onSubmitted }) {
   const { showToast } = useToast();
-  const isChange = Boolean(project.buildLink);
-  const [url, setUrl] = useState(project.buildLink?.url || "");
+  const isChange = Boolean(currentUrl);
+  const [url, setUrl] = useState(currentUrl || "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const title = `${isChange ? "Update" : "Submit"} ${label}`;
 
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
     try {
-      const data = await submitBuildLink(project.id, url);
-      showToast(isChange ? "Build link updated successfully." : "Build link submitted successfully.");
+      const data = await submit(project.id, url);
+      showToast(`${label} ${isChange ? "updated" : "submitted"} successfully.`);
       onSubmitted(data.project);
     } catch (err) {
       setError(err.message);
@@ -30,30 +28,27 @@ function BuildLinkModal({ project, onClose, onSubmitted }) {
   }
 
   return (
-    <Modal onClose={onClose} ariaLabel={isChange ? "Update Build Link" : "Submit Build Link"}>
-      <h2 className="text-base font-semibold text-ink">
-        {isChange ? "Update Build Link" : "Submit Build Link"}
-      </h2>
+    <Modal onClose={onClose} ariaLabel={title}>
+      <h2 className="text-base font-semibold text-ink">{title}</h2>
       <p className="mt-1 text-sm text-ink-muted">for {project.type}</p>
 
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div>
-          <label htmlFor="build-link" className="block text-sm font-medium text-ink">
-            Build Link
+          <label htmlFor="link-submission-url" className="block text-sm font-medium text-ink">
+            {label}
           </label>
           <input
-            id="build-link"
+            id="link-submission-url"
             type="url"
             required
             placeholder="https://drive.google.com/..."
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            aria-describedby="build-link-help"
+            aria-describedby="link-submission-help"
             className="mt-1 w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           />
-          <p id="build-link-help" className="mt-1 text-xs text-ink-muted">
-            Upload your {EXECUTABLE_EXTENSION_BY_TYPE[project.type]} file to Google Drive (or similar), set sharing to
-            "Anyone with the link", and paste the link here.
+          <p id="link-submission-help" className="mt-1 text-xs text-ink-muted">
+            {helpText}
           </p>
         </div>
 
@@ -80,4 +75,4 @@ function BuildLinkModal({ project, onClose, onSubmitted }) {
   );
 }
 
-export default BuildLinkModal;
+export default LinkSubmissionModal;

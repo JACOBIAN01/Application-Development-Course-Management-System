@@ -84,6 +84,13 @@ const projectSchema = new mongoose.Schema(
       url: { type: String, default: null },
       submittedAt: { type: Date, default: null },
     },
+    // Major Project only: a link to the team's/student's deliverables (e.g. a
+    // Google Drive folder). For a teamed Major Project only the team's
+    // primaryProject value is authoritative, like `repository`.
+    submissionLink: {
+      url: { type: String, default: null },
+      submittedAt: { type: Date, default: null },
+    },
     lastSyncedAt: { type: Date, default: null },
     lastSyncStatus: { type: String, enum: ["ok", "error"], default: null },
     lastSyncError: { type: String, default: null },

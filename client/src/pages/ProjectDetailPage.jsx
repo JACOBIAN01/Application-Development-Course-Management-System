@@ -619,6 +619,29 @@ function ProjectDetailPage() {
               </section>
             )}
 
+            {project.type === "Major Project" && (
+              <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
+                <h2 className="text-sm font-semibold text-ink">Submission Link</h2>
+                {project.submissionLink ? (
+                  <>
+                    <a
+                      href={project.submissionLink.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 block break-all text-sm text-accent hover:underline"
+                    >
+                      {project.submissionLink.url}
+                    </a>
+                    <p className="mt-1 text-xs text-ink-muted">
+                      Submitted {new Date(project.submissionLink.submittedAt).toLocaleString()}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm text-ink-muted">No submission link submitted yet.</p>
+                )}
+              </section>
+            )}
+
             {EXECUTABLE_PROJECT_TYPES.includes(project.type) && (
               <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
                 <h2 className="text-sm font-semibold text-ink">Build Link</h2>

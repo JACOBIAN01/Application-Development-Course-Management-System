@@ -33,6 +33,13 @@ export function submitBuildLink(projectId, url) {
   });
 }
 
+export function submitSubmissionLink(projectId, url) {
+  return request(`/projects/${projectId}/submission-link`, {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  });
+}
+
 export function verifyRepository(projectId, url) {
   return request(`/projects/${projectId}/repository/verify`, {
     method: "POST",

@@ -100,6 +100,7 @@ function ProjectCard({
   onSubmitAiChatHistoryLink,
   onSubmitExecutable,
   onSubmitBuildLink,
+  onSubmitSubmissionLink,
   deadline,
   adminActions,
   majorProjectMode,
@@ -322,6 +323,43 @@ function ProjectCard({
                   </button>
                 ) : (
                   <p className="text-sm text-ink-muted">No executable submitted yet</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {project.type === "Major Project" && (!isTeamProject || project.team) && (
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Submission Link</p>
+              <div className="mt-1.5">
+                {project.submissionLink ? (
+                  <div className="flex items-start justify-between gap-2">
+                    <a
+                      href={project.submissionLink.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block truncate text-sm text-accent hover:underline"
+                    >
+                      {project.submissionLink.url}
+                    </a>
+                    {onSubmitSubmissionLink && (
+                      <button
+                        onClick={() => onSubmitSubmissionLink(project)}
+                        className="shrink-0 text-xs font-medium text-accent hover:underline"
+                      >
+                        Update
+                      </button>
+                    )}
+                  </div>
+                ) : onSubmitSubmissionLink ? (
+                  <button
+                    onClick={() => onSubmitSubmissionLink(project)}
+                    className="inline-block rounded-md border border-surface-border px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+                  >
+                    Submit Submission Link
+                  </button>
+                ) : (
+                  <p className="text-sm text-ink-muted">No submission link submitted yet</p>
                 )}
               </div>
             </div>

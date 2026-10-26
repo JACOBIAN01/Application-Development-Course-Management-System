@@ -55,6 +55,13 @@ router.post(
   projectController.submitBuildLink
 );
 router.post(
+  "/:projectId/submission-link",
+  requireAuth,
+  loadProject,
+  requireProjectOwner,
+  projectController.submitSubmissionLink
+);
+router.post(
   "/:projectId/repository/verify",
   requireAuth,
   loadProject,

@@ -96,6 +96,7 @@ fixed types. See `docs/data-model.md` for the full shape; the API-facing
   "aiChatHistoryLink": { "url": "...", "submittedAt": "..." } | null,
   "executable": { "filename": "...", "size": 0, "submittedAt": "..." } | null,
   "buildLink": { "url": "...", "submittedAt": "..." } | null,
+  "submissionLink": { "url": "...", "submittedAt": "..." } | null,
   "lastSyncedAt": "...",
   "lastSyncStatus": "ok" | "error" | null,
   "lastSyncError": "..." | null,
@@ -212,6 +213,15 @@ Requires auth, must be the **owning student**. `Desktop Application` and
 `{ url }` — a link to the build hosted elsewhere (e.g. Google Drive),
 validated only as a generic `http`/`https` URL (400 otherwise). Optional and
 additional to the executable upload; resubmission is unlimited.
+
+Response `200`: `{ project }`
+
+### `POST /api/projects/:projectId/submission-link`
+Requires auth, must be the **owning student**. `Major Project` only (400
+otherwise). Body: `{ url }` — validated only as a generic `http`/`https`
+URL (400 otherwise); resubmission is unlimited. For a teamed Major Project
+the link is shared by the team: it is stored on the team's primary project,
+any active member may submit or update it, and every member sees it.
 
 Response `200`: `{ project }`
 

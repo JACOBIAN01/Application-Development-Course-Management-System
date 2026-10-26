@@ -57,6 +57,9 @@ function toPublicProject(
     buildLink: project.buildLink?.submittedAt
       ? { url: project.buildLink.url, submittedAt: project.buildLink.submittedAt }
       : null,
+    submissionLink: displaySource.submissionLink?.submittedAt
+      ? { url: displaySource.submissionLink.url, submittedAt: displaySource.submissionLink.submittedAt }
+      : null,
     lastSyncedAt: displaySource.lastSyncedAt,
     lastSyncStatus: displaySource.lastSyncStatus,
     lastSyncError: displaySource.lastSyncStatus === "error" ? displaySource.lastSyncError : null,
@@ -201,6 +204,30 @@ async function submitBuildLink(req, res, next) {
   }
 }
 
+async function submitSubmissionLink(req, res, next) {
+  try {
+    const { url } = req.body;
+    if (!url || typeof url !== "string") {
+      throw new AppError("A submission link is required.", 400);
+    }
+
+    // A teamed Major Project shares one link across the team, stored on the
+    // team's primary project.
+    const team = await teamService.getActiveTeamForProject(req.project);
+    if (team) {
+      await teamService.submitTeamSubmissionLink(team, url, req.user);
+      const { commitCount } = await projectService.recalculateStatus(req.project);
+      const publicProject = await toPublicProjectWithTeamContext(req.project, commitCount, undefined, req.user._id);
+      return res.json({ project: publicProject });
+    }
+
+    const { project, commitCount } = await projectService.submitSubmissionLink(req.project, url);
+    res.json({ project: toPublicProject(project, commitCount) });
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function submitExecutable(req, res, next) {
   try {
     if (!req.file) {
@@ -259,6 +286,7 @@ module.exports = {
   submitAiChatHistoryLink,
   submitExecutable,
   submitBuildLink,
+  submitSubmissionLink,
   downloadExecutable,
   verifyRepository,
   toPublicProject,

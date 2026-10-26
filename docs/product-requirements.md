@@ -326,6 +326,11 @@ optional, shown alongside the executable to students, teachers and
 administrators, validated only as a generic `http`/`https` URL, and may be
 updated at any time.
 
+Major Project has an equivalent optional **submission link** for its
+deliverables (e.g. a Google Drive folder), with the same rules. For a team
+Major Project there is one shared link per team: any member may submit or
+update it, and every member sees the same link.
+
 ---
 
 ## 8c. Submission Deadlines

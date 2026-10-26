@@ -102,6 +102,8 @@ Sheet (Phase 12) — the sheet has no email column to join on, only URN.
 | `executable.submittedAt` | Date \| null | |
 | `buildLink.url` | String \| null | optional link to the build hosted elsewhere, e.g. Google Drive (`Desktop Application`/`Mobile Application` only); validated only as a generic `http`/`https` URL, unlimited resubmission (`projectService.submitBuildLink`) |
 | `buildLink.submittedAt` | Date \| null | |
+| `submissionLink.url` | String \| null | link to Major Project deliverables, e.g. a Google Drive folder (`Major Project` only); validated only as a generic `http`/`https` URL, unlimited resubmission. For a teamed Major Project only the team's `primaryProject` value is authoritative (one shared link per team, any active member may update it) |
+| `submissionLink.submittedAt` | Date \| null | |
 | `lastSyncedAt` | Date \| null | last successful/attempted GitHub sync |
 | `lastSyncStatus` | String enum \| null | `ok` \| `error` |
 | `lastSyncError` | String \| null | message from the last failed sync |

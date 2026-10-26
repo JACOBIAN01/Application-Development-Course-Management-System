@@ -274,6 +274,21 @@ async function submitBuildLink(project, url) {
   return recalculateStatus(project);
 }
 
+// Major Project only. Same rules as the build link. A teamed Major Project
+// calls this against the team's primary project (see
+// teamService.submitTeamSubmissionLink).
+async function submitSubmissionLink(project, url) {
+  if (project.type !== PROJECT_TYPES.MAJOR_PROJECT) {
+    throw new AppError("Submission link is only available for Major Project.", 400);
+  }
+  if (!isValidHttpUrl(url)) {
+    throw new AppError("A valid http or https URL is required.", 400);
+  }
+  project.submissionLink = { url, submittedAt: new Date() };
+  await project.save();
+  return recalculateStatus(project);
+}
+
 // Desktop Application / Mobile Application only, additional to the
 // repository requirement. Unlike submitRepository, resubmission is
 // unlimited (no changedAt lock) - this is a single current deliverable
@@ -383,6 +398,7 @@ async function resetProject(project, student) {
       };
       project.executable = { filename: null, contentType: null, size: null, gridFsId: null, submittedAt: null };
       project.buildLink = { url: null, submittedAt: null };
+      project.submissionLink = { url: null, submittedAt: null };
       project.lastSyncedAt = null;
       project.lastSyncStatus = null;
       project.lastSyncError = null;
@@ -448,6 +464,7 @@ module.exports = {
   submitAiChatHistoryLink,
   submitExecutable,
   submitBuildLink,
+  submitSubmissionLink,
   clearRepository,
   resetProject,
   listStudentProjects,

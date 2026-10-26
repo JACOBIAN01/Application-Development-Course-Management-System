@@ -112,6 +112,19 @@ async function selectTeamProblemStatement(team, sheetId, actingStudent) {
   return projectService.selectProblemStatement(primaryProject, sheetId, actingStudent);
 }
 
+// One shared submission link per team, stored on the primary Project. Any
+// active member may submit or update it.
+async function submitTeamSubmissionLink(team, url, actingStudent) {
+  assertActiveMember(team, actingStudent);
+
+  const primaryProject = await Project.findById(team.primaryProject);
+  if (!primaryProject) {
+    throw new AppError("Unable to locate this team's project. Contact an admin.", 500);
+  }
+
+  return projectService.submitSubmissionLink(primaryProject, url);
+}
+
 async function clearTeamRepository(team) {
   const primaryProject = await Project.findById(team.primaryProject);
   if (!primaryProject) {
@@ -227,6 +240,7 @@ async function dissolveTeam(team, { removedStudentId, reason }) {
           { session }
         );
         inheritorProject.repository = primaryProject.repository;
+        inheritorProject.submissionLink = primaryProject.submissionLink;
         inheritorProject.lastSyncedAt = primaryProject.lastSyncedAt;
         inheritorProject.lastSyncStatus = primaryProject.lastSyncStatus;
         inheritorProject.lastSyncError = primaryProject.lastSyncError;
@@ -305,4 +319,5 @@ module.exports = {
   getTeamForProject,
   getActiveTeamForProject,
   resolveDisplayContext,
+  submitTeamSubmissionLink,
 };
