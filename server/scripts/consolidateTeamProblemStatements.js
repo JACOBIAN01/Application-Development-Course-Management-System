@@ -22,6 +22,7 @@ const mongoose = require("mongoose");
 const Team = require("../src/models/Team");
 const Project = require("../src/models/Project");
 const problemStatementService = require("../src/services/problemStatementService");
+const campusService = require("../src/services/campusService");
 const { PROJECT_TYPES, TEAM_STATUSES } = require("../src/constants");
 
 const EMPTY_STATEMENT = {
@@ -74,7 +75,7 @@ async function run() {
     const freed = toClear
       .map((project) => project.problemStatement)
       .filter((ps) => ps.sheetId !== kept.sheetId && !ps.shared)
-      .map((ps) => ps.sheetId);
+      .map((ps) => ({ sheetId: ps.sheetId, campusId: ps.campus }));
     const promoted = String(keptFrom._id) !== String(primary._id);
     const needsChangeGrant = Boolean(kept.changedAt);
 
@@ -101,8 +102,8 @@ async function run() {
     };
     await primary.save();
 
-    for (const sheetId of freed) {
-      await problemStatementService.releaseChosen(sheetId);
+    for (const { sheetId, campusId } of freed) {
+      await problemStatementService.releaseChosen(sheetId, await campusService.getCampusNameById(campusId));
     }
   }
 
