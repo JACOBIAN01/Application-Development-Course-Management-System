@@ -230,9 +230,15 @@ repo-link columns at all.
 ### Problem Statements
 
 **Service:** `server/src/services/problemStatementService.js`
-**Sheet:** `'Problem Statements'!A2:E` — columns: PS number, title,
-description, status (`Chosen` / `Not Chosen`), URN of the student who chose
-it.
+**Sheet:** `'Problem Statements'!A2:Z` — columns: PS number, title,
+description, status (`Chosen` / `Not Chosen` / `Shared`), email of the
+student who most recently chose it (A–E), followed by one **`<Campus name>
+Email`** column per campus (F onward) holding the email of that campus's
+student who holds the statement. Campus columns are located by their row-1
+header; `ensureCampusColumn` creates the header in the first empty cell when
+a campus is created (and lazily on first selection), and `renameCampusColumn`
+renames it when a campus is renamed. Columns are never inserted, deleted, or
+overwritten if non-empty, and deactivating a campus leaves its column intact.
 
 - **`readAll()`** — reads all rows, filters out malformed rows (no PS
   number or title). Backs `GET /api/problem-statements`, composed with a
@@ -241,8 +247,11 @@ it.
 - **`findBySheetId(sheetId)`** — 404 `AppError` if not found. Used when a
   student selects a problem statement, to fetch the authoritative
   title/description to snapshot onto their `Project`.
-- **`markChosen(problemStatement, studentIdentifier)`** — writes `Chosen`
-  and the student's email back into that row's status/URN columns. This is
+- **`markChosen(problemStatement, studentIdentifier, campusName?)`** — writes
+  `Chosen` and the student's email back into that row's status/email
+  columns, and, when `campusName` is given, the email into that campus's
+  column. `releaseChosen(sheetId, campusName?)` resets D:E and clears only
+  that campus's cell. This is
   a **best-effort mirror**: by the time this runs, the student's selection
   is already the authoritative record in MongoDB (protected by the
   compound partial-unique-index concurrency guard — see
