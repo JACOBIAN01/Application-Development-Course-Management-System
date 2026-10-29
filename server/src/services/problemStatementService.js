@@ -122,6 +122,18 @@ async function writeCampusCell(campusName, rowNumber, value) {
   await updateRange(SPREADSHEET_ID, `'${SHEET_NAME}'!${columnLetter(index)}${rowNumber}`, [[value]]);
 }
 
+// Current emails in a campus's column, keyed by sheet row number. Read-only:
+// a campus with no column yet simply has none.
+async function readCampusEmails(campusName) {
+  const index = findCampusColumnIndex(await readHeaderRow(), campusName);
+  if (index === -1) {
+    return new Map();
+  }
+  const letter = columnLetter(index);
+  const rows = await readRange(SPREADSHEET_ID, `'${SHEET_NAME}'!${letter}2:${letter}`);
+  return new Map(rows.map((row, i) => [i + 2, String(row[0] || "").trim().toLowerCase()]));
+}
+
 // Best-effort mirror: the student's selection is already the authoritative
 // record in our database by the time this runs, so a Sheets write failure
 // here must not fail their request. When campusName is given, the email is
@@ -148,22 +160,55 @@ async function markChosen(problemStatement, studentIdentifier, campusName) {
   }
 }
 
-// Best-effort mirror, same rationale as markChosen: releases a previously
-// chosen row back to Not Chosen when a student uses their one allowed
-// change to pick a different problem statement. If the row can no longer
-// be found (e.g. the sheet was edited), there's nothing to release.
+function findCampusColumnIndex(headers, campusName) {
+  const header = campusHeader(campusName).toLowerCase();
+  return headers.findIndex((cell, i) => i >= FIRST_CAMPUS_COLUMN && String(cell).trim().toLowerCase() === header);
+}
+
+// Emails recorded in the row's campus columns, optionally skipping one
+// column. Only columns headed "<something> Email" count, so unrelated
+// admin columns to the right are ignored.
+function campusHolderEmails(headers, row, skipIndex) {
+  const suffix = CAMPUS_HEADER_SUFFIX.toLowerCase();
+  const emails = [];
+  headers.forEach((header, i) => {
+    if (i < FIRST_CAMPUS_COLUMN || i === skipIndex || !String(header).trim().toLowerCase().endsWith(suffix)) {
+      return;
+    }
+    const value = String(row[i] || "").trim();
+    if (value) {
+      emails.push(value);
+    }
+  });
+  return emails;
+}
+
+// Best-effort mirror, same rationale as markChosen: when a student releases
+// a statement (their one allowed change, or an admin reset/removal), clears
+// that campus's cell. The row only goes back to Not Chosen when no other
+// campus still holds it; otherwise it stays Chosen, showing a remaining
+// holder. If the row can no longer be found (e.g. the sheet was edited),
+// there's nothing to release. Shared rows are never touched.
 async function releaseChosen(previousSheetId, campusName) {
   try {
     const all = await readAll();
     const match = all.find((ps) => ps.sheetId === previousSheetId);
-    if (!match) {
+    if (!match || match.status === SHARED) {
       return;
     }
-    await updateRange(SPREADSHEET_ID, `'${SHEET_NAME}'!D${match.rowNumber}:E${match.rowNumber}`, [
-      [NOT_CHOSEN, ""],
-    ]);
-    if (campusName) {
-      await writeCampusCell(campusName, match.rowNumber, "");
+    const { rowNumber } = match;
+    const headers = await readHeaderRow();
+    const ownIndex = campusName ? findCampusColumnIndex(headers, campusName) : -1;
+    const [row = []] = await readRange(SPREADSHEET_ID, `'${SHEET_NAME}'!A${rowNumber}:Z${rowNumber}`);
+
+    const remaining = campusHolderEmails(headers, row, ownIndex);
+    await updateRange(
+      SPREADSHEET_ID,
+      `'${SHEET_NAME}'!D${rowNumber}:E${rowNumber}`,
+      remaining.length ? [[CHOSEN, remaining[0]]] : [[NOT_CHOSEN, ""]]
+    );
+    if (ownIndex !== -1) {
+      await updateRange(SPREADSHEET_ID, `'${SHEET_NAME}'!${columnLetter(ownIndex)}${rowNumber}`, [[""]]);
     }
   } catch (error) {
     console.error("Failed to release previous problem statement selection back to Google Sheets:", error.message);
@@ -176,6 +221,7 @@ module.exports = {
   markChosen,
   releaseChosen,
   ensureCampusColumn,
+  readCampusEmails,
   renameCampusColumn,
   writeCampusCell,
   SHARED,

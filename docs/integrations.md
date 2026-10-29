@@ -250,8 +250,12 @@ overwritten if non-empty, and deactivating a campus leaves its column intact.
 - **`markChosen(problemStatement, studentIdentifier, campusName?)`** — writes
   `Chosen` and the student's email back into that row's status/email
   columns, and, when `campusName` is given, the email into that campus's
-  column. `releaseChosen(sheetId, campusName?)` resets D:E and clears only
-  that campus's cell. This is
+  column. `releaseChosen(sheetId, campusName?)` clears only that campus's
+  cell; D:E go back to `Not Chosen` only when no other campus column still
+  holds the row, otherwise it stays `Chosen` showing a remaining holder.
+  `Shared` rows are never touched. `scripts/syncCampusColumns.js` backfills
+  empty campus cells from MongoDB and repairs rows left `Not Chosen` while
+  held. This is
   a **best-effort mirror**: by the time this runs, the student's selection
   is already the authoritative record in MongoDB (protected by the
   compound partial-unique-index concurrency guard — see

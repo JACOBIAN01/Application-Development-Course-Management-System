@@ -66,6 +66,33 @@ describe("markChosen / releaseChosen", () => {
     expect(updateRange).toHaveBeenCalledWith("sheet-id", "'Problem Statements'!G2", [[""]]);
     expect(updateRange).toHaveBeenCalledTimes(2);
   });
+
+  // Row 2 layout: A-E, then F = ADYPU Email, G = RU Email.
+  function mockRow(row, status = "Chosen") {
+    readRange.mockImplementation(async (_id, range) => {
+      if (range.endsWith("1:1")) return [[...HEADER[0], "ADYPU Email", "RU Email"]];
+      return [["PS1", "T", "D", status, ...row.slice(4)]];
+    });
+  }
+
+  it("release keeps the row Chosen while another campus still holds it", async () => {
+    mockRow(["PS1", "T", "D", "Chosen", "ru@x.edu", "adypu@x.edu", "ru@x.edu"]);
+    await service.releaseChosen("PS1", "RU");
+    expect(updateRange).toHaveBeenCalledWith("sheet-id", "'Problem Statements'!D2:E2", [["Chosen", "adypu@x.edu"]]);
+    expect(updateRange).toHaveBeenCalledWith("sheet-id", "'Problem Statements'!G2", [[""]]);
+  });
+
+  it("release resets the row once the last campus lets go", async () => {
+    mockRow(["PS1", "T", "D", "Chosen", "ru@x.edu", "", "ru@x.edu"]);
+    await service.releaseChosen("PS1", "RU");
+    expect(updateRange).toHaveBeenCalledWith("sheet-id", "'Problem Statements'!D2:E2", [["Not Chosen", ""]]);
+  });
+
+  it("release never touches a Shared row", async () => {
+    mockRow(["PS1", "T", "D", "Shared"], "Shared");
+    await service.releaseChosen("PS1", "RU");
+    expect(updateRange).not.toHaveBeenCalled();
+  });
 });
 
 describe("renameCampusColumn", () => {
