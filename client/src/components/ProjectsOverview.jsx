@@ -30,7 +30,7 @@ function ProjectsOverview({ projects, deadlines, onSelectProject, userName }) {
               <div className="flex w-full flex-wrap items-start justify-between gap-2">
                 <span className="text-sm font-semibold text-ink">{project.type}</span>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <DeadlineBadge deadline={deadlines[project.type]} />
+                  <DeadlineBadge deadline={deadlines[project.type]} submitted={Boolean(project.repository)} />
                   <StatusBadge status={project.status} />
                 </div>
               </div>

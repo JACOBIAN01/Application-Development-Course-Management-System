@@ -500,7 +500,7 @@ function ProjectDetailPage() {
             <div className="flex items-center justify-between gap-3">
               <h1 className="text-xl font-semibold text-ink">{project.type}</h1>
               <div className="flex items-center gap-2">
-                <DeadlineBadge deadline={deadlines[project.type]} />
+                <DeadlineBadge deadline={deadlines[project.type]} submitted={Boolean(project.repository)} />
                 <StatusBadge status={project.status} />
               </div>
             </div>

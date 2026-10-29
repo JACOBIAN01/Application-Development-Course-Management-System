@@ -350,7 +350,8 @@ see §5a) always has no deadline.
 Each project's dashboard card displays a countdown against the student's
 effective deadline for that type (e.g. "3d 4h left"), turning red as the
 deadline approaches and clearly marking the project "Overdue" once it has
-passed. A project type with no effective deadline configured for the
+passed — unless the project's repository has already been submitted, in
+which case no overdue warning is shown. A project type with no effective deadline configured for the
 student's campus shows no countdown.
 
 Deadlines are informational only: they communicate urgency to students,

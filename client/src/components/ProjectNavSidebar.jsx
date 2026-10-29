@@ -80,7 +80,7 @@ function ProjectNavSidebar({ projects, deadlines, selectedProjectId, onSelect })
               >
                 <span className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge status={project.status} />
-                  {isUrgentDeadline(deadline) && <DeadlineBadge deadline={deadline} />}
+                  {isUrgentDeadline(deadline) && <DeadlineBadge deadline={deadline} submitted={Boolean(project.repository)} />}
                 </span>
               </NavRow>
             );

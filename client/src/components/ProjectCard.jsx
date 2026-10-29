@@ -114,7 +114,7 @@ function ProjectCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="min-w-0 flex-1 text-base font-semibold tracking-tight text-ink">{project.type}</h3>
         <div className="flex shrink-0 items-center gap-2">
-          <DeadlineBadge deadline={deadline} />
+          <DeadlineBadge deadline={deadline} submitted={Boolean(project.repository)} />
           <StatusBadge status={project.status} />
         </div>
       </div>

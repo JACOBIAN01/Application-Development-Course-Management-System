@@ -27,13 +27,19 @@ function formatCountdown(deadline) {
 
 // Static - computed fresh on each render/page load, no live ticking.
 // Renders nothing when no deadline is set, matching CampusBadge's
-// "absence is informative enough" convention.
-function DeadlineBadge({ deadline }) {
+// "absence is informative enough" convention. Also renders nothing once
+// the deadline has passed if the repository was already submitted, so
+// students who submitted aren't flagged as overdue.
+function DeadlineBadge({ deadline, submitted = false }) {
   if (!deadline) {
     return null;
   }
 
   const { label, tone } = formatCountdown(deadline);
+
+  if (tone === "overdue" && submitted) {
+    return null;
+  }
 
   return (
     <span
