@@ -2,6 +2,7 @@ const Campus = require("../models/Campus");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
+const problemStatementService = require("./problemStatementService");
 
 const DOMAIN_REGEX = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 
@@ -42,7 +43,14 @@ async function createCampus({ name, emailDomain: domain }) {
     );
   }
 
-  return Campus.create(fields);
+  const campus = await Campus.create(fields);
+  // Best-effort: the sheet column is also created lazily on first selection.
+  try {
+    await problemStatementService.ensureCampusColumn(campus.name);
+  } catch (error) {
+    console.error("Failed to add campus column to the problem statements sheet:", error.message);
+  }
+  return campus;
 }
 
 async function updateCampus(id, { name, emailDomain: domain }) {
@@ -67,9 +75,14 @@ async function updateCampus(id, { name, emailDomain: domain }) {
     );
   }
 
+  const previousName = campus.name;
   campus.name = fields.name;
   campus.emailDomain = fields.emailDomain;
   await campus.save();
+
+  if (previousName !== campus.name) {
+    await problemStatementService.renameCampusColumn(previousName, campus.name);
+  }
 
   if (domainChanged) {
     await reassignStudentCampuses();

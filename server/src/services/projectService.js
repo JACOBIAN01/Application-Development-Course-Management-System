@@ -145,6 +145,7 @@ async function selectProblemStatement(project, sheetId, student) {
   }
 
   const previousSheetId = project.problemStatement?.sheetId || null;
+  const previousCampusId = project.problemStatement?.campus || null;
   const previousWasShared = Boolean(project.problemStatement?.shared);
 
   project.problemStatement = {
@@ -176,10 +177,17 @@ async function selectProblemStatement(project, sheetId, student) {
   // the new one - best-effort, same rationale as markChosen below. Shared
   // rows were never locked, so there's nothing to release/mark for them.
   if (previousSheetId && !previousWasShared) {
-    await problemStatementService.releaseChosen(previousSheetId);
+    await problemStatementService.releaseChosen(
+      previousSheetId,
+      await campusService.getCampusNameById(previousCampusId)
+    );
   }
   if (!isShared) {
-    await problemStatementService.markChosen(problemStatement, student.email);
+    await problemStatementService.markChosen(
+      problemStatement,
+      student.email,
+      await campusService.getCampusNameById(student.campus)
+    );
   }
 
   return recalculateStatus(project);
@@ -376,6 +384,7 @@ async function clearRepository(project, student) {
 // explicit admin wipe of the whole project.
 async function resetProject(project, student) {
   const previousSheetId = project.problemStatement?.sheetId || null;
+  const previousCampusId = project.problemStatement?.campus || null;
   const previousWasShared = Boolean(project.problemStatement?.shared);
   const previousExecutableGridFsId = project.executable?.gridFsId || null;
   let deletedCount = 0;
@@ -412,7 +421,10 @@ async function resetProject(project, student) {
   console.log(`Admin reset project ${project._id}: deleted ${deletedCount} commit(s).`);
 
   if (previousSheetId && !previousWasShared) {
-    await problemStatementService.releaseChosen(previousSheetId);
+    await problemStatementService.releaseChosen(
+      previousSheetId,
+      await campusService.getCampusNameById(previousCampusId)
+    );
   }
   if (previousExecutableGridFsId) {
     await fileUploadService.deleteFile(previousExecutableGridFsId);

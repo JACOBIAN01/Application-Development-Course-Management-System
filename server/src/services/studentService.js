@@ -36,7 +36,9 @@ async function removeStudent(studentId) {
 
   const projects = await Project.find({ student: studentId });
   const projectIds = projects.map((project) => project._id);
-  const claimedSheetIds = projects.map((project) => project.problemStatement?.sheetId).filter(Boolean);
+  const claimedSelections = projects
+    .filter((project) => project.problemStatement?.sheetId && !project.problemStatement.shared)
+    .map((project) => ({ sheetId: project.problemStatement.sheetId, campusId: project.problemStatement.campus }));
 
   await Commit.deleteMany({ project: { $in: projectIds } });
   await Project.deleteMany({ student: studentId });
@@ -44,8 +46,8 @@ async function removeStudent(studentId) {
 
   console.log(`Admin removed student ${studentId} (${student.email}): deleted ${projectIds.length} project(s).`);
 
-  for (const sheetId of claimedSheetIds) {
-    await problemStatementService.releaseChosen(sheetId);
+  for (const { sheetId, campusId } of claimedSelections) {
+    await problemStatementService.releaseChosen(sheetId, await campusService.getCampusNameById(campusId));
   }
   if (student.urn) {
     const campusName = await campusService.getCampusNameById(student.campus);
