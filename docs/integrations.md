@@ -426,6 +426,14 @@ not swallowed — see "Sync summaries" below)
   student-facing team-formation flow; a team is corrected by fixing the
   "Dash" row and re-running Sync Teams, or dissolved automatically when a
   member is removed from the course (`teamService.dissolveTeam`).
+- **Swapping two students between teams:** Sync Teams rejects a changed
+  membership, so a swap is an admin script, `server/scripts/swapTeamMembers.js`
+  (`teamSwapService.swapMembers`; run with `--dry-run` first). It swaps the
+  members in place, re-keys `Project.team` and capstone marks, re-homes the
+  team's shared repository / problem statement / commits if a mover owned
+  them, then rewrites the "Dash" row, capstone tabs and Marks Portal links
+  (best-effort; failures are listed). Captured `Commit.student` attribution
+  is never changed.
 - **App → sheet mirrors (best-effort, same convention as Marks Portal):**
   the shared repository URL (`teamRosterService.updateGroupRepositoryLink`)
   and each member's verified GitHub username
