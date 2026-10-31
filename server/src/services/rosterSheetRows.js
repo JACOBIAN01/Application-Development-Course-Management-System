@@ -8,8 +8,19 @@ async function readAllRows(spreadsheetId, dataRange) {
   return rows.map((row, index) => ({ row, rowNumber: index + 2 }));
 }
 
+// URNs are stored uppercase in MongoDB, but sheet cells are typed by hand,
+// so compare trimmed + uppercased - otherwise "e25cs001 " in the sheet
+// would miss and a caller would append a duplicate row.
+function normalizeUrn(value) {
+  return String(value ?? "").trim().toUpperCase();
+}
+
 function findRowByUrn(rows, urn, urnColumnIndex) {
-  return rows.find(({ row }) => row[urnColumnIndex] === urn) || null;
+  const target = normalizeUrn(urn);
+  if (!target) {
+    return null;
+  }
+  return rows.find(({ row }) => normalizeUrn(row[urnColumnIndex]) === target) || null;
 }
 
 module.exports = { readAllRows, findRowByUrn };

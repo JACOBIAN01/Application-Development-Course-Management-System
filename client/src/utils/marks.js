@@ -14,10 +14,7 @@ export const TEAM_PROJECT_MARK_ROWS = [
   { key: "mobileProject", label: "Mobile Application", max: 5 },
 ];
 
-export const VIVA_MARK_ROWS = [
-  { key: "viva1", label: "Viva 1", max: 10 },
-  { key: "viva2", label: "Viva 2", max: 10 },
-];
+export const VIVA_MARK_ROWS = [{ key: "viva", label: "Viva", max: 10 }];
 
 export function formatMark(mark) {
   return mark === null || mark === undefined ? "Not Evaluated" : mark;
