@@ -480,6 +480,14 @@ Avoid:
 * Excessive page transitions
 * Decorative animation without functional value
 
+**Exception: viva screens and staff (admin) pages use Framer Motion** (approved 2026-10-31). Rules for it:
+
+* Only staff pages (wrapped in `components/AdminShell.jsx`) and the student "Your Viva" panel use it. All are lazy-loaded, so Framer Motion never enters the main bundle students download. Student-facing pages other than "Your Viva" keep the CSS-only style.
+* Staff pages share `components/adminUi.jsx` (class presets, `AdminStat`, `Skeleton`, `EmptyPanel`) and `AdminShell` (header, sliding section nav, page title).
+* Always-visible pieces (navbar viva badge, Join button, info tip) stay CSS-only for the same reason.
+* Go through `components/VivaMotion.jsx`: `VivaMotionProvider` (LazyMotion with on-demand features, `reducedMotion="user"`), the shared easing/spring presets, `Segmented`, `MotionModal`, `SwapPresence`. Use `m.*`, not `motion.*`.
+* Motion stays short and settled (about 150–320 ms, no bounce), and is used for state changes such as selection, swapping content, dialogs and expanding sections. Never for decoration.
+
 ---
 
 ## 23. Performance
