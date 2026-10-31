@@ -3,6 +3,7 @@ const googleAuthService = require("../services/googleAuthService");
 const campusService = require("../services/campusService");
 const marksPortalService = require("../services/marksPortalService");
 const vivaService = require("../services/vivaService");
+const vivaSlotService = require("../services/vivaSlotService");
 const teamRosterService = require("../services/teamRosterService");
 const User = require("../models/User");
 const AppError = require("../utils/AppError");
@@ -39,6 +40,8 @@ function toPublicUser(user) {
     urn: user.urn || null,
     role: user.role,
     campus: user.campus?.name || null,
+    // Staff only: their own viva Meet room (see vivaSlotService).
+    ...(user.role !== ROLES.STUDENT && { vivaMeetLink: user.vivaMeetLink || null }),
   };
 }
 
@@ -144,6 +147,7 @@ async function updateEmail(req, res, next) {
     if (req.user.role === ROLES.STUDENT && req.user.urn) {
       const newCampusName = req.user.campus?.name || null;
       if (campusChanged) {
+        await vivaSlotService.cancelForCampusChange(req.user._id);
         await marksPortalService.moveRosterRow({
           urn: req.user.urn,
           name: req.user.name,
@@ -187,6 +191,12 @@ async function updateUrn(req, res, next) {
       throw new AppError("A URN Number is required.", 400);
     }
     const normalized = urn.trim();
+
+    // Viva marks are keyed by URN in the sheet, so changing it mid-viva
+    // would detach the student from their mark.
+    if (req.user.urn && normalized.toUpperCase() !== req.user.urn && (await vivaSlotService.isEligible(req.user._id))) {
+      throw new AppError("Your URN can't be changed while you're on the viva list. Please contact an administrator.", 409);
+    }
 
     const existing = await User.findOne({
       urn: { $regex: new RegExp(`^${escapeRegExp(normalized)}$`, "i") },

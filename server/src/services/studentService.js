@@ -10,6 +10,7 @@ const marksPortalService = require("./marksPortalService");
 const vivaService = require("./vivaService");
 const campusService = require("./campusService");
 const teamService = require("./teamService");
+const vivaSlotService = require("./vivaSlotService");
 
 // Admin-only cleanup (Phase 25): hard-deletes a student account and
 // everything under it. No soft-delete/undo - deliberately, since the
@@ -42,6 +43,8 @@ async function removeStudent(studentId) {
 
   await Commit.deleteMany({ project: { $in: projectIds } });
   await Project.deleteMany({ student: studentId });
+  // Frees their viva seat so it doesn't stay blocked by a deleted account.
+  await vivaSlotService.removeAllForStudent(studentId);
   await User.deleteOne({ _id: studentId });
 
   console.log(`Admin removed student ${studentId} (${student.email}): deleted ${projectIds.length} project(s).`);

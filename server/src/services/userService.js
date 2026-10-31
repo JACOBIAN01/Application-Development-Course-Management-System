@@ -2,6 +2,7 @@ const User = require("../models/User");
 const AppError = require("../utils/AppError");
 const { ROLES } = require("../constants");
 const { generateRandomPassword, hashPassword } = require("../utils/password");
+const vivaSlotService = require("./vivaSlotService");
 
 const RESETTABLE_ROLES = [ROLES.ADMIN, ROLES.TEACHER];
 
@@ -48,6 +49,8 @@ async function removeTeacher(actingAdmin, targetUserId) {
     throw new AppError("Instructor not found.", 404);
   }
 
+  // Refuses while students are booked with them; drops their empty slots.
+  await vivaSlotService.prepareInstructorRemoval(targetUser._id);
   await User.deleteOne({ _id: targetUserId });
 
   console.log(`Admin ${actingAdmin._id} removed instructor ${targetUserId} (${targetUser.email}).`);
