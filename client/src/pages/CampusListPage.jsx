@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { listCampuses, createCampus, updateCampus, activateCampus, deactivateCampus } from "../api/campuses";
-import AppHeader from "../components/AppHeader";
+import { m } from "framer-motion";
+import AdminShell from "../components/AdminShell";
+import { EmptyPanel, Skeleton, ui } from "../components/adminUi";
+import { listItem, listStagger } from "../components/VivaMotion";
+import { IconBuilding, IconPencil, IconPlus } from "../components/VivaIcons";
 import CampusModal from "../components/CampusModal";
 
 function CampusListPage() {
-  const navigate = useNavigate();
   const [campuses, setCampuses] = useState(null);
   const [error, setError] = useState(null);
   const [editingCampus, setEditingCampus] = useState(null);
@@ -43,93 +45,64 @@ function CampusListPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-subtle">
-      <AppHeader
-        back={
-          <button onClick={() => navigate(-1)} className="text-sm font-medium text-accent hover:underline">
-            ← Back
-          </button>
-        }
-      />
+    <AdminShell
+      title="Campuses"
+      subtitle="Students are auto-assigned to a campus by their email domain at registration. A problem statement can be selected once per campus."
+      width="lg"
+      actions={
+        <m.button type="button" whileTap={{ scale: 0.97 }} onClick={() => setShowAddModal(true)} className={ui.primaryBtn}>
+          <IconPlus className="h-4 w-4" />
+          Add Campus
+        </m.button>
+      }
+    >
+      {error && <p className={`${ui.error} mb-4`}>{error}</p>}
+      {!error && !campuses && <Skeleton className="h-56" label="Loading campuses" />}
+      {campuses && campuses.length === 0 && <EmptyPanel icon={<IconBuilding className="h-5 w-5" />} title="No campuses yet" hint="Add a campus to start assigning students by email domain." />}
 
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-lg font-semibold text-ink">Campuses</h1>
-            <p className="mt-1 text-sm text-ink-muted">
-              Students are auto-assigned to a campus by their email domain at registration. A problem
-              statement can be selected once per campus.
-            </p>
-          </div>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90"
-          >
-            + Add Campus
-          </button>
-        </div>
-
-        {error && <p className="mt-6 text-sm text-danger">{error}</p>}
-        {!error && !campuses && <p className="mt-6 text-sm text-ink-muted">Loading campuses...</p>}
-        {campuses && campuses.length === 0 && <p className="mt-6 text-sm text-ink-muted">No campuses yet.</p>}
-
-        {campuses && campuses.length > 0 && (
-          <div className="mt-6 overflow-x-auto rounded-md border border-surface-border bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Name</th>
-                  <th className="px-4 py-3 font-medium">Email Domain</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {campuses.map((campus) => (
-                  <tr key={campus.id} className="border-b border-surface-border last:border-0">
-                    <td className="px-4 py-3 text-ink">{campus.name}</td>
-                    <td className="px-4 py-3 text-ink-muted">@{campus.emailDomain}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide ${
-                          campus.isActive
-                            ? "border-success/20 bg-success/10 text-success"
-                            : "border-surface-border bg-surface-subtle text-ink-muted"
-                        }`}
-                      >
-                        {campus.isActive ? "Active" : "Inactive"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-4">
-                        <button
-                          onClick={() => setEditingCampus(campus)}
-                          className="text-xs font-medium text-accent hover:underline"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleToggleActive(campus)}
-                          disabled={togglingId === campus.id}
-                          className="text-xs font-medium text-ink-muted hover:underline disabled:opacity-60"
-                        >
-                          {togglingId === campus.id ? "Working..." : campus.isActive ? "Deactivate" : "Activate"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </main>
+      {campuses && campuses.length > 0 && (
+        <m.ul variants={listStagger} initial="initial" animate="animate" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {campuses.map((campus, index) => (
+            <m.li key={campus.id} custom={index} variants={listItem} layout className={`${ui.card} flex flex-col p-5`}>
+              <div className="flex items-start justify-between gap-3">
+                <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${campus.isActive ? "bg-accent/10 text-accent" : "bg-surface-light text-ink-muted"}`}>
+                  <IconBuilding className="h-5 w-5" />
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                    campus.isActive ? "bg-success/10 text-success" : "bg-surface-light text-ink-muted"
+                  }`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${campus.isActive ? "bg-success" : "bg-ink-muted/50"}`} aria-hidden="true" />
+                  {campus.isActive ? "Active" : "Inactive"}
+                </span>
+              </div>
+              <p className="mt-4 text-lg font-semibold tracking-tight text-ink">{campus.name}</p>
+              <p className="font-mono text-[13px] text-ink-muted">@{campus.emailDomain}</p>
+              <div className="mt-4 flex gap-1 border-t border-surface-border/60 pt-3">
+                <button type="button" onClick={() => setEditingCampus(campus)} className={ui.linkAction}>
+                  <IconPencil className="h-3.5 w-3.5" />
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleActive(campus)}
+                  disabled={togglingId === campus.id}
+                  className={campus.isActive ? ui.dangerAction : ui.linkAction}
+                >
+                  {togglingId === campus.id ? "Working…" : campus.isActive ? "Deactivate" : "Activate"}
+                </button>
+              </div>
+            </m.li>
+          ))}
+        </m.ul>
+      )}
 
       {showAddModal && <CampusModal onClose={() => setShowAddModal(false)} onSave={handleSave} />}
       {editingCampus && (
         <CampusModal campus={editingCampus} onClose={() => setEditingCampus(null)} onSave={handleSave} />
       )}
-    </div>
+    </AdminShell>
   );
 }
 

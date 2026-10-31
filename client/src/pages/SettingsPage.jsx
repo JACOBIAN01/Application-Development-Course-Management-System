@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   getSettings,
   updateSyncFrequency,
@@ -17,7 +17,8 @@ import {
   syncCapstoneMarks,
 } from "../api/settings";
 import { useAuth } from "../context/AuthContext";
-import AppHeader from "../components/AppHeader";
+import AdminShell from "../components/AdminShell";
+import { Segmented, SwapPresence } from "../components/VivaMotion";
 import DotsLoader from "../components/DotsLoader";
 import { ROLES } from "../constants/roles";
 
@@ -121,18 +122,18 @@ function CapstoneRubricEditor({ subject, deStack, title, description, canEdit })
   const fieldId = `${subject}-${deStack || "flat"}`;
 
   return (
-    <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-      <h2 className="text-sm font-semibold text-ink">{title}</h2>
+    <section className="mt-6 rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+      <h2 className="text-[15px] font-semibold tracking-tight text-ink">{title}</h2>
       {description && <p className="mt-1 text-xs text-ink-muted">{description}</p>}
 
-      {loadError && <p className="mt-3 text-sm text-danger">Unable to load the rubric. Please try again.</p>}
+      {loadError && <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">Unable to load the rubric. Please try again.</p>}
       {!loadError && !rubric && <p className="mt-3 text-sm text-ink-muted">Loading rubric...</p>}
       {rubric && rubric.length === 0 && (
         <p className="mt-3 text-sm text-ink-muted">No rubric components configured yet.</p>
       )}
 
       {rubric && rubric.length > 0 && (
-        <ul className="mt-3 divide-y divide-surface-border rounded border border-surface-border">
+        <ul className="mt-3 divide-y divide-surface-border/60 overflow-hidden rounded-xl border border-surface-border/70">
           {rubric.map((component) => (
             <li key={component.key} className="flex items-center justify-between gap-3 p-3 text-sm">
               <span className="text-ink">
@@ -155,7 +156,7 @@ function CapstoneRubricEditor({ subject, deStack, title, description, canEdit })
         </ul>
       )}
 
-      {actionError && <p className="mt-3 text-sm text-danger">{actionError}</p>}
+      {actionError && <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">{actionError}</p>}
 
       {canEdit && (
         <form onSubmit={handleAdd} className="mt-4 flex flex-wrap items-end gap-3">
@@ -169,7 +170,7 @@ function CapstoneRubricEditor({ subject, deStack, title, description, canEdit })
               required
               value={newLabel}
               onChange={(event) => setNewLabel(event.target.value)}
-              className="mt-1 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none"
+              className="mt-1 rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10"
             />
           </div>
           <div>
@@ -181,13 +182,13 @@ function CapstoneRubricEditor({ subject, deStack, title, description, canEdit })
               type="number"
               value={newMaxMarks}
               onChange={(event) => setNewMaxMarks(event.target.value)}
-              className="mt-1 w-24 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none"
+              className="mt-1 w-24 rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10"
             />
           </div>
           <button
             type="submit"
             disabled={adding || !newLabel.trim()}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
           >
             {adding ? "Adding..." : "Add Component"}
           </button>
@@ -208,7 +209,6 @@ function formatLastSweep(lastSweep) {
 }
 
 function SettingsPage() {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [availableFrequencies, setAvailableFrequencies] = useState(null);
@@ -473,39 +473,19 @@ function SettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-subtle">
-      <AppHeader
-        back={
-          <button onClick={() => navigate(-1)} className="text-sm font-medium text-accent hover:underline">
-            ← Back
-          </button>
-        }
-      />
-
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <h1 className="text-lg font-semibold text-ink">Config</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Platform-wide configuration: commit synchronization, project submission deadlines, and
-          Major Project mode.
-        </p>
-
-        <div className="mt-6 flex flex-wrap gap-1 rounded border border-surface-border p-0.5 text-xs">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 rounded px-3 py-1.5 font-medium transition-colors ${
-                activeTab === tab.id ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+    <AdminShell
+      width="lg"
+      title="Config"
+      subtitle="Platform-wide configuration: commit synchronization, project submission deadlines, and Major Project mode."
+    >
+        <div className="overflow-x-auto">
+          <Segmented options={TABS.map((tab) => ({ value: tab.id, label: tab.label }))} value={activeTab} onChange={setActiveTab} ariaLabel="Config sections" size="sm" />
         </div>
 
+        <SwapPresence swapKey={activeTab}>
         {activeTab === "sync" && (
-          <section className="mt-6 max-w-xl rounded-md border border-surface-border bg-white p-5">
-            <h2 className="text-sm font-semibold text-ink">Commit Synchronization</h2>
+          <section className="mt-6 max-w-xl rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+            <h2 className="text-[15px] font-semibold tracking-tight text-ink">Commit Synchronization</h2>
             {loadError && (
               <p className="mt-2 text-sm text-danger">Unable to load settings. Please try again.</p>
             )}
@@ -515,8 +495,8 @@ function SettingsPage() {
 
             {availableFrequencies && (
               <>
-                <div className="mt-3 rounded border border-surface-border bg-surface-subtle p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                <div className="mt-3 rounded-xl bg-surface-subtle p-3">
+                  <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
                     Current Status
                   </p>
                   <p className="mt-1 text-sm text-ink">
@@ -534,7 +514,7 @@ function SettingsPage() {
                       id="syncFrequency"
                       value={selected}
                       onChange={(event) => setSelected(event.target.value)}
-                      className="mt-2 block w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                      className="mt-2 block w-full rounded-lg border border-surface-border bg-white px-3 py-2 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10"
                     >
                       {availableFrequencies.map((frequency) => (
                         <option key={frequency} value={frequency}>
@@ -549,15 +529,15 @@ function SettingsPage() {
                       by changing this setting.
                     </p>
 
-                    {saveError && <p className="mt-3 text-sm text-danger">{saveError}</p>}
+                    {saveError && <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">{saveError}</p>}
                     {saveSuccess && (
-                      <p className="mt-3 text-sm text-success">Sync frequency updated successfully.</p>
+                      <p className="mt-3 rounded-xl bg-success/[0.07] px-3 py-2 text-sm text-success">Sync frequency updated successfully.</p>
                     )}
 
                     <button
                       type="submit"
                       disabled={saving}
-                      className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                      className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {saving ? "Saving..." : "Save"}
                     </button>
@@ -571,14 +551,14 @@ function SettingsPage() {
                     schedule above. Does not change the automatic frequency.
                   </p>
 
-                  {syncError && <p className="mt-3 text-sm text-danger">{syncError}</p>}
+                  {syncError && <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">{syncError}</p>}
                   {syncNotice && <p className="mt-3 text-sm text-ink-muted">{syncNotice}</p>}
 
                   <button
                     type="button"
                     onClick={handleSyncNow}
                     disabled={syncing}
-                    className="mt-3 rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+                    className="mt-3 rounded-lg px-4 py-2 text-sm font-medium text-ink ring-1 ring-inset ring-surface-border transition-colors hover:bg-surface-subtle hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {syncing ? "Syncing..." : "Sync Now"}
                   </button>
@@ -595,15 +575,15 @@ function SettingsPage() {
         )}
 
         {activeTab === "deadlines" && (
-          <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-            <h2 className="text-sm font-semibold text-ink">Per-Campus Deadlines</h2>
+          <section className="mt-6 rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+            <h2 className="text-[15px] font-semibold tracking-tight text-ink">Per-Campus Deadlines</h2>
             <p className="mt-1 text-xs text-ink-muted">
               Submission deadlines are set per campus. Leave a cell blank for that project type to
               show no deadline for that campus.
             </p>
 
             {campusLoadError && (
-              <p className="mt-3 text-sm text-danger">Unable to load campus deadlines. Please try again.</p>
+              <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">Unable to load campus deadlines. Please try again.</p>
             )}
             {!campusLoadError && !campusRows && (
               <p className="mt-3 text-sm text-ink-muted">Loading campus deadlines...</p>
@@ -617,7 +597,7 @@ function SettingsPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[720px] border-collapse text-sm">
                     <thead>
-                      <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                      <tr className="border-b border-surface-border/70 text-left text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                         <th className="py-2 pr-3">Campus</th>
                         {PROJECT_TYPES.map((type) => (
                           <th key={type} className="py-2 px-3 font-semibold">
@@ -628,11 +608,11 @@ function SettingsPage() {
                     </thead>
                     <tbody>
                       {campusRows.map((row) => (
-                        <tr key={row.campusId} className="border-b border-surface-border last:border-0">
+                        <tr key={row.campusId} className="border-b border-surface-border/60 transition-colors last:border-0 hover:bg-surface-subtle/60">
                           <td className="py-2 pr-3 align-top">
                             <span className="font-medium text-ink">{row.campusName}</span>
                             {!row.isActive && (
-                              <span className="ml-2 inline-flex items-center rounded border border-surface-border bg-surface-light px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted">
+                              <span className="ml-2 inline-flex items-center rounded-full bg-surface-light px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
                                 Inactive
                               </span>
                             )}
@@ -650,7 +630,7 @@ function SettingsPage() {
                                     event.target.value ? new Date(event.target.value).toISOString() : null
                                   )
                                 }
-                                className="w-full rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                                className="w-full rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10 disabled:bg-surface-subtle disabled:text-ink-muted"
                               />
                             </td>
                           ))}
@@ -660,16 +640,16 @@ function SettingsPage() {
                   </table>
                 </div>
 
-                {campusSaveError && <p className="mt-3 text-sm text-danger">{campusSaveError}</p>}
+                {campusSaveError && <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">{campusSaveError}</p>}
                 {campusSaveSuccess && (
-                  <p className="mt-3 text-sm text-success">Campus deadlines updated successfully.</p>
+                  <p className="mt-3 rounded-xl bg-success/[0.07] px-3 py-2 text-sm text-success">Campus deadlines updated successfully.</p>
                 )}
 
                 {canEditDeadlines && (
                   <button
                     type="submit"
                     disabled={savingCampusDeadlines}
-                    className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                    className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {savingCampusDeadlines ? "Saving..." : "Save All"}
                   </button>
@@ -681,8 +661,8 @@ function SettingsPage() {
 
         {activeTab === "major-project" && (
           <>
-            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-              <h2 className="text-sm font-semibold text-ink">Major Project Mode</h2>
+            <section className="mt-6 rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+              <h2 className="text-[15px] font-semibold tracking-tight text-ink">Major Project Mode</h2>
               <p className="mt-1 text-xs text-ink-muted">
                 Whether Major Project is submitted individually or as a staff-formed team, per
                 campus. Leave Mode blank to use the Individual default. Team Size is the actual
@@ -693,7 +673,7 @@ function SettingsPage() {
               </p>
 
               {teamConfigLoadError && (
-                <p className="mt-3 text-sm text-danger">
+                <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">
                   Unable to load Major Project configuration. Please try again.
                 </p>
               )}
@@ -709,7 +689,7 @@ function SettingsPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[640px] border-collapse text-sm">
                       <thead>
-                        <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                        <tr className="border-b border-surface-border/70 text-left text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                           <th className="py-2 pr-3">Campus</th>
                           <th className="py-2 px-3 font-semibold">Mode</th>
                           <th className="py-2 px-3 font-semibold">Team Size</th>
@@ -719,11 +699,11 @@ function SettingsPage() {
                       </thead>
                       <tbody>
                         {teamConfigRows.map((row) => (
-                          <tr key={row.campusId} className="border-b border-surface-border last:border-0">
+                          <tr key={row.campusId} className="border-b border-surface-border/60 transition-colors last:border-0 hover:bg-surface-subtle/60">
                             <td className="py-2 pr-3 align-top">
                               <span className="font-medium text-ink">{row.campusName}</span>
                               {!row.isActive && (
-                                <span className="ml-2 inline-flex items-center rounded border border-surface-border bg-surface-light px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted">
+                                <span className="ml-2 inline-flex items-center rounded-full bg-surface-light px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
                                   Inactive
                                 </span>
                               )}
@@ -735,7 +715,7 @@ function SettingsPage() {
                                 onChange={(event) =>
                                   updateTeamConfigRowField(row.campusId, "mode", event.target.value || null)
                                 }
-                                className="w-full rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                                className="w-full rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10 disabled:bg-surface-subtle disabled:text-ink-muted"
                               >
                                 <option value="">Default (Individual)</option>
                                 <option value="individual">Individual</option>
@@ -757,7 +737,7 @@ function SettingsPage() {
                                   )
                                 }
                                 placeholder="3"
-                                className="w-20 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                                className="w-20 rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10 disabled:bg-surface-subtle disabled:text-ink-muted"
                               />
                             </td>
                             <td className="py-2 px-3 align-top">
@@ -774,7 +754,7 @@ function SettingsPage() {
                                     event.target.value ? Number(event.target.value) : null
                                   )
                                 }
-                                className="w-20 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                                className="w-20 rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10 disabled:bg-surface-subtle disabled:text-ink-muted"
                               />
                             </td>
                             <td className="py-2 px-3 align-top">
@@ -791,7 +771,7 @@ function SettingsPage() {
                                     event.target.value ? Number(event.target.value) : null
                                   )
                                 }
-                                className="w-20 rounded-md border border-surface-border px-2 py-1.5 text-sm text-ink focus:border-accent focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted"
+                                className="w-20 rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10 disabled:bg-surface-subtle disabled:text-ink-muted"
                               />
                             </td>
                           </tr>
@@ -800,16 +780,16 @@ function SettingsPage() {
                     </table>
                   </div>
 
-                  {teamConfigSaveError && <p className="mt-3 text-sm text-danger">{teamConfigSaveError}</p>}
+                  {teamConfigSaveError && <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">{teamConfigSaveError}</p>}
                   {teamConfigSaveSuccess && (
-                    <p className="mt-3 text-sm text-success">Major Project configuration updated successfully.</p>
+                    <p className="mt-3 rounded-xl bg-success/[0.07] px-3 py-2 text-sm text-success">Major Project configuration updated successfully.</p>
                   )}
 
                   {canEditDeadlines && (
                     <button
                       type="submit"
                       disabled={savingTeamConfig}
-                      className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                      className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {savingTeamConfig ? "Saving..." : "Save All"}
                     </button>
@@ -818,8 +798,8 @@ function SettingsPage() {
               )}
             </section>
 
-            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-              <h2 className="text-sm font-semibold text-ink">Sync Teams from Sheet</h2>
+            <section className="mt-6 rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+              <h2 className="text-[15px] font-semibold tracking-tight text-ink">Sync Teams from Sheet</h2>
               <p className="mt-1 text-xs text-ink-muted">
                 Team membership, GitHub-account corrections, and marks are pulled from the Group
                 Project MasterSheet on demand - run this after updating the sheet. Manual only, no
@@ -833,7 +813,7 @@ function SettingsPage() {
               </p>
 
               {lastTeamSync?.errors?.length > 0 && (
-                <div className="mt-2 max-h-80 overflow-y-auto rounded border border-danger/30 bg-danger/5">
+                <div className="mt-2 max-h-80 overflow-y-auto rounded-xl bg-danger/5">
                   <table className="w-full table-fixed text-left text-xs">
                     <thead className="sticky top-0 border-b border-danger/30 bg-surface-subtle uppercase tracking-wide text-danger">
                       <tr>
@@ -858,7 +838,7 @@ function SettingsPage() {
                 </div>
               )}
 
-              {teamSyncError && <p className="mt-3 text-sm text-danger">{teamSyncError}</p>}
+              {teamSyncError && <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">{teamSyncError}</p>}
 
               {canEditDeadlines && (
                 <button
@@ -866,17 +846,17 @@ function SettingsPage() {
                   onClick={handleSyncTeams}
                   disabled={syncingTeams}
                   aria-label={syncingTeams ? "Syncing teams" : undefined}
-                  className="mt-3 rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-3 rounded-lg px-4 py-2 text-sm font-medium text-ink ring-1 ring-inset ring-surface-border transition-colors hover:bg-surface-subtle hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {syncingTeams ? <DotsLoader /> : "Sync Teams"}
                 </button>
               )}
             </section>
 
-            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
+            <section className="mt-6 rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-semibold text-ink">Pending Groups</h2>
+                  <h2 className="text-[15px] font-semibold tracking-tight text-ink">Pending Groups</h2>
                   <p className="mt-1 text-xs text-ink-muted">
                     Groups listed in the sheet that don't have a team yet, and which members are
                     still unregistered.
@@ -888,13 +868,13 @@ function SettingsPage() {
                     setPendingGroupsLoadError(null);
                     loadPendingGroups();
                   }}
-                  className="shrink-0 rounded-md border border-surface-border px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+                  className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-ink ring-1 ring-inset ring-surface-border transition-colors hover:bg-surface-subtle hover:text-accent"
                 >
                   Refresh
                 </button>
               </div>
 
-              {pendingGroupsLoadError && <p className="mt-3 text-sm text-danger">{pendingGroupsLoadError}</p>}
+              {pendingGroupsLoadError && <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">{pendingGroupsLoadError}</p>}
               {!pendingGroupsLoadError && !pendingGroups && (
                 <DotsLoader label="Loading pending groups..." className="mt-3" />
               )}
@@ -906,7 +886,7 @@ function SettingsPage() {
                 <div className="mt-3 max-h-96 overflow-y-auto pr-1">
                   <ul className="space-y-3">
                     {pendingGroups.map((group) => (
-                      <li key={group.groupName} className="rounded border border-surface-border p-3">
+                      <li key={group.groupName} className="rounded-xl border border-surface-border/70 p-3">
                         <p className="text-sm font-medium text-ink">{group.groupName}</p>
                         <ul className="mt-1 space-y-1">
                           {group.members.map((member) => (
@@ -933,8 +913,8 @@ function SettingsPage() {
 
         {activeTab === "capstone-rubrics" && (
           <>
-            <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-              <h2 className="text-sm font-semibold text-ink">Sync Capstone Marks from Sheet</h2>
+            <section className="mt-6 rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+              <h2 className="text-[15px] font-semibold tracking-tight text-ink">Sync Capstone Marks from Sheet</h2>
               <p className="mt-1 text-xs text-ink-muted">
                 Pulls whatever a teacher typed directly into the ASD/ISD/DE sheet tabs back into
                 the app - non-blank cells only overwrite, a blank cell never erases an
@@ -948,7 +928,7 @@ function SettingsPage() {
                 </p>
               )}
               {capstoneSyncSummary?.errors?.length > 0 && (
-                <ul className="mt-2 space-y-1 rounded border border-danger/30 bg-danger/5 p-3 text-xs text-danger">
+                <ul className="mt-2 space-y-1 rounded-xl bg-danger/5 p-3 text-xs text-danger">
                   {capstoneSyncSummary.errors.map((rowError, index) => (
                     <li key={`${rowError.tab}-${rowError.urn}-${index}`}>
                       {rowError.tab} ({rowError.urn}): {rowError.message}
@@ -957,14 +937,14 @@ function SettingsPage() {
                 </ul>
               )}
 
-              {capstoneSyncError && <p className="mt-3 text-sm text-danger">{capstoneSyncError}</p>}
+              {capstoneSyncError && <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">{capstoneSyncError}</p>}
 
               {canEditDeadlines && (
                 <button
                   type="button"
                   onClick={handleSyncCapstoneMarks}
                   disabled={syncingCapstoneMarks}
-                  className="mt-3 rounded-md border border-surface-border px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-3 rounded-lg px-4 py-2 text-sm font-medium text-ink ring-1 ring-inset ring-surface-border transition-colors hover:bg-surface-subtle hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {syncingCapstoneMarks ? "Syncing..." : "Sync Capstone Marks"}
                 </button>
@@ -1008,14 +988,14 @@ function SettingsPage() {
         )}
 
         {activeTab === "sheets" && (
-          <section className="mt-6 rounded-md border border-surface-border bg-white p-5">
-            <h2 className="text-sm font-semibold text-ink">Google Sheets</h2>
+          <section className="mt-6 rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+            <h2 className="text-[15px] font-semibold tracking-tight text-ink">Google Sheets</h2>
             <p className="mt-1 text-xs text-ink-muted">
               Every Google Sheet the app currently integrates with, in one place.
             </p>
 
             {sheetsLoadError && (
-              <p className="mt-3 text-sm text-danger">Unable to load the sheets directory. Please try again.</p>
+              <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">Unable to load the sheets directory. Please try again.</p>
             )}
             {!sheetsLoadError && !sheetsDirectory && (
               <p className="mt-3 text-sm text-ink-muted">Loading sheets...</p>
@@ -1027,14 +1007,14 @@ function SettingsPage() {
             {sheetsDirectory && sheetsDirectory.length > 0 && (
               <table className="mt-3 w-full border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  <tr className="border-b border-surface-border/70 text-left text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                     <th className="py-2 pr-3">Name</th>
                     <th className="py-2 pl-3">Link</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sheetsDirectory.map((sheet) => (
-                    <tr key={sheet.name} className="border-b border-surface-border last:border-0">
+                    <tr key={sheet.name} className="border-b border-surface-border/60 transition-colors last:border-0 hover:bg-surface-subtle/60">
                       <td className="py-2 pr-3 align-top text-ink">{sheet.name}</td>
                       <td className="py-2 pl-3 align-top">
                         <a
@@ -1053,8 +1033,8 @@ function SettingsPage() {
             )}
           </section>
         )}
-      </main>
-    </div>
+        </SwapPresence>
+    </AdminShell>
   );
 }
 

@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { listUsers, resetUserPassword, removeUser } from "../api/users";
-import AppHeader from "../components/AppHeader";
+import { m } from "framer-motion";
+import AdminShell from "../components/AdminShell";
+import VivaAvatar from "../components/VivaAvatar";
+import { AdminStat, EmptyPanel, Skeleton, ui } from "../components/adminUi";
+import { Segmented, listItem, listStagger } from "../components/VivaMotion";
+import { IconSearch, IconShield } from "../components/VivaIcons";
 import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
 import PasswordResetFlow from "../components/PasswordResetFlow";
 import TypedConfirmModal from "../components/TypedConfirmModal";
-import StatCard from "../components/StatCard";
 import { ROLES } from "../constants/roles";
 
 function UserListPage() {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const [users, setUsers] = useState(null);
   const [error, setError] = useState(null);
@@ -48,32 +50,31 @@ function UserListPage() {
       })
     : null;
 
+  const roleOptions = [
+    { value: "all", label: "All" },
+    { value: ROLES.STUDENT, label: "Students" },
+    { value: ROLES.TEACHER, label: "Instructors" },
+    { value: ROLES.ADMIN, label: "Admins" },
+  ];
+
   return (
-    <div className="min-h-screen bg-surface-subtle">
-      <AppHeader
-        back={
-          <button onClick={() => navigate(-1)} className="text-sm font-medium text-accent hover:underline">
-            ← Back
-          </button>
-        }
-      />
+    <AdminShell title="All Users" subtitle="Every account on the platform, across all roles: students, instructors and admins." width="lg">
+      {error && <p className={ui.error}>Unable to load users. Please try again.</p>}
+      {!error && !users && (
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-24" label="Loading users" />
+          <Skeleton className="h-80" />
+        </div>
+      )}
+      {users && users.length === 0 && <EmptyPanel icon={<IconShield className="h-5 w-5" />} title="No users yet" />}
 
-      <main className="mx-auto max-w-6xl px-6 py-8">
-        <h1 className="text-lg font-semibold text-ink">All Users</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Every account on the platform, across all roles — students, teachers, and admins.
-        </p>
-
-        {error && <p className="mt-6 text-sm text-danger">Unable to load users. Please try again.</p>}
-        {!error && !users && <p className="mt-6 text-sm text-ink-muted">Loading users...</p>}
-        {users && users.length === 0 && <p className="mt-6 text-sm text-ink-muted">No users yet.</p>}
-
-        {users && users.length > 0 && (
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatCard label="Total Users" value={users.length} />
-            <StatCard label="Students" value={users.filter((u) => u.role === ROLES.STUDENT).length} />
-            <StatCard label="Instructors" value={users.filter((u) => u.role === ROLES.TEACHER).length} />
-            <StatCard label="Admins" value={users.filter((u) => u.role === ROLES.ADMIN).length} />
+      {users && users.length > 0 && (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <AdminStat label="Total users" value={users.length} />
+            <AdminStat label="Students" value={users.filter((u) => u.role === ROLES.STUDENT).length} />
+            <AdminStat label="Instructors" value={users.filter((u) => u.role === ROLES.TEACHER).length} />
+            <AdminStat label="Admins" value={users.filter((u) => u.role === ROLES.ADMIN).length} />
             {Object.entries(
               users.reduce((counts, u) => {
                 if (u.campus) {
@@ -84,120 +85,96 @@ function UserListPage() {
             )
               .sort(([a], [b]) => a.localeCompare(b))
               .map(([campus, count]) => (
-                <StatCard key={campus} label={campus} value={count} />
+                <AdminStat key={campus} label={campus} value={count} tone="muted" />
               ))}
           </div>
-        )}
 
-        {users && users.length > 0 && (
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <div className="min-w-[240px] flex-1">
+            <div className="relative min-w-[240px] flex-1">
               <label htmlFor="user-search" className="sr-only">
                 Search users
               </label>
+              <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
               <input
                 id="user-search"
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search by name or email"
-                className="w-full rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                className={`${ui.input} py-2.5 pl-10 shadow-sm`}
               />
             </div>
-            <div>
-              <label htmlFor="role-filter" className="sr-only">
-                Filter by role
-              </label>
-              <select
-                id="role-filter"
-                value={roleFilter}
-                onChange={(event) => setRoleFilter(event.target.value)}
-                className="rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-              >
-                <option value="all">All Roles</option>
-                <option value={ROLES.STUDENT}>Students</option>
-                <option value={ROLES.TEACHER}>Instructors</option>
-                <option value={ROLES.ADMIN}>Admins</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="user-campus-filter" className="sr-only">
-                Filter by campus
-              </label>
-              <select
-                id="user-campus-filter"
-                value={campusFilter}
-                onChange={(event) => setCampusFilter(event.target.value)}
-                className="rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-              >
-                <option value="all">All Campuses</option>
-                {campusOptions.map((campus) => (
-                  <option key={campus} value={campus}>
-                    {campus}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Segmented options={roleOptions} value={roleFilter} onChange={setRoleFilter} ariaLabel="Filter by role" size="sm" />
+            <label htmlFor="user-campus-filter" className="sr-only">
+              Filter by campus
+            </label>
+            <select id="user-campus-filter" value={campusFilter} onChange={(event) => setCampusFilter(event.target.value)} className={`${ui.select} shadow-sm`}>
+              <option value="all">All campuses</option>
+              {campusOptions.map((campus) => (
+                <option key={campus} value={campus}>
+                  {campus}
+                </option>
+              ))}
+            </select>
           </div>
-        )}
 
-        {filteredUsers && filteredUsers.length === 0 && users.length > 0 && (
-          <p className="mt-6 text-sm text-ink-muted">No users match your search or filters.</p>
-        )}
-
-        {filteredUsers && filteredUsers.length > 0 && (
-          <div className="mt-6 max-h-[32rem] overflow-y-auto rounded-md border border-surface-border bg-white">
-            <table className="w-full table-fixed text-left text-sm">
-              <thead className="sticky top-0 border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
-                <tr>
-                  <th className="w-[22%] px-4 py-3 font-medium">Name</th>
-                  <th className="w-[28%] px-4 py-3 font-medium">Email</th>
-                  <th className="w-[12%] px-4 py-3 font-medium">Role</th>
-                  <th className="w-[13%] px-4 py-3 font-medium">URN</th>
-                  <th className="w-[25%] px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((u) => (
-                  <tr key={u.id} className="border-b border-surface-border last:border-0">
-                    <td className="break-words px-4 py-3 text-ink">
-                      <div className="flex items-center gap-2">
-                        {u.name}
-                        <CampusBadge campus={u.campus} />
-                      </div>
-                    </td>
-                    <td className="break-all px-4 py-3 text-ink-muted">{u.email}</td>
-                    <td className="px-4 py-3">
-                      <RoleBadge role={u.role} />
-                    </td>
-                    <td className="break-all px-4 py-3 text-ink-muted">{u.urn || "—"}</td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-                        {(u.role === ROLES.ADMIN || u.role === ROLES.TEACHER) && u.id !== user?.id && (
-                          <button
-                            onClick={() => setResettingUser(u)}
-                            className="text-xs font-medium text-accent hover:underline"
-                          >
-                            Reset Password
-                          </button>
-                        )}
-                        {u.role === ROLES.TEACHER && u.id !== user?.id && (
-                          <button
-                            onClick={() => setRemovingUser(u)}
-                            className="text-xs font-medium text-danger hover:underline"
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-4">
+            {filteredUsers.length === 0 ? (
+              <EmptyPanel icon={<IconSearch className="h-5 w-5" />} title="No users match your search or filters" />
+            ) : (
+              <div className={ui.tableWrap}>
+                <div className="max-h-[36rem] overflow-y-auto">
+                  <table className="w-full min-w-[760px] table-fixed text-left text-sm">
+                    <thead className={ui.thead}>
+                      <tr>
+                        <th className={`${ui.th} w-[28%]`}>Name</th>
+                        <th className={`${ui.th} w-[28%]`}>Email</th>
+                        <th className={`${ui.th} w-[12%]`}>Role</th>
+                        <th className={`${ui.th} w-[12%]`}>URN</th>
+                        <th className={`${ui.th} w-[20%]`}>
+                          <span className="sr-only">Actions</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <m.tbody key={`${roleFilter}-${campusFilter}`} variants={listStagger} initial="initial" animate="animate">
+                      {filteredUsers.map((u, index) => (
+                        <m.tr key={u.id} custom={index} variants={listItem} className={ui.tr}>
+                          <td className={ui.td}>
+                            <div className="flex min-w-0 items-center gap-3">
+                              <VivaAvatar name={u.name} size="sm" />
+                              <span className="truncate font-medium text-ink">{u.name}</span>
+                              <CampusBadge campus={u.campus} />
+                            </div>
+                          </td>
+                          <td className={`${ui.td} truncate text-ink-muted`}>{u.email}</td>
+                          <td className={ui.td}>
+                            <RoleBadge role={u.role} />
+                          </td>
+                          <td className={`${ui.td} tabular-nums text-ink-muted`}>{u.urn || "—"}</td>
+                          <td className={`${ui.td} text-right`}>
+                            <div className="flex flex-wrap items-center justify-end gap-1">
+                              {(u.role === ROLES.ADMIN || u.role === ROLES.TEACHER) && u.id !== user?.id && (
+                                <button onClick={() => setResettingUser(u)} className={ui.mutedAction}>
+                                  Reset password
+                                </button>
+                              )}
+                              {u.role === ROLES.TEACHER && u.id !== user?.id && (
+                                <button onClick={() => setRemovingUser(u)} className={ui.dangerAction}>
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </m.tr>
+                      ))}
+                    </m.tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </main>
+        </>
+      )}
 
       <PasswordResetFlow
         target={resettingUser}
@@ -215,7 +192,7 @@ function UserListPage() {
           onClose={() => setRemovingUser(null)}
         />
       )}
-    </div>
+    </AdminShell>
   );
 }
 

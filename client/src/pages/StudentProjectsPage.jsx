@@ -3,7 +3,12 @@ import { Link, useParams } from "react-router-dom";
 import { getStudentProjects, clearProjectRepository, resetProject } from "../api/students";
 import { getDeadlines } from "../api/settings";
 import { useAuth } from "../context/AuthContext";
-import AppHeader from "../components/AppHeader";
+import { m } from "framer-motion";
+import AdminShell from "../components/AdminShell";
+import VivaAvatar from "../components/VivaAvatar";
+import { Skeleton, ui } from "../components/adminUi";
+import { listItem, listStagger } from "../components/VivaMotion";
+import { IconArrowLeft } from "../components/VivaIcons";
 import ProjectCard from "../components/ProjectCard";
 import TypedConfirmModal from "../components/TypedConfirmModal";
 import CampusBadge from "../components/CampusBadge";
@@ -47,61 +52,55 @@ function StudentProjectsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-subtle">
-      <AppHeader
-        back={
-          <Link to="/" className="text-sm font-medium text-accent hover:underline">
-            ← Back to Students
-          </Link>
-        }
-      />
+    <AdminShell
+      width="lg"
+      back={
+        <Link to="/" className="mb-4 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium text-accent transition-colors hover:bg-accent/[0.07]">
+          <IconArrowLeft className="h-4 w-4" />
+          Students
+        </Link>
+      }
+      title={data ? (
+        <span className="flex flex-wrap items-center gap-3">
+          <VivaAvatar name={data.student.name} size="lg" />
+          {data.student.name}
+          <CampusBadge campus={data.student.campus} />
+        </span>
+      ) : "Student"}
+      subtitle={data ? `${data.student.email} · URN ${data.student.urn || "—"}` : undefined}
+    >
+      {error && <p className={ui.error}>Unable to load this student's projects. Please try again.</p>}
+      {!error && !data && (
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-48" label="Loading student projects" />
+          <Skeleton className="h-48" />
+        </div>
+      )}
 
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        {error && (
-          <p className="text-sm text-danger">Unable to load this student's projects. Please try again.</p>
-        )}
-        {!error && !data && <p className="text-sm text-ink-muted">Loading student projects...</p>}
-
-        {data && (
-          <>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-semibold text-ink">{data.student.name}</h1>
-              <CampusBadge campus={data.student.campus} />
-            </div>
-            <p className="mt-1 text-sm text-ink-muted">
-              {data.student.email} · URN {data.student.urn || "—"}
-            </p>
-
-            <div className="mt-6 flex flex-col gap-4">
-              {data.projects.map((project) => (
-                <ProjectCard
-                  key={project.id}
-                  project={project}
-                  deadline={deadlines[project.type]}
-                  adminActions={
-                    user?.role === ROLES.ADMIN && (
-                      <>
-                        <button
-                          onClick={() => setPendingAction({ type: "clear", project })}
-                          className="text-xs font-medium text-danger hover:underline"
-                        >
-                          Clear Repository
-                        </button>
-                        <button
-                          onClick={() => setPendingAction({ type: "reset", project })}
-                          className="text-xs font-medium text-danger hover:underline"
-                        >
-                          Reset Project
-                        </button>
-                      </>
-                    )
-                  }
-                />
-              ))}
-            </div>
-          </>
-        )}
-      </main>
+      {data && (
+        <m.div variants={listStagger} initial="initial" animate="animate" className="flex flex-col gap-5">
+          {data.projects.map((project, index) => (
+            <m.div key={project.id} custom={index} variants={listItem}>
+              <ProjectCard
+                project={project}
+                deadline={deadlines[project.type]}
+                adminActions={
+                  user?.role === ROLES.ADMIN && (
+                    <>
+                      <button onClick={() => setPendingAction({ type: "clear", project })} className={ui.dangerAction}>
+                        Clear Repository
+                      </button>
+                      <button onClick={() => setPendingAction({ type: "reset", project })} className={ui.dangerAction}>
+                        Reset Project
+                      </button>
+                    </>
+                  )
+                }
+              />
+            </m.div>
+          ))}
+        </m.div>
+      )}
 
       {pendingAction && (
         <TypedConfirmModal
@@ -117,7 +116,7 @@ function StudentProjectsPage() {
           onClose={() => setPendingAction(null)}
         />
       )}
-    </div>
+    </AdminShell>
   );
 }
 

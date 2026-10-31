@@ -1,7 +1,10 @@
+import { Suspense, lazy } from "react";
 import { useAuth } from "../context/AuthContext";
 import DashboardPage from "./DashboardPage";
-import StudentListPage from "./StudentListPage";
 import { ROLES } from "../constants/roles";
+
+// Staff home loads on demand so students never download it.
+const StudentListPage = lazy(() => import("./StudentListPage"));
 
 function HomePage() {
   const { user } = useAuth();
@@ -10,7 +13,11 @@ function HomePage() {
     return <DashboardPage />;
   }
 
-  return <StudentListPage />;
+  return (
+    <Suspense fallback={null}>
+      <StudentListPage />
+    </Suspense>
+  );
 }
 
 export default HomePage;

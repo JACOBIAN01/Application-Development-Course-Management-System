@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { getWeeklyAnalytics, getProjectHealth, getTeamAnalytics } from "../api/analytics";
 import { getMajorProjectPendingGroups } from "../api/settings";
 import { getTeam } from "../api/teams";
-import AppHeader from "../components/AppHeader";
+import AdminShell from "../components/AdminShell";
+import { Segmented, SwapPresence } from "../components/VivaMotion";
 import StatCard from "../components/StatCard";
 import CampusBadge from "../components/CampusBadge";
 import TeamCommitBreakdown from "../components/TeamCommitBreakdown";
@@ -177,7 +178,7 @@ function StudentCommitBars({ week, searchQuery }) {
           <span className="w-28 shrink-0 truncate text-ink-muted" title={student.name}>
             {student.name}
           </span>
-          <div className="h-3 flex-1 rounded bg-surface-subtle">
+          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface-subtle">
             <div
               className={`h-full rounded ${student.commitCount === 0 ? "bg-surface-border" : "bg-accent/70"}`}
               style={{
@@ -198,9 +199,9 @@ function WeekCard({ week }) {
   const topContributor = [...week.studentsCommitted].sort((a, b) => b.commitCount - a.commitCount)[0];
 
   return (
-    <div className="rounded-md border border-surface-border bg-white p-5">
+    <div className="rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-sm font-semibold text-ink">Week {week.weekNumber}</h3>
+        <h3 className="text-[15px] font-semibold tracking-tight text-ink">Week {week.weekNumber}</h3>
         <span className="text-xs text-ink-muted">
           {new Date(week.startDate).toLocaleDateString()} – {new Date(week.endDate).toLocaleDateString()}
         </span>
@@ -228,7 +229,7 @@ function WeekCard({ week }) {
       </dl>
 
       {topContributor && (
-        <div className="mt-4 rounded border border-accent/20 bg-accent/5 px-3 py-2 text-sm">
+        <div className="mt-4 rounded-xl bg-accent/[0.06] px-3 py-2 text-sm">
           <span className="text-ink-muted">Top Contributor: </span>
           <span className="font-medium text-ink">{topContributor.name}</span>{" "}
           <span className="text-ink-muted">
@@ -239,7 +240,7 @@ function WeekCard({ week }) {
 
       {week.comparedToPreviousWeek.length > 0 && (
         <div className="mt-4">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          <h4 className="text-xs font-medium uppercase tracking-wider text-ink-muted">
             Week-over-Week Activity
           </h4>
           <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto pr-1">
@@ -257,7 +258,7 @@ function WeekCard({ week }) {
       )}
 
       <div className="mt-4">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+        <h4 className="text-xs font-medium uppercase tracking-wider text-ink-muted">
           Commits per Student
         </h4>
         <label htmlFor={`week-${week.weekNumber}-student-search`} className="sr-only">
@@ -269,7 +270,7 @@ function WeekCard({ week }) {
           value={studentSearch}
           onChange={(event) => setStudentSearch(event.target.value)}
           placeholder="Search students"
-          className="mt-2 w-full rounded-md border border-surface-border px-2.5 py-1.5 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          className="mt-2 w-full rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-xs text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10"
         />
         <StudentCommitBars week={week} searchQuery={studentSearch} />
       </div>
@@ -284,7 +285,7 @@ function StatusDistributionBar({ statusCounts, total }) {
 
   return (
     <>
-      <div className="mt-3 flex h-4 overflow-hidden rounded bg-surface-subtle">
+      <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-surface-subtle">
         {PROJECT_STATUS_ORDER.map((status) => {
           const count = statusCounts[status] || 0;
           if (count === 0) {
@@ -357,8 +358,8 @@ function OverviewTab({ analytics, projectHealth, campus }) {
         <StatCard label="Problem Statements Claimed" value={bucket.problemStatementsClaimed} />
       </div>
 
-      <div className="rounded-md border border-surface-border bg-white p-5">
-        <h2 className="text-sm font-semibold text-ink">Project Status Distribution</h2>
+      <div className="rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+        <h2 className="text-[15px] font-semibold tracking-tight text-ink">Project Status Distribution</h2>
         <StatusDistributionBar statusCounts={bucket.statusCounts} total={bucket.totalProjects} />
       </div>
     </div>
@@ -383,27 +384,19 @@ function CommitActivityTab({ analytics, campus }) {
 
   return (
     <div className="mt-6">
-      <section className="rounded-md border border-surface-border bg-white p-5">
+      <section className="rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-ink">Commit Activity Trend</h2>
-          <div className="flex gap-1 rounded border border-surface-border p-0.5 text-xs">
-            <button
-              onClick={() => setChartView("bar")}
-              className={`rounded px-2 py-1 font-medium transition-colors ${
-                chartView === "bar" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              Bar
-            </button>
-            <button
-              onClick={() => setChartView("line")}
-              className={`rounded px-2 py-1 font-medium transition-colors ${
-                chartView === "line" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              Line
-            </button>
-          </div>
+          <h2 className="text-[15px] font-semibold tracking-tight text-ink">Commit Activity Trend</h2>
+          <Segmented
+            options={[
+              { value: "bar", label: "Bar" },
+              { value: "line", label: "Line" },
+            ]}
+            value={chartView}
+            onChange={setChartView}
+            ariaLabel="Chart type"
+            size="sm"
+          />
         </div>
         <div className="mt-4">
           {chartView === "bar" ? (
@@ -415,7 +408,7 @@ function CommitActivityTab({ analytics, campus }) {
       </section>
 
       <div className="mt-6 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-ink">Weekly Detail</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight text-ink">Weekly Detail</h2>
         <div>
           <label htmlFor="weekFilter" className="sr-only">
             Select week
@@ -424,7 +417,7 @@ function CommitActivityTab({ analytics, campus }) {
             id="weekFilter"
             value={weekFilter}
             onChange={(event) => setWeekFilter(event.target.value)}
-            className="rounded border border-surface-border px-2 py-1 text-xs text-ink focus:border-accent focus:outline-none"
+            className="rounded-lg border border-surface-border bg-white px-2 py-1 text-xs text-ink outline-none focus:border-accent focus:ring-4 focus:ring-accent/10"
           >
             {analytics.weeks.map((week) => (
               <option key={week.weekNumber} value={String(week.weekNumber)}>
@@ -449,8 +442,8 @@ function ProjectHealthTab({ projectHealth, campus }) {
 
   return (
     <div className="mt-6 space-y-6">
-      <section className="rounded-md border border-surface-border bg-white p-5">
-        <h2 className="text-sm font-semibold text-ink">Project Status Breakdown</h2>
+      <section className="rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+        <h2 className="text-[15px] font-semibold tracking-tight text-ink">Project Status Breakdown</h2>
         <StatusDistributionBar statusCounts={bucket.statusCounts} total={bucket.totalProjects} />
       </section>
 
@@ -475,8 +468,8 @@ function ProjectHealthTab({ projectHealth, campus }) {
         value={projectHealth.problemStatementBankSize ?? "Unavailable"}
       />
 
-      <section className="rounded-md border border-surface-border bg-white p-5">
-        <h2 className="text-sm font-semibold text-ink">Sync Errors</h2>
+      <section className="rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+        <h2 className="text-[15px] font-semibold tracking-tight text-ink">Sync Errors</h2>
         {scopedSyncErrors.length === 0 ? (
           <p className="mt-2 text-sm text-ink-muted">No projects are currently failing to sync.</p>
         ) : (
@@ -484,7 +477,7 @@ function ProjectHealthTab({ projectHealth, campus }) {
             {scopedSyncErrors.map((entry) => (
               <li
                 key={entry.projectId}
-                className="flex items-center justify-between gap-3 rounded border border-danger/20 bg-danger/5 px-3 py-2 text-sm"
+                className="flex items-center justify-between gap-3 rounded-xl bg-danger/5 px-3 py-2 text-sm"
               >
                 <div className="min-w-0">
                   <p className="truncate font-medium text-ink">
@@ -564,7 +557,7 @@ function StudentsTab({ analytics, campus }) {
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="Search by name"
-          className="w-full max-w-sm rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          className="w-full max-w-sm rounded-lg border border-surface-border bg-white px-3 py-2 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10"
         />
         <label htmlFor="student-engagement-filter" className="sr-only">
           Filter by engagement
@@ -573,7 +566,7 @@ function StudentsTab({ analytics, campus }) {
           id="student-engagement-filter"
           value={engagementFilter}
           onChange={(event) => setEngagementFilter(event.target.value)}
-          className="rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          className="rounded-lg border border-surface-border bg-white px-3 py-2 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10"
         >
           {ENGAGEMENT_FILTERS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -586,9 +579,9 @@ function StudentsTab({ analytics, campus }) {
       {filteredRoster.length === 0 ? (
         <p className="mt-4 text-sm text-ink-muted">No students match your search or filter.</p>
       ) : (
-        <div className="mt-4 max-h-[32rem] overflow-auto rounded-md border border-surface-border bg-white">
+        <div className="mt-4 max-h-[32rem] overflow-auto rounded-2xl border border-surface-border/70 bg-white shadow-card">
           <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
+            <thead className="sticky top-0 border-b border-surface-border/70 bg-white/95 text-[11px] uppercase tracking-wider text-ink-muted backdrop-blur">
               <tr>
                 <th className="px-4 py-3 font-medium">Name</th>
                 <th className="px-4 py-3 font-medium">Engagement</th>
@@ -599,7 +592,7 @@ function StudentsTab({ analytics, campus }) {
               {filteredRoster.map((student) => {
                 const engagement = engagementFor(student.id);
                 return (
-                  <tr key={student.id} className="border-b border-surface-border last:border-0">
+                  <tr key={student.id} className="border-b border-surface-border/60 transition-colors last:border-0 hover:bg-surface-subtle/60">
                     <td className="px-4 py-3 text-ink">
                       <div className="flex items-center gap-2">
                         {student.name}
@@ -675,15 +668,15 @@ function TeamDrillDown({ teamId }) {
   }, [teamId]);
 
   if (error) {
-    return <p className="mt-3 text-sm text-danger">Unable to load this team. Please try again.</p>;
+    return <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">Unable to load this team. Please try again.</p>;
   }
   if (!team) {
     return <p className="mt-3 text-sm text-ink-muted">Loading team...</p>;
   }
 
   return (
-    <div className="mt-3 rounded-md border border-surface-border bg-white p-5">
-      <h3 className="text-sm font-semibold text-ink">{team.groupName || "Team"} — Who's Contributing</h3>
+    <div className="mt-3 rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+      <h3 className="text-[15px] font-semibold tracking-tight text-ink">{team.groupName || "Team"} — Who's Contributing</h3>
       <p className="mt-1 text-xs text-ink-muted">
         Commits made by each teammate to the team's shared project repository.
       </p>
@@ -714,14 +707,14 @@ function TeamsTable({ teams, selectedTeamId, onSelect }) {
         value={search}
         onChange={(event) => setSearch(event.target.value)}
         placeholder="Search by group name"
-        className="mt-3 w-full max-w-sm rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+        className="mt-3 w-full max-w-sm rounded-lg border border-surface-border bg-white px-3 py-2 text-sm text-ink outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10"
       />
       {visible.length === 0 ? (
         <p className="mt-3 text-sm text-ink-muted">No teams match your search.</p>
       ) : (
-        <div className="mt-3 max-h-96 overflow-auto rounded-md border border-surface-border bg-white">
+        <div className="mt-3 max-h-96 overflow-auto rounded-xl border border-surface-border/70 bg-white">
           <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 border-b border-surface-border bg-surface-subtle text-xs uppercase tracking-wide text-ink-muted">
+            <thead className="sticky top-0 border-b border-surface-border/70 bg-white/95 text-[11px] uppercase tracking-wider text-ink-muted backdrop-blur">
               <tr>
                 <th className="px-4 py-3 font-medium">Group</th>
                 <th className="px-4 py-3 font-medium">Campus</th>
@@ -799,7 +792,7 @@ function TeamsTab({ teamAnalytics, pendingGroups, pendingGroupsError, campus }) 
       </div>
 
       {campus === "all" && pendingCount !== null && (
-        <div className="rounded-md border border-warning/30 bg-warning/5 p-4 text-sm text-ink">
+        <div className="rounded-xl bg-warning/[0.07] p-4 text-sm text-ink">
           {pendingCount === 0 ? (
             <p>Every group listed in the Group Project sheet has fully registered and formed a team.</p>
           ) : (
@@ -814,35 +807,27 @@ function TeamsTab({ teamAnalytics, pendingGroups, pendingGroupsError, campus }) 
       )}
       {pendingGroupsError && <p className="text-sm text-danger">Unable to load pending groups. Please try again.</p>}
 
-      <section className="rounded-md border border-surface-border bg-white p-5">
-        <h2 className="text-sm font-semibold text-ink">Where Teams Are In Their Project</h2>
+      <section className="rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+        <h2 className="text-[15px] font-semibold tracking-tight text-ink">Where Teams Are In Their Project</h2>
         <p className="mt-1 text-xs text-ink-muted">
           Based on each team's shared project, not any single member's own page.
         </p>
         <StatusDistributionBar statusCounts={bucket.statusCounts} total={bucket.teamsFormed} />
       </section>
 
-      <section className="rounded-md border border-surface-border bg-white p-5">
+      <section className="rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-ink">Commit Growth Across Teams</h2>
-          <div className="flex gap-1 rounded border border-surface-border p-0.5 text-xs">
-            <button
-              onClick={() => setChartView("bar")}
-              className={`rounded px-2 py-1 font-medium transition-colors ${
-                chartView === "bar" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              Bar
-            </button>
-            <button
-              onClick={() => setChartView("line")}
-              className={`rounded px-2 py-1 font-medium transition-colors ${
-                chartView === "line" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              Line
-            </button>
-          </div>
+          <h2 className="text-[15px] font-semibold tracking-tight text-ink">Commit Growth Across Teams</h2>
+          <Segmented
+            options={[
+              { value: "bar", label: "Bar" },
+              { value: "line", label: "Line" },
+            ]}
+            value={chartView}
+            onChange={setChartView}
+            ariaLabel="Chart type"
+            size="sm"
+          />
         </div>
         {scopedWeeks.length === 0 ? (
           <p className="mt-4 text-sm text-ink-muted">No commits have been synchronized yet for any team.</p>
@@ -857,8 +842,8 @@ function TeamsTab({ teamAnalytics, pendingGroups, pendingGroupsError, campus }) 
         )}
       </section>
 
-      <section className="rounded-md border border-surface-border bg-white p-5">
-        <h2 className="text-sm font-semibold text-ink">Teams</h2>
+      <section className="rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
+        <h2 className="text-[15px] font-semibold tracking-tight text-ink">Teams</h2>
         <p className="mt-1 text-xs text-ink-muted">Select a team to see who on it is contributing the most.</p>
         <TeamsTable teams={scopedTeams} selectedTeamId={selectedTeamId} onSelect={setSelectedTeamId} />
         {selectedTeamId && <TeamDrillDown key={selectedTeamId} teamId={selectedTeamId} />}
@@ -868,7 +853,6 @@ function TeamsTab({ teamAnalytics, pendingGroups, pendingGroupsError, campus }) 
 }
 
 function AdminAnalyticsPage() {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [analytics, setAnalytics] = useState(null);
   const [analyticsError, setAnalyticsError] = useState(null);
@@ -914,62 +898,42 @@ function AdminAnalyticsPage() {
     : [];
 
   return (
-    <div className="min-h-screen bg-surface-subtle">
-      <AppHeader
-        back={
-          <button onClick={() => navigate(-1)} className="text-sm font-medium text-accent hover:underline">
-            ← Back
-          </button>
-        }
-      />
-
-      <main className="mx-auto max-w-6xl px-6 py-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <AdminShell
+      title="Analytics"
+      subtitle="Course health and student engagement, at a glance."
+      actions={
+        analytics && (
           <div>
-            <h1 className="text-lg font-semibold text-ink">Analytics Dashboard</h1>
-            <p className="mt-1 text-sm text-ink-muted">Course health and student engagement, at a glance.</p>
+            <label htmlFor="dashboardCampusFilter" className="sr-only">
+              Filter by campus
+            </label>
+            <select
+              id="dashboardCampusFilter"
+              value={campusFilter}
+              onChange={(event) => setCampusFilter(event.target.value)}
+              className="rounded-lg border border-surface-border bg-white px-3 py-2 text-sm text-ink shadow-sm outline-none transition-shadow focus:border-accent focus:ring-4 focus:ring-accent/10"
+            >
+              <option value="all">All Campuses</option>
+              {campusOptions.map((campus) => (
+                <option key={campus} value={campus}>
+                  {campus}
+                </option>
+              ))}
+            </select>
           </div>
-          {analytics && (
-            <div>
-              <label htmlFor="dashboardCampusFilter" className="sr-only">
-                Filter by campus
-              </label>
-              <select
-                id="dashboardCampusFilter"
-                value={campusFilter}
-                onChange={(event) => setCampusFilter(event.target.value)}
-                className="rounded-md border border-surface-border px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-              >
-                <option value="all">All Campuses</option>
-                {campusOptions.map((campus) => (
-                  <option key={campus} value={campus}>
-                    {campus}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-
+        )
+      }
+    >
         {analyticsError && <p className="mt-6 text-sm text-danger">Unable to load analytics. Please try again.</p>}
         {!analyticsError && !analytics && <p className="mt-6 text-sm text-ink-muted">Loading analytics...</p>}
 
         {analytics && (
           <>
-            <div className="mt-6 flex flex-wrap gap-1 rounded border border-surface-border p-0.5 text-xs">
-              {TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex-1 rounded px-3 py-1.5 font-medium transition-colors ${
-                    activeTab === tab.id ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div className="overflow-x-auto">
+              <Segmented options={TABS.map((tab) => ({ value: tab.id, label: tab.label }))} value={activeTab} onChange={setActiveTab} ariaLabel="Analytics sections" size="sm" />
             </div>
 
+            <SwapPresence swapKey={activeTab}>
             {projectHealthError && (activeTab === "overview" || activeTab === "projects") && (
               <p className="mt-4 text-sm text-danger">Unable to load project health data. Please try again.</p>
             )}
@@ -1007,10 +971,10 @@ function AdminAnalyticsPage() {
               ) : (
                 !teamAnalyticsError && <p className="mt-6 text-sm text-ink-muted">Loading team analytics...</p>
               ))}
+            </SwapPresence>
           </>
         )}
-      </main>
-    </div>
+    </AdminShell>
   );
 }
 
