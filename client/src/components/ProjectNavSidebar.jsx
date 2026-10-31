@@ -41,7 +41,8 @@ function NavRow({ label, isActive, onClick, children }) {
   );
 }
 
-function ProjectNavSidebar({ projects, deadlines, selectedProjectId, onSelect }) {
+// `viva` is only passed for students on the viva list: { isActive, booked, onSelect }.
+function ProjectNavSidebar({ projects, deadlines, selectedProjectId, onSelect, viva }) {
   const [isOpen, setIsOpen] = useState(true);
 
   return (
@@ -67,7 +68,7 @@ function ProjectNavSidebar({ projects, deadlines, selectedProjectId, onSelect })
         }`}
       >
         <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
-          <NavRow label="Overview" isActive={!selectedProjectId} onClick={() => onSelect(null)} />
+          <NavRow label="Overview" isActive={!selectedProjectId && !viva?.isActive} onClick={() => onSelect(null)} />
 
           {projects.map((project) => {
             const deadline = deadlines[project.type];
@@ -85,6 +86,12 @@ function ProjectNavSidebar({ projects, deadlines, selectedProjectId, onSelect })
               </NavRow>
             );
           })}
+
+          {viva && (
+            <NavRow label="Your Viva" isActive={viva.isActive} onClick={viva.onSelect}>
+              <span className="text-xs text-ink-muted">{viva.booked ? "Booked" : "Book your slot"}</span>
+            </NavRow>
+          )}
         </ul>
       </div>
     </nav>

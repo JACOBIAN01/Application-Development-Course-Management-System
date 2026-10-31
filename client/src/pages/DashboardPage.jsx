@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { listProjects, submitBuildLink, submitSubmissionLink } from "../api/projects";
 import { getDeadlines, getMajorProjectConfig } from "../api/settings";
@@ -16,9 +16,14 @@ import ExecutableUploadModal from "../components/ExecutableUploadModal";
 import LinkSubmissionModal from "../components/LinkSubmissionModal";
 import LoadingState from "../components/LoadingState";
 import EmptyState from "../components/EmptyState";
+import { useViva } from "../context/VivaContext";
+
+// Loaded on demand so its animation library stays out of the main bundle.
+const VivaPanel = lazy(() => import("../components/VivaPanel"));
 
 function DashboardPage() {
   const { user } = useAuth();
+  const { status: vivaStatus } = useViva();
   const problemStatementLocked = Boolean(user && (!user.campus || !user.urn));
   const [searchParams, setSearchParams] = useSearchParams();
   const [projects, setProjects] = useState(null);
@@ -101,6 +106,8 @@ function DashboardPage() {
 
   const selectedProjectId = searchParams.get("project");
   const selectedProject = projects?.find((p) => p.id === selectedProjectId) ?? null;
+  const showVivaTab = Boolean(vivaStatus?.eligible || vivaStatus?.booking);
+  const vivaSelected = showVivaTab && searchParams.get("view") === "viva";
 
   function handleSelectProject(projectId) {
     setSearchParams(projectId ? { project: projectId } : {});
@@ -150,12 +157,21 @@ function DashboardPage() {
             <ProjectNavSidebar
               projects={projects}
               deadlines={deadlines}
-              selectedProjectId={selectedProject?.id ?? null}
+              selectedProjectId={vivaSelected ? null : selectedProject?.id ?? null}
               onSelect={handleSelectProject}
+              viva={
+                showVivaTab
+                  ? { isActive: vivaSelected, booked: Boolean(vivaStatus.booking), onSelect: () => setSearchParams({ view: "viva" }) }
+                  : undefined
+              }
             />
 
             <div className="min-w-0 flex-1">
-              {selectedProject ? (
+              {vivaSelected ? (
+                <Suspense fallback={<LoadingState message="Loading your viva..." />}>
+                  <VivaPanel />
+                </Suspense>
+              ) : selectedProject ? (
                 <div key={selectedProject.id} className="animate-panel-in">
                   <ProjectCard
                     project={selectedProject}

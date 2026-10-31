@@ -3,9 +3,12 @@ import { useAuth } from "../context/AuthContext";
 import RoleBadge from "./RoleBadge";
 import CampusBadge from "./CampusBadge";
 import StreakBadge from "./StreakBadge";
+import VivaBadge from "./VivaBadge";
 import { ROLES } from "../constants/roles";
 
-function AppHeader({ back, actions }) {
+// `nav` (staff pages only) sits in the same row, between the title and
+// the account controls.
+function AppHeader({ back, actions, nav }) {
   const { user, logout } = useAuth();
   const needsCampusEmail = user?.role === ROLES.STUDENT && !user?.campus;
   const needsUrn = user?.role === ROLES.STUDENT && !user?.urn;
@@ -24,8 +27,8 @@ function AppHeader({ back, actions }) {
 
   return (
     <header className="sticky top-0 z-20 border-b border-surface-border bg-white/70 backdrop-blur-md backdrop-saturate-150">
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between px-6 py-4">
-        <div>
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-4">
+        <div className="shrink-0">
           {back || (
             <>
               <h1 className="text-base font-semibold tracking-tight text-primary">
@@ -41,7 +44,9 @@ function AppHeader({ back, actions }) {
             </>
           )}
         </div>
+        {nav && <div className="order-last w-full min-w-0 xl:order-none xl:w-auto xl:flex-1">{nav}</div>}
         <div className="flex items-center gap-2">
+          {user?.role === ROLES.STUDENT && <VivaBadge />}
           {user?.role === ROLES.STUDENT && <StreakBadge />}
           {actions}
           <button
