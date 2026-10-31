@@ -1,0 +1,22 @@
+name: Viva Keep Warm
+
+# Render's free tier sleeps after ~15 idle minutes and takes 30-60s to wake.
+# During viva days a student's Join button opens only 2 minutes before
+# their seat, so this pings the backend every 10 minutes from 9:40 AM to
+# 6:20 PM IST. Off by default: set the repository variable
+# VIVA_KEEP_WARM=true (Settings > Secrets and variables > Actions >
+# Variables) for viva days. When it's not "true" the job is skipped and
+# uses no Actions minutes.
+on:
+  schedule:
+    - cron: "10-59/10 4 * * *" # 09:40-10:20 IST
+    - cron: "*/10 5-12 * * *" # 10:30-18:20 IST
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    if: vars.VIVA_KEEP_WARM == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping backend health check
+        run: curl -sf --max-time 90 https://ad-portal.onrender.com/api/health > /dev/null
