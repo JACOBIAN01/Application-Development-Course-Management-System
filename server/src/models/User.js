@@ -33,6 +33,10 @@ const userSchema = new mongoose.Schema(
     // active Campus records (see campusService). Not schema-required since
     // teacher/admin accounts aren't scoped to a campus.
     campus: { type: mongoose.Schema.Types.ObjectId, ref: "Campus", default: null },
+    // Staff only: the instructor's own Google Meet room, used for every viva
+    // slot they hold. Only ever sent to a booked student inside their join
+    // window (see vivaSlotService.getMyVivaStatus).
+    vivaMeetLink: { type: String, trim: true, default: null },
   },
   { timestamps: true }
 );

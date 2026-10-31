@@ -4,3 +4,7 @@ require("./Commit");
 require("./Settings");
 require("./Campus");
 require("./Team");
+require("./VivaSlot");
+require("./VivaBooking");
+require("./VivaEligibility");
+require("./VivaMarkLog");

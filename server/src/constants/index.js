@@ -54,7 +54,32 @@ const MARK_SUBJECTS = Object.freeze({ ASD: "asd", ISD: "isd", DE: "de" });
 // by these same values - see capstoneMarkService.computeDeFinal.
 const DE_STACKS = Object.freeze({ RDBMS: "rdbms", ORM: "orm", MONGODB: "mongodb" });
 
+// Every viva-scheduling rule lives here so a change (e.g. 20-minute
+// seats) is one edit. Times are IST: the course runs in India, and the
+// server itself runs in UTC, so nothing may rely on the server's local day.
+const VIVA = Object.freeze({
+  DEFAULT_CAMPUS_NAME: "ADYPU",
+  TIMEZONE: "Asia/Kolkata",
+  IST_OFFSET: "+05:30",
+  SEAT_MINUTES: 15,
+  SEATS_PER_SLOT: 4, // 60 / SEAT_MINUTES
+  FIRST_HOUR: 10, // first slot 10-11 AM
+  LAST_HOUR: 17, // last slot 5-6 PM
+  MAX_DAYS_AHEAD: 60,
+  BOOKING_CUTOFF_MINUTES: 60,
+  JOIN_EARLY_MINUTES: 2,
+  JOIN_LATE_MINUTES: 2,
+  REOPEN_JOIN_MINUTES: 10,
+  MAX_MARKS: 10,
+});
+
+const VIVA_BOOKING_STATUSES = Object.freeze({ ACTIVE: "active", CANCELLED: "cancelled" });
+const VIVA_ATTENDANCE = Object.freeze({ PRESENT: "present", ABSENT: "absent" });
+
 module.exports = {
+  VIVA,
+  VIVA_BOOKING_STATUSES,
+  VIVA_ATTENDANCE,
   ROLES,
   PROJECT_TYPES,
   PROJECT_STATUSES,
