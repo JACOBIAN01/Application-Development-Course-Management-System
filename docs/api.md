@@ -452,7 +452,43 @@ Marks sheet. A student with no `urn`, or one not yet listed in the sheet,
 simply gets nulls — not an error. Marks are read-only; there is no endpoint
 for a student to write viva marks.
 
-Response `200`: `{ viva: { viva1: number | null, viva2: number | null } }`
+Response `200`: `{ viva: { viva: number | null } }` (single Viva mark, §14).
+
+### Viva slot booking & evaluation (§14b)
+
+All times are absolute instants (ISO strings); the UI shows them in IST.
+Ownership rules (own slot vs admin) are enforced in `vivaSlotService`.
+
+**Student** (role `student`):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/viva/booking/me` | `{ status: { eligible, serverNow, booking, notice } }`. `booking.meetLink` is non-null **only** inside the join window (`joinOpensAt` ≤ now < `joinClosesAt`). `notice` = `{ type: "cancelled" \| "rescheduled", reason, from, to, at }` until dismissed. |
+| POST | `/api/viva/booking/me/dismiss-notice` | |
+| GET | `/api/viva/slots/available` | Own campus only; `[]` if not eligible. Seats have `state: free \| booked \| closed`; no student names, no Meet links. |
+| POST | `/api/viva/slots/:slotId/book` | Body `{ seatIndex: 0-3 }`. 403 not eligible / other campus; 400 within 1 hour or bad seat; 409 already booked or seat taken. |
+
+**Staff** (role `teacher` or `admin`; "admin" = admin only):
+
+| Method | Path | Notes |
+|---|---|---|
+| PUT | `/api/viva/meet-link` | Body `{ link }` (`https://meet.google.com/xxx-xxxx-xxx`, empty clears; 409 if upcoming slots). |
+| GET | `/api/viva/campuses` | Active campuses + `vivaSheetConfigured`. |
+| GET | `/api/viva/instructors` | admin. For "release on behalf". |
+| GET | `/api/viva/slots` | Query `from`, `to` (YYYY-MM-DD, default today → +14 days), `campusId`, `instructorId`. Seats include booked student + attendance. |
+| POST | `/api/viva/slots` | Body `{ date, hours: [10..17], campusId, instructorId? }` (`instructorId` admin only). `?preview=true` validates and returns counts without writing. Existing hours are skipped. |
+| DELETE | `/api/viva/slots/:slotId` | Owner/admin, only with no active booking (409). |
+| GET | `/api/viva/agenda/today` | Caller's seats today with `isNow`/`isNext` and sheet mark. Admin may pass `instructorId`. |
+| GET | `/api/viva/schedule/export` | Same filters as list; flat rows for CSV. |
+| DELETE | `/api/viva/bookings/:bookingId` | Cancel. Admin any; instructor only in own slots. |
+| PUT | `/api/viva/bookings/:bookingId` | admin. Reschedule, body `{ slotId, seatIndex }`; same campus, future, free (409). |
+| PUT | `/api/viva/bookings/:bookingId/attendance` | Body `{ attendance: "present" \| "absent" \| null }`. |
+| POST | `/api/viva/bookings/:bookingId/reopen-join` | Extends the join window to now + 10 min. |
+| GET | `/api/viva/campuses/:campusId/free-seats` | admin. For the reschedule picker. |
+| GET / POST | `/api/viva/eligibility` | POST body `{ studentIds }` (≤ 500); students without URN/campus are skipped and reported. |
+| DELETE | `/api/viva/eligibility/:studentId` | Also cancels the student's active booking. |
+| GET | `/api/viva/students/:studentId/report` | Student, booking, current sheet mark (`viva.error` set if the sheet couldn't be read). Projects/timeline come from the existing student/project endpoints. |
+| PUT | `/api/viva/students/:studentId/mark` | Body `{ value: 0-10 \| null, expectedOldValue, force? }`. Writes the sheet; 409 if the sheet changed since `expectedOldValue` and not `force`; 400 no URN / no sheet; 502 Sheets failure. Audit-logged. |
 
 ---
 

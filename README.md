@@ -220,6 +220,7 @@ The backend has 6 Jest suites covering the behavior most likely to break silentl
 - **Frontend** deploys to **Vercel**. `client/vercel.json` rewrites all paths to `index.html` for client-side routing.
 - **Backend** deploys to **Render** as a free-tier web service. `render.yaml` documents the intended service definition and required environment variables; the live service was provisioned manually in the Render dashboard.
 - **Commit synchronization** is not driven by an in-process timer, since Render's free tier sleeps idle services. A scheduled GitHub Actions workflow (`.github/workflows/sync-sweep.yml`) instead calls `POST /api/internal/sync-sweep` on the deployed backend every Monday, Wednesday, and Friday, authenticated with `SYNC_TRIGGER_SECRET`, with a manual `workflow_dispatch` trigger available for on-demand runs.
+- **Viva days**: set the repository variable `VIVA_KEEP_WARM=true` (Settings → Secrets and variables → Actions → Variables) so `.github/workflows/viva-keep-warm.yml` pings the backend every 10 minutes from 9:40 AM to 6:20 PM IST and students' Join buttons don't wait on a cold start. Set it back to anything else afterwards; the job is then skipped and uses no Actions minutes. Instructors should turn off Google Meet's "Quick access" so each student must be admitted — the Meet link is permanent per instructor, so admitting is the real access control.
 
 ## Engineering Principles
 

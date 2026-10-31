@@ -279,14 +279,15 @@ overwritten if non-empty, and deactivating a campus leaves its column intact.
 ### Viva Marks
 
 **Service:** `server/src/services/vivaService.js`
-**Sheet (per campus):** `'Viva Marks'!A2:D` — columns: URN, name, viva1,
-viva2. **Separate spreadsheets** from Problem Statements and from Marks
+**Sheet (per campus):** `'Viva Marks'!A2:D` — columns: URN, name, Viva
+(single mark, column C), and a retired column D (old "Viva 2": never read
+or written now, never cleared, still carried by `moveRosterRow`). **Separate spreadsheets** from Problem Statements and from Marks
 Portal, one per campus (see "Per-campus sheets" above), keyed by student
 URN (there's no email column to join on in this sheet).
 
 - **`getVivaMarks(urn, campusName)`** — a student with no `urn` set, no
   matching campus, or one not found in the sheet, simply returns
-  `{ viva1: null, viva2: null }` — this is not an error condition; "Not
+  `{ viva: null }` — this is not an error condition; "Not
   Evaluated" is a **display** concern handled by the frontend
   (`formatMark` in `MarksPortalPage.jsx`, which fetches this alongside the
   Marks Portal sheet's project marks and displays both together, one card
@@ -297,18 +298,29 @@ URN (there's no email column to join on in this sheet).
   matching campus**, same best-effort/idempotent convention as the Marks
   Portal roster row below (appends only if no row exists yet for that URN
   in that campus's sheet; never fails registration if the write fails).
-  Only URN and name are written - `viva1`/`viva2` are left blank for
-  faculty to fill in later.
+  Only URN and name are written - the Viva mark is left blank for faculty
+  to fill in later. Also called when staff add a student to the viva list,
+  so the row exists before viva day.
 - **`clearRosterRow(urn, campusName)`** — admin cleanup counterpart
   (student removal), blanks the row via `clearRange` rather than deleting
   it (an actual deletion would shift every row below it).
 - **`moveRosterRow({ urn, name, fromCampusName, toCampusName })`** — used
   when a student's campus changes via self-service email edit; see
   "Per-campus sheets" above.
-- Beyond roster-creation/movement, marks themselves are **read-only**
-  through the application — there is no endpoint, for any role, that
-  writes viva scores to this sheet. Students cannot modify their own
-  marks by any path.
+- **`setVivaMark({ urn, name, campusName, value, expectedOldValue, force })`**
+  — staff mark entry from the Viva page (§14b). Re-reads the row, compares
+  the current cell to `expectedOldValue` as numbers, and refuses with 409
+  if it changed (unless `force`). Overwrites cell C, or appends
+  URN/name/mark if the row is missing. **Not** best-effort: no URN or no
+  sheet → 400, Sheets failure → 502, so staff always know whether the mark
+  landed. Each successful write is recorded in `VivaMarkLog`.
+- **`getVivaMarksForUrns(urns, campusName)`** — one sheet read for many
+  students (the staff Today agenda).
+- URN matching (`rosterSheetRows.findRowByUrn`, shared with Marks Portal)
+  is trimmed and case-insensitive, so a hand-typed "e25cs001 " still
+  matches and no duplicate row is appended.
+- Students can never write viva marks by any path; only staff can, via
+  the endpoint above.
 - **URN as the join key** was a deliberate decision (via `AskUserQuestion`
   in Phase 12): the viva sheet has no email column, so a `urn` field was
   added to `User`, required at student registration, to bridge identity

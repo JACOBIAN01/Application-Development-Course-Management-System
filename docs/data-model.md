@@ -62,6 +62,7 @@ entered, rather than duplicating it.
 | `role` | String enum | `student` \| `teacher` \| `admin`, required. `teacher` is displayed as "Instructor" in the UI (display-only relabel, no schema change) — an account gets this role automatically instead of `student` only when the Google-verified email ends in `@newtonschool.co` (and, where present, the token's `hd` claim matches). Role is decided once, at account creation, and never re-evaluated afterward (e.g. a student editing their own email never changes their role) |
 | `urn` | String | trimmed, stored uppercase; mandatory at the registration boundary for every student account (not schema-wide), editable afterward via `PUT /api/auth/urn`; absent for teacher/admin accounts. Also the key `teamRosterService` matches against the Group Project MasterSheet to link a student into a `Team` |
 | `campus` | ObjectId ref `Campus` \| null | auto-derived at registration from the student's email domain against active campuses; left `null` if no active campus matches (registration is never rejected for this - see `docs/product-requirements.md` §5a). Also `null` for teacher/admin accounts, which aren't scoped to a campus |
+| `vivaMeetLink` | String \| null | staff only: their own Google Meet room, used by every viva slot they hold. Sent to a booked student only inside their join window (§14b) |
 
 **Indexes:** `email` unique (schema-level `unique: true`); `urn` unique but
 **sparse** — only enforced among documents where `urn` is actually set, so
@@ -363,6 +364,50 @@ resolved view — this is what the editable table shows), `PUT
 /api/settings/campus-deadlines/:campusId` (admin-only) writes one
 campus's deadlines via a partial-update-by-dotted-path pattern (only
 project types present in the request body are touched).
+
+## Viva scheduling (§14b)
+
+All four are application-owned. Viva **marks** are not stored here — they
+live only in the Viva Marks sheet; `VivaMarkLog` is just the audit trail.
+
+### VivaSlot — `server/src/models/VivaSlot.js`
+
+| Field | Type | Notes |
+|---|---|---|
+| `instructor` | ObjectId ref `User` | whose Meet room / agenda |
+| `campus` | ObjectId ref `Campus` | only this campus's students can book it |
+| `startAt` | Date | start of the IST hour (10:00–17:00) |
+| `createdBy` | ObjectId ref `User` | differs from `instructor` when an admin released it |
+| `revision` | Number | bumped inside booking transactions so a booking and a concurrent slot delete conflict |
+
+**Indexes:** `{ instructor, startAt }` unique; `{ campus, startAt }`.
+Seats are not stored on the slot — 4 seats of 15 minutes are implied.
+
+### VivaBooking — `server/src/models/VivaBooking.js`
+
+| Field | Type | Notes |
+|---|---|---|
+| `slot`, `student` | ObjectId refs | |
+| `seatIndex` | Number 0–3 | |
+| `startAt` | Date | `slot.startAt + seatIndex × 15 min` |
+| `status` | `active` \| `cancelled` | cancelled bookings are kept so the student can be shown a notice |
+| `attendance` | `present` \| `absent` \| null | |
+| `joinOverrideUntil` | Date \| null | staff "Reopen Join" |
+| `rescheduledFrom`, `changedBy`, `changedAt`, `cancelReason`, `noticeDismissedAt` | | what changed, for the student's notice |
+
+**Indexes:** partial unique `{ student }` and partial unique
+`{ slot, seatIndex }`, both only where `status: "active"` — the DB-level
+guarantee of one active booking per student and one student per seat.
+
+### VivaEligibility — `server/src/models/VivaEligibility.js`
+
+`{ student (unique), addedBy, revision }` — who may book. `revision` is
+bumped by booking transactions so a concurrent removal conflicts.
+
+### VivaMarkLog — `server/src/models/VivaMarkLog.js`
+
+`{ student, urn, campus, oldValue, newValue, changedBy }` with timestamps,
+one entry per viva mark written through the app.
 
 ## Index initialization
 

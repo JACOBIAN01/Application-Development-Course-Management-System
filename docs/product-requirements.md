@@ -30,6 +30,7 @@ Students can:
 - View the official project timeline
 - View commit/code changes
 - View viva marks
+- Book one viva slot, if staff have added them to the viva list (§14b)
 
 Students cannot:
 
@@ -37,6 +38,7 @@ Students cannot:
 - Modify historical commit information
 - Create fake timeline entries
 - Modify viva marks
+- Change or cancel their own viva booking
 - Access another student's projects
 - Modify project ownership
 
@@ -57,6 +59,8 @@ Teachers/Instructors can:
 - View course-wide analytics
 - Trigger a manual GitHub sync ("Sync Now")
 - Enter/edit a Major Project team's marks
+- Release and delete their own viva slots, manage the viva eligible list,
+  record viva attendance, and enter/overwrite any student's viva mark (§14b)
 
 Teachers/Instructors cannot:
 
@@ -508,12 +512,12 @@ Captured historical records should remain available even if the original GitHub 
 
 ## 14. Viva
 
-Each student has:
+Each student has a single **Viva** mark (out of 10). The earlier Viva 1 /
+Viva 2 split is retired; the old Viva 2 sheet column is no longer read or
+written but is never cleared.
 
-* Viva 1
-* Viva 2
-
-Teachers enter viva marks through Google Sheets.
+Teachers enter viva marks either directly in the Viva Marks Google Sheet or
+through the staff Viva page (§14b), which writes straight to the same sheet.
 
 The portal retrieves and displays the latest marks.
 
@@ -527,6 +531,57 @@ Not Evaluated
 
 ---
 
+## 14b. Viva Slot Booking & Evaluation
+
+Vivas run as scheduled Google Meet calls. All times are IST.
+
+**Slots.** An Administrator or Instructor releases 1-hour slots between
+10 AM and 6 PM on a date, for one chosen campus (default ADYPU). An
+Administrator may release on behalf of an instructor. Each hour has four
+15-minute seats. An instructor can't hold two slots in the same hour. A
+slot can be deleted by its instructor or an Administrator only while no
+seat in it is booked. Slots can be released at most 60 days ahead.
+
+**Meet link.** Each staff member saves one Google Meet link; every slot
+they hold uses it. Staff have an always-enabled **Join Now** for their own
+room once it's saved.
+
+**Eligibility.** Only students on the staff-managed viva list can book.
+A student must have a URN and a campus to be added. Removing a student
+from the list also cancels their booking. While on the list, a student
+can't change their URN (viva marks are keyed by URN).
+
+**Booking.** An eligible student sees a "Your Viva" tab after their four
+project tabs, showing only their own campus's slots. They pick one exact
+15-minute seat and confirm. A student holds at most one booking in total,
+across all instructors. Booking closes 1 hour before the seat starts.
+Students can't change or cancel a booking themselves.
+
+**Join.** A booked student sees a navbar badge with the date, time and a
+Join button. Join works only from 2 minutes before their seat until
+2 minutes after it ends (19 minutes); outside that it is gray, and the
+backend doesn't send the Meet link at all. Staff can "Reopen Join" for
+10 minutes if a student disconnects.
+
+**Changes by staff.** An Administrator can cancel any booking or reschedule
+it to any free seat in the student's campus (any instructor). An
+Instructor can cancel bookings in their own slots. The student sees an
+in-app notice of the change until they dismiss it. A booking is also
+cancelled automatically if the student's campus changes, a removed
+student's booking is deleted, and an instructor with booked students
+can't be removed until those bookings are moved or cancelled.
+
+**Evaluation.** The staff Viva page opens on **Today**: the instructor's
+seats for the day with Now/Next, and the selected student's report — their
+booking, projects, problem statements, repositories, commit timeline,
+attendance (Present/Absent) and Viva mark. The mark input shows the
+sheet's current value; saving overwrites the sheet. If the sheet changed
+since it was loaded, staff are shown the new value and asked to confirm
+the overwrite. Every mark change made through the app is audit-logged
+(who, when, old → new). Staff can export the schedule as CSV.
+
+---
+
 ## 14a. Marks Portal
 
 Each student has a dedicated Marks Portal page (`/marks`) showing:
@@ -537,9 +592,8 @@ Each student has a dedicated Marks Portal page (`/marks`) showing:
   * Terminal Application (out of 5)
   * Desktop Application (out of 5)
   * Mobile Application (out of 5)
-  * Viva 1 (out of 10)
-  * Viva 2 (out of 10)
-* An overall Total (out of 50) — shown only once every component above
+  * Viva (out of 10)
+* An overall Total (out of 40) — shown only once every component above
   has been evaluated; not a partial/misleading running sum otherwise
 
 Project marks are entered by teachers through a dedicated Google Sheet
@@ -900,7 +954,7 @@ Environment variables should be used for sensitive configuration.
 18. An admin-designated "Shared" problem statement may be selected by unlimited students and is restricted to Minor Projects.
 19. A registrant with a Google-verified `@newtonschool.co` email is automatically registered as Teacher/Instructor instead of Student; this is decided once, at registration. There is no self-service password registration — every new account, of any role, is created exclusively through Google Sign-In, since only Google can verify the registrant actually owns the email.
 20. A student may edit their own email; doing so re-derives their campus but never changes their role.
-21. Teacher/Instructor access is read-only except for triggering a manual GitHub sync ("Sync Now") and entering/editing a Major Project team's marks; editing sync frequency, managing campuses, viewing the full Users list, and resetting or removing any account remain Administrator-only.
+21. Teacher/Instructor access is read-only except for triggering a manual GitHub sync ("Sync Now"), entering/editing a Major Project team's marks, and the viva workflow (releasing/deleting their own viva slots, cancelling bookings in their own slots, managing the viva list, recording attendance, reopening Join, and entering viva marks — §14b); rescheduling a viva booking or cancelling another instructor's booking is Administrator-only; editing sync frequency, managing campuses, viewing the full Users list, and resetting or removing any account remain Administrator-only.
 22. Google Sign-In is required to create a new account, but existing password-based accounts (created before self-service password registration was removed) keep logging in with their password unchanged — Google Sign-In is available to them too, alongside their password, and signing in with Google using an email that already has a password-based account links Google to that existing account rather than creating a duplicate.
 23. A student may submit or update their AI chat history link for a project at any time — unlike the problem statement and repository fields, there is no one-time-change restriction, and the link is not externally verified.
 24. An administrator may reset another administrator's or a teacher's password, but never their own account's password, and never a student's password through that same action — students have their own dedicated reset action.
