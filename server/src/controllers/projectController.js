@@ -4,7 +4,12 @@ const teamRosterService = require("../services/teamRosterService");
 const githubService = require("../services/githubService");
 const fileUploadService = require("../services/fileUploadService");
 const AppError = require("../utils/AppError");
-const { PROJECT_TYPES } = require("../constants");
+const { PROJECT_TYPES, PROBLEM_STATEMENT_CHANGE_COOLDOWN_MS } = require("../constants");
+
+function nextProblemStatementChangeAt(selectedAt) {
+  const availableAt = new Date(selectedAt.getTime() + PROBLEM_STATEMENT_CHANGE_COOLDOWN_MS);
+  return availableAt > new Date() ? availableAt : null;
+}
 
 // `displaySource` defaults to `project` itself, and `team` defaults to
 // null, so every existing caller (Minor Projects, Individual-mode Major
@@ -21,7 +26,8 @@ function toPublicProject(
 ) {
   // A team's problem statement is one shared record on the primary Project
   // (see teamService.selectTeamProblemStatement). Only the teammate who
-  // selected it sees the one-time Change; everyone else sees it read-only.
+  // selected it sees Change (subject to the cooldown); everyone else sees
+  // it read-only.
   const problemStatement = displaySource.problemStatement;
   const selectorId = String(problemStatement?.selectedBy || displaySource.student?._id || displaySource.student);
   const viewerMayChange = !team || (viewerId && selectorId === String(viewerId));
@@ -34,7 +40,15 @@ function toPublicProject(
           title: problemStatement.title,
           description: problemStatement.description,
           selectedAt: problemStatement.selectedAt,
-          canChange: !problemStatement.changedAt && Boolean(viewerMayChange),
+          canChange: Boolean(viewerMayChange),
+          // Null once the cooldown has elapsed; the backend enforces it.
+          nextChangeAt: nextProblemStatementChangeAt(problemStatement.selectedAt),
+          selectedBy: problemStatement.history?.at(-1)?.selectedByName || null,
+          history: (problemStatement.history || []).map((entry) => ({
+            title: entry.title,
+            selectedBy: entry.selectedByName,
+            selectedAt: entry.selectedAt,
+          })),
         }
       : null,
     repository: displaySource.repository?.submittedAt

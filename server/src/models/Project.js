@@ -40,13 +40,30 @@ const projectSchema = new mongoose.Schema(
       selectedAt: { type: Date, default: null },
       // The student who made the (latest) selection. For a team's shared
       // problem statement (stored on Team.primaryProject) this is the
-      // teammate allowed to use the one-time change; absent on older
-      // records, where the project's owner is treated as the selector.
+      // only teammate allowed to change it; absent on older records,
+      // where the project's owner is treated as the selector.
       selectedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
-      // Null until the student's one allowed change (after the initial
-      // selection) has been used. Set once; only cleared by a deliberate
-      // admin/script grant of an extra change.
+      // When the statement was last changed (null if never changed).
+      // Informational only - changes are unlimited, throttled by a
+      // cooldown measured from selectedAt.
       changedAt: { type: Date, default: null },
+      // Append-only log of every selection, for display. One entry per
+      // selection (the cooldown bounds its growth). selectedByName is a
+      // snapshot so the log stays readable if the account changes.
+      // Absent on selections made before the log existed.
+      history: {
+        type: [
+          {
+            _id: false,
+            sheetId: { type: String, required: true },
+            title: { type: String, required: true },
+            selectedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+            selectedByName: { type: String, default: null },
+            selectedAt: { type: Date, required: true },
+          },
+        ],
+        default: [],
+      },
     },
     repository: {
       url: { type: String, default: null },

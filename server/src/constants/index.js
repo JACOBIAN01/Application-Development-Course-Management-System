@@ -39,6 +39,11 @@ const MAJOR_PROJECT_MODES = Object.freeze({
 // formation flow, so a team is "active" from the moment it's created.
 // "dissolved" = an admin action (student removed/reset) ended a formerly
 // active team.
+// Minimum gap between two problem statement selections on the same project
+// (unlimited changes, but not rapid churn - each change releases and claims
+// a sheet row, and rows are exclusive per campus).
+const PROBLEM_STATEMENT_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
 const TEAM_STATUSES = Object.freeze({
   ACTIVE: "active",
   DISSOLVED: "dissolved",
@@ -86,6 +91,7 @@ module.exports = {
   SYNC_FREQUENCIES,
   MAJOR_PROJECT_MODES,
   TEAM_STATUSES,
+  PROBLEM_STATEMENT_CHANGE_COOLDOWN_MS,
   MARK_SUBJECTS,
   DE_STACKS,
 };

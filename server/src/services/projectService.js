@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const Commit = require("../models/Commit");
-const { PROJECT_TYPES, PROJECT_STATUSES } = require("../constants");
+const { PROJECT_TYPES, PROJECT_STATUSES, PROBLEM_STATEMENT_CHANGE_COOLDOWN_MS } = require("../constants");
 const AppError = require("../utils/AppError");
 const problemStatementService = require("./problemStatementService");
 const githubService = require("./githubService");
@@ -90,9 +90,10 @@ async function recalculateStatus(project) {
   return { project, commitCount };
 }
 
-// A student may select a problem statement, then change that selection
-// exactly once (problemStatement.changedAt tracks whether that one change
-// has been used). A further attempt after that is rejected.
+// A student may select a problem statement and change it any number of
+// times, at most once per PROBLEM_STATEMENT_CHANGE_COOLDOWN_MS (measured
+// from the previous selection). Every selection is appended to
+// problemStatement.history.
 //
 // Exclusivity is per-campus, not global: the Google Sheet's own
 // STATUS/URN columns are a single global cell and can't represent "chosen
@@ -116,11 +117,17 @@ async function selectProblemStatement(project, sheetId, student) {
 
   const isChange = Boolean(project.problemStatement?.sheetId);
 
-  if (isChange && project.problemStatement.changedAt) {
-    throw new AppError(
-      "You have already used your one allowed problem statement change for this project.",
-      409
-    );
+  if (isChange) {
+    if (project.problemStatement.sheetId === sheetId) {
+      throw new AppError("This is already your selected problem statement.", 400);
+    }
+    const availableAt = new Date((project.problemStatement.selectedAt?.getTime() ?? 0) + PROBLEM_STATEMENT_CHANGE_COOLDOWN_MS);
+    if (availableAt > new Date()) {
+      throw new AppError(
+        `You can change your problem statement again after ${availableAt.toUTCString()}.`,
+        429
+      );
+    }
   }
 
   const problemStatement = await problemStatementService.findBySheetId(sheetId);
@@ -148,15 +155,27 @@ async function selectProblemStatement(project, sheetId, student) {
   const previousCampusId = project.problemStatement?.campus || null;
   const previousWasShared = Boolean(project.problemStatement?.shared);
 
+  const selectedAt = new Date();
+  const previousHistory = project.problemStatement?.history?.toObject() || [];
   project.problemStatement = {
     sheetId: problemStatement.sheetId,
     title: problemStatement.title,
     description: problemStatement.description,
     campus: student.campus,
     shared: isShared,
-    selectedAt: new Date(),
+    selectedAt,
     selectedBy: student._id,
-    changedAt: isChange ? new Date() : null,
+    changedAt: isChange ? selectedAt : null,
+    history: [
+      ...previousHistory,
+      {
+        sheetId: problemStatement.sheetId,
+        title: problemStatement.title,
+        selectedBy: student._id,
+        selectedByName: student.name || null,
+        selectedAt,
+      },
+    ],
   };
 
   try {
