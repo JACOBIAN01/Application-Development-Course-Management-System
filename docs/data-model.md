@@ -88,7 +88,8 @@ Sheet (Phase 12) — the sheet has no email column to join on, only URN.
 | `problemStatement.campus` | ObjectId ref `Campus` \| null | snapshot of the selecting student's campus at selection time — frozen, not re-derived if that student's own campus is later reassigned; this is what makes a problem statement exclusive per campus rather than globally |
 | `problemStatement.shared` | Boolean | default `false`; snapshot of whether this was an admin-designated "Shared" problem statement (sheet `STATUS` = `Shared`) at selection time — selectable by unlimited students, exempted from the exclusivity index below, restricted to Minor Project types at the selection boundary |
 | `problemStatement.selectedAt` | Date \| null | |
-| `problemStatement.changedAt` | Date \| null | null until the student's one allowed change (after the initial selection) has been used; set once, never cleared |
+| `problemStatement.changedAt` | Date \| null | when the statement was last changed (null if never); informational only — changes are unlimited, throttled by a 24-hour cooldown from `selectedAt` |
+| `problemStatement.history` | Array | append-only log of every selection: `{ sheetId, title, selectedBy, selectedByName, selectedAt }`; absent on selections made before the log existed |
 | `repository.url` | String \| null | canonical `https://github.com/{owner}/{name}` |
 | `repository.owner` | String \| null | |
 | `repository.name` | String \| null | |
@@ -144,11 +145,14 @@ read or mutated, except that `Completed` is treated as a terminal
 administrative state and never downgraded once set (there's no documented
 automatic trigger for `Completed`).
 
-**One allowed change, per project, for problem statement and repository:**
-the first selection/submission is unrestricted; a further change is allowed
-exactly once (`changedAt` still null), and rejected with 409 after that.
-Changing the problem statement releases the previous sheet row back to
-"Not Chosen" (best-effort mirror write). **Changing the repository
+**Problem statement:** changes are unlimited, at most one per 24 hours
+(429 otherwise), and each is appended to `problemStatement.history`.
+Changing it releases the previous sheet row back to
+"Not Chosen" (best-effort mirror write).
+
+**Repository: one allowed change per project** — the first submission is
+unrestricted; a further change is allowed exactly once (`changedAt` still
+null), and rejected with 409 after that. **Changing the repository
 permanently deletes this project's captured `Commit` documents** — a
 deliberate, explicit product decision (not an oversight) that is an
 exception to the "commits are immutable" principle elsewhere in this

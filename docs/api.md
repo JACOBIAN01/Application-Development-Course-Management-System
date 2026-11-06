@@ -91,7 +91,7 @@ fixed types. See `docs/data-model.md` for the full shape; the API-facing
   "id": "...",
   "type": "Major Project",
   "status": "In Progress",
-  "problemStatement": { "title": "...", "description": "...", "selectedAt": "...", "canChange": true } | null,
+  "problemStatement": { "title": "...", "description": "...", "selectedAt": "...", "selectedBy": "Name" | null, "canChange": true, "nextChangeAt": "..." | null, "history": [{ "title": "...", "selectedBy": "Name" | null, "selectedAt": "..." }] } | null,
   "repository": { "url": "...", "submittedAt": "...", "canChange": true } | null,
   "aiChatHistoryLink": { "url": "...", "submittedAt": "..." } | null,
   "executable": { "filename": "...", "size": 0, "submittedAt": "..." } | null,
@@ -104,9 +104,10 @@ fixed types. See `docs/data-model.md` for the full shape; the API-facing
 }
 ```
 
-`canChange` is `true` until the student's one allowed change (for that
-field, on that project) has been used — see the one-time-change rules
-below.
+`repository.canChange` is `true` until the student's one allowed change has
+been used — see the one-time-change rules below.
+`problemStatement.canChange` is `true` for the project's selector at any
+time; `nextChangeAt` is the end of the 24-hour cooldown (null when elapsed).
 
 ### `GET /api/projects`
 Requires auth, **student** role. Returns the authenticated student's own 4
@@ -136,13 +137,12 @@ pooled with every other campus-less student instead of scoped correctly.
 **Teamed Major Projects** share one problem statement, stored on the team's
 primary project. Any active member may make the first pick; afterwards every
 member sees it, and only the member who selected it (`problemStatement.selectedBy`)
-can use the one-time change (403 for teammates). `canChange` is `false` for
+can change it (403 for teammates). `canChange` is `false` for
 everyone else.
 
-The first selection is unrestricted. A student may then change their
-selection **exactly once** per project (`problemStatement.canChange` on the
-current project reflects whether that change is still available); a further
-attempt after that is rejected (409). 409 also applies if the requested
+A student may change their selection any number of times, but not within
+24 hours of the previous selection (429) and not to the statement already
+selected (400). 409 also applies if the requested
 `sheetId` was already chosen by another student (checked against Google
 Sheets, then re-checked via the database's partial unique index as the real
 concurrency guard — two students can race past the first check, but only

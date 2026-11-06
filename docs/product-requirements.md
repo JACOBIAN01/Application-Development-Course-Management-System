@@ -150,12 +150,15 @@ Students can:
 * View the selected problem statement on the project dashboard
 
 A project can have only one selected problem statement at a time. A student
-may change their selection exactly once per project; further changes are
-not allowed.
+change their selection any number of times, but not more than once every
+24 hours per project. Each selection is logged with who selected it and
+when, and the project card shows this as a short badge (expandable into the
+full log once the statement has been changed). An admin reset clears the
+log and the cooldown.
 
 A Major Project team shares **one** problem statement. Any member may make
 the first pick; it then appears for every teammate, who get no Select or
-Change option. Only the member who selected it may use the one-time change.
+Change option. Only the member who selected it may change it (subject to the same 24-hour cooldown).
 
 **Problem statement exclusivity is per campus, not global.** The same
 problem statement may be selected independently by one student from each
@@ -956,7 +959,7 @@ Environment variables should be used for sensitive configuration.
 20. A student may edit their own email; doing so re-derives their campus but never changes their role.
 21. Teacher/Instructor access is read-only except for triggering a manual GitHub sync ("Sync Now"), entering/editing a Major Project team's marks, and the viva workflow (releasing/deleting their own viva slots, cancelling bookings in their own slots, managing the viva list, recording attendance, reopening Join, and entering viva marks — §14b); rescheduling a viva booking or cancelling another instructor's booking is Administrator-only; editing sync frequency, managing campuses, viewing the full Users list, and resetting or removing any account remain Administrator-only.
 22. Google Sign-In is required to create a new account, but existing password-based accounts (created before self-service password registration was removed) keep logging in with their password unchanged — Google Sign-In is available to them too, alongside their password, and signing in with Google using an email that already has a password-based account links Google to that existing account rather than creating a duplicate.
-23. A student may submit or update their AI chat history link for a project at any time — unlike the problem statement and repository fields, there is no one-time-change restriction, and the link is not externally verified.
+23. A student may submit or update their AI chat history link for a project at any time — unlike the repository field, there is no one-time-change restriction, and the link is not externally verified.
 24. An administrator may reset another administrator's or a teacher's password, but never their own account's password, and never a student's password through that same action — students have their own dedicated reset action.
 25. A URN is mandatory for every student registrant (see §5b); a student without one sees a warning, matching the "no campus assigned" warning pattern (§5a), and may add or edit their own URN at any time from their Profile page. A student created via Google Sign-In has no URN until they add one this way.
 26. A student missing a campus or a URN cannot select or change a problem statement until it is resolved — enforced on both frontend (disabled action, inline message) and backend.
