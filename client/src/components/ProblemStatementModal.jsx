@@ -74,8 +74,8 @@ function ProblemStatementModal({ project, onClose, onSelected }) {
 
       {isChange && (
         <p className="mt-4 rounded border border-surface-border bg-surface-subtle p-3 text-xs text-ink-muted">
-          This is your one allowed change. You will not be able to change your problem statement
-          again after this.
+          Your current problem statement will be released for other students. You can change it
+          again only after 24 hours.
         </p>
       )}
 

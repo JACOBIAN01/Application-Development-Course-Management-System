@@ -19,6 +19,41 @@ function GitHubIcon({ className }) {
   );
 }
 
+const formatShortDate = (value) =>
+  new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+// Who last selected the problem statement and when, as a compact badge. When
+// the statement has been changed, the badge expands into the full log.
+function ProblemStatementBadge({ problemStatement }) {
+  const { history, selectedBy, selectedAt } = problemStatement;
+  const badgeClassName =
+    "inline-flex items-center rounded-full border border-surface-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-ink-muted";
+  const label = `${selectedBy ? `Selected by ${selectedBy}` : "Selected"} · ${formatShortDate(selectedAt)}`;
+
+  if (history.length < 2) {
+    return <span className={badgeClassName}>{label}</span>;
+  }
+
+  return (
+    <details className="text-xs text-ink-muted">
+      <summary className={`${badgeClassName} cursor-pointer list-none hover:text-ink`}>
+        {label} · {history.length - 1} {history.length === 2 ? "change" : "changes"}
+      </summary>
+      <ol className="mt-1.5 space-y-1 border-l border-surface-border pl-3">
+        {[...history].reverse().map((entry) => (
+          <li key={`${entry.selectedAt}-${entry.title}`}>
+            <span className="text-ink">{entry.title}</span>
+            <span className="block text-[11px]">
+              {entry.selectedBy ? `${entry.selectedBy} · ` : ""}
+              {formatShortDate(entry.selectedAt)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 function GitHubProfileLink({ username, className = "" }) {
   return (
     <a
@@ -127,16 +162,29 @@ function ProjectCard({
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Problem Statement</p>
             <div className="mt-1.5">
               {project.problemStatement ? (
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm text-ink-muted">{project.problemStatement.title}</p>
-                  {project.problemStatement.canChange && onSelectProblemStatement && (
-                    <button
-                      onClick={() => onSelectProblemStatement(project)}
-                      disabled={problemStatementLocked}
-                      className="shrink-0 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline"
-                    >
-                      Change
-                    </button>
+                <div className="space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm text-ink-muted">{project.problemStatement.title}</p>
+                    {project.problemStatement.canChange && onSelectProblemStatement && (
+                      <button
+                        onClick={() => onSelectProblemStatement(project)}
+                        disabled={problemStatementLocked || Boolean(project.problemStatement.nextChangeAt)}
+                        title={
+                          project.problemStatement.nextChangeAt
+                            ? `You can change again after ${new Date(project.problemStatement.nextChangeAt).toLocaleString()}`
+                            : undefined
+                        }
+                        className="shrink-0 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline"
+                      >
+                        Change
+                      </button>
+                    )}
+                  </div>
+                  <ProblemStatementBadge problemStatement={project.problemStatement} />
+                  {project.problemStatement.canChange && project.problemStatement.nextChangeAt && (
+                    <p className="text-xs text-ink-muted">
+                      Can be changed again after {new Date(project.problemStatement.nextChangeAt).toLocaleString()}.
+                    </p>
                   )}
                 </div>
               ) : onSelectProblemStatement ? (
