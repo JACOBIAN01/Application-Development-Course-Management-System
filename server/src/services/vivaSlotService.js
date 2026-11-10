@@ -117,7 +117,13 @@ function parseDateRange({ from, to }, now) {
 // ---------- staff: Meet link, campuses, instructors ----------
 
 async function setMyMeetLink(staff, link, now = new Date()) {
-  const normalized = String(link ?? "").trim().replace(/\/+$/, "");
+  // Pasted links often carry zero-width characters, a query string (?authuser=0) or capitals.
+  const normalized = String(link ?? "")
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
+    .trim()
+    .split(/[?#]/)[0]
+    .replace(/\/+$/, "")
+    .toLowerCase();
 
   if (!normalized) {
     const upcoming = await VivaSlot.exists({ instructor: staff._id, startAt: { $gte: addMinutes(now, -SLOT_MINUTES) } });
