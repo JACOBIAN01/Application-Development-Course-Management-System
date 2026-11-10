@@ -123,7 +123,9 @@ async function setMyMeetLink(staff, link, now = new Date()) {
     .trim()
     .split(/[?#]/)[0]
     .replace(/\/+$/, "")
-    .toLowerCase();
+    .toLowerCase()
+    // meet.google.com/meet/abc-defg-hij is the same room as meet.google.com/abc-defg-hij.
+    .replace(/^(https:\/\/meet\.google\.com)\/meet\//, "$1/");
 
   if (!normalized) {
     const upcoming = await VivaSlot.exists({ instructor: staff._id, startAt: { $gte: addMinutes(now, -SLOT_MINUTES) } });

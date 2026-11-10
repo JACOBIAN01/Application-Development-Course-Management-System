@@ -335,6 +335,9 @@ describe("vivaSlotService", () => {
       expect(await service.setMyMeetLink(teacherB, "https://meet.google.com/xyz-abcd-efg/", NOW)).toBe(
         "https://meet.google.com/xyz-abcd-efg"
       );
+      expect(await service.setMyMeetLink(teacherB, "https://meet.google.com/meet/vjs-affp-vpt?authuser=0", NOW)).toBe(
+        "https://meet.google.com/vjs-affp-vpt"
+      );
       await release();
       await expect(service.setMyMeetLink(teacherA, "", NOW)).rejects.toMatchObject({ statusCode: 409 });
     });
