@@ -187,8 +187,8 @@ This runs the backend (`nodemon`, port 5001) and frontend (Vite, port 5173) conc
 | `GOOGLE_SHEETS_CLIENT_EMAIL` | Service account email for Google Sheets access |
 | `GOOGLE_SHEETS_PRIVATE_KEY` | Service account private key |
 | `GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID` | Spreadsheet ID for problem statements |
-| `GOOGLE_SHEETS_VIVA_MARKS_ID` | Spreadsheet ID for viva marks (read-only) |
-| `GOOGLE_SHEETS_MARKS_PORTAL_ID` | Spreadsheet ID for the marks-portal roster (read/write) |
+| `GOOGLE_SHEETS_VIVA_MARKS_ID_<CAMPUS>` | Per-campus spreadsheet ID for viva marks (read/write; e.g. `_ADYPU`, `_RU`) |
+| `GOOGLE_SHEETS_MARKS_PORTAL_ID_<CAMPUS>` | Per-campus spreadsheet ID for the marks-portal roster (read/write) |
 | `SYNC_TRIGGER_SECRET` | Shared secret required on `X-Sync-Secret` to call the internal sync-sweep endpoint |
 | `GOOGLE_OAUTH_CLIENT_ID` | Google OAuth 2.0 Client ID (Web application type), used to verify Google Sign-In credentials. Public/non-secret value — no client secret is needed, since the app uses Google Identity Services' client-side ID-token flow. |
 

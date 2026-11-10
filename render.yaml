@@ -25,9 +25,17 @@ services:
         sync: false
       - key: GOOGLE_SHEETS_PROBLEM_STATEMENTS_ID
         sync: false
-      - key: GOOGLE_SHEETS_VIVA_MARKS_ID
+      - key: GOOGLE_SHEETS_VIVA_MARKS_ID_ADYPU
         sync: false
-      - key: GOOGLE_SHEETS_MARKS_PORTAL_ID
+      - key: GOOGLE_SHEETS_VIVA_MARKS_ID_RU
+        sync: false
+      - key: GOOGLE_SHEETS_VIVA_MARKS_ID_SVYASA
+        sync: false
+      - key: GOOGLE_SHEETS_MARKS_PORTAL_ID_ADYPU
+        sync: false
+      - key: GOOGLE_SHEETS_MARKS_PORTAL_ID_RU
+        sync: false
+      - key: GOOGLE_SHEETS_MARKS_PORTAL_ID_SVYASA
         sync: false
       - key: SYNC_TRIGGER_SECRET
         sync: false
