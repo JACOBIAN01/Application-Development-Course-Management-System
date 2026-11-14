@@ -23,6 +23,9 @@ async function request(path, options = {}) {
   if (!response.ok) {
     const error = new Error(data?.error || "Something went wrong. Please try again.");
     error.status = response.status;
+    // False when the reply didn't come from our API at all (e.g. a proxy
+    // timing out a long request) - lets callers show a better message.
+    error.hasServerMessage = Boolean(data?.error);
     throw error;
   }
 

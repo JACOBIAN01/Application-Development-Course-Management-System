@@ -236,6 +236,7 @@ function SettingsPage() {
   const [lastTeamSync, setLastTeamSync] = useState(null);
   const [syncingTeams, setSyncingTeams] = useState(false);
   const [teamSyncError, setTeamSyncError] = useState(null);
+  const [teamSyncNotice, setTeamSyncNotice] = useState(null);
   const [pendingGroups, setPendingGroups] = useState(null);
   const [pendingGroupsLoadError, setPendingGroupsLoadError] = useState(null);
   const [capstoneSyncSummary, setCapstoneSyncSummary] = useState(null);
@@ -384,12 +385,22 @@ function SettingsPage() {
   async function handleSyncTeams() {
     setSyncingTeams(true);
     setTeamSyncError(null);
+    setTeamSyncNotice(null);
     try {
       const data = await syncTeams();
       setLastTeamSync(data.summary);
       await loadPendingGroups();
     } catch (err) {
-      setTeamSyncError(err.message);
+      // A full sync can outlast the proxy in front of the API, which then
+      // drops the request (502/504) while the sync keeps running and still
+      // saves its summary - so this isn't a real failure.
+      if ([502, 503, 504].includes(err.status) && !err.hasServerMessage) {
+        setTeamSyncNotice(
+          "Team sync is taking longer than usual and is still running. Wait a minute, then reload this page to see the result."
+        );
+      } else {
+        setTeamSyncError(err.message);
+      }
     } finally {
       setSyncingTeams(false);
     }
@@ -839,6 +850,11 @@ function SettingsPage() {
               )}
 
               {teamSyncError && <p className="mt-3 rounded-xl bg-danger/5 px-3 py-2 text-sm text-danger">{teamSyncError}</p>}
+              {teamSyncNotice && (
+                <p role="status" className="mt-3 rounded-xl bg-accent/5 px-3 py-2 text-sm text-ink">
+                  {teamSyncNotice}
+                </p>
+              )}
 
               {canEditDeadlines && (
                 <button
