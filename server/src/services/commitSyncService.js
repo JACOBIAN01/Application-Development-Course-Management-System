@@ -58,6 +58,9 @@ async function insertNewCommits(docs) {
 // which is byte-identical to today's behavior.
 async function syncProjectCommits(project, { memberLookup } = {}) {
   const { owner, name } = project.repository;
+  // GitHub logins are case-insensitive, but the API returns the account's
+  // canonical casing, which often differs from what a student typed.
+  const membersByLogin = new Map([...(memberLookup || [])].map(([login, studentId]) => [login.toLowerCase(), studentId]));
 
   try {
     const rawCommits = await githubService.listCommitsSince(owner, name);
@@ -86,7 +89,7 @@ async function syncProjectCommits(project, { memberLookup } = {}) {
       }
 
       const login = entry.author?.login || null;
-      const matchedStudentId = login ? memberLookup?.get(login) : null;
+      const matchedStudentId = login ? membersByLogin.get(login.toLowerCase()) : null;
 
       docs.push({
         project: project._id,
