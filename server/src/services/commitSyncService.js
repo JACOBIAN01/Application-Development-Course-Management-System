@@ -1,5 +1,6 @@
 const Commit = require("../models/Commit");
 const githubService = require("./githubService");
+const escapeRegExp = require("../utils/escapeRegExp");
 
 const MAX_FILES = 30;
 const MAX_PATCH_LENGTH = 20000; // roughly a few hundred lines
@@ -125,6 +126,35 @@ async function syncProjectCommits(project, { memberLookup } = {}) {
   }
 }
 
+// Credit is assigned at capture time, so a member who saves their GitHub
+// username after their commits were captured would otherwise stay credited
+// to the primary project's owner forever. Re-points only the `student`
+// credit on the team's commits; the captured commit data itself (SHA,
+// message, author, date, diffs) is never touched. Safe to re-run.
+async function creditTeamCommits(team) {
+  if (!team?.primaryProject) {
+    return 0;
+  }
+
+  let updated = 0;
+  for (const member of team.members) {
+    if (!member.githubUsername) {
+      continue;
+    }
+    const studentId = member.student?._id || member.student;
+    const result = await Commit.updateMany(
+      {
+        project: team.primaryProject,
+        "author.login": { $regex: new RegExp(`^${escapeRegExp(member.githubUsername)}$`, "i") },
+        student: { $ne: studentId },
+      },
+      { $set: { student: studentId } }
+    );
+    updated += result.modifiedCount;
+  }
+  return updated;
+}
+
 function truncatePatch(patch) {
   if (!patch) {
     return null;
@@ -165,4 +195,4 @@ async function hydrateCommitDetail(commit, repository) {
   return commit;
 }
 
-module.exports = { syncProjectCommits, hydrateCommitDetail };
+module.exports = { syncProjectCommits, hydrateCommitDetail, creditTeamCommits };

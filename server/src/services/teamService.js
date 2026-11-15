@@ -11,6 +11,7 @@ const campusService = require("./campusService");
 const githubService = require("./githubService");
 const teamRosterService = require("./teamRosterService");
 const capstoneMarkService = require("./capstoneMarkService");
+const commitSyncService = require("./commitSyncService");
 
 const MEMBER_POPULATE = { path: "members.student", select: "name email urn" };
 
@@ -148,6 +149,7 @@ async function updateMyGithubUsername(team, student, username) {
   const entry = team.members.find((m) => memberId(m) === String(student._id));
   entry.githubUsername = username;
   await team.save();
+  await commitSyncService.creditTeamCommits(team);
 
   await teamRosterService.updateGroupMemberGithubUsername(team, String(student._id), username);
   // Refreshes just this student's row's leading columns in ASD/ISD/DE

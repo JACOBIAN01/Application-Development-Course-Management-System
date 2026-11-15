@@ -58,3 +58,35 @@ test("credits a commit to the team member whose stored username differs only in 
   // Unmatched commits still fall back to the project owner.
   expect(bySha.b2).toBe(String(owner));
 });
+
+test("creditTeamCommits moves already-captured commits to a member who saved their username later", async () => {
+  const { creditTeamCommits } = require("../../src/services/commitSyncService");
+  const owner = id();
+  const member = id();
+  const projectId = id();
+  const base = { project: projectId, student: owner, message: "m", committedAt: new Date(), url: "u" };
+  await Commit.create([
+    { ...base, sha: "a1", author: { name: "n", login: "Faizan-902" } },
+    { ...base, sha: "b2", author: { name: "n", login: "someone-else" } },
+    { ...base, sha: "c3", author: { name: "n", login: null } },
+  ]);
+  const team = {
+    primaryProject: projectId,
+    members: [
+      { student: owner, githubUsername: null },
+      { student: member, githubUsername: "faizan-902" },
+    ],
+  };
+
+  expect(await creditTeamCommits(team)).toBe(1);
+  expect(await creditTeamCommits(team)).toBe(0);
+
+  const commits = await Commit.find({ project: projectId }).lean();
+  const bySha = Object.fromEntries(commits.map((c) => [c.sha, c]));
+  expect(String(bySha.a1.student)).toBe(String(member));
+  expect(String(bySha.b2.student)).toBe(String(owner));
+  expect(String(bySha.c3.student)).toBe(String(owner));
+  // Only the credit moves - the captured commit data is untouched.
+  expect(bySha.a1.author.login).toBe("Faizan-902");
+  expect(bySha.a1.message).toBe("m");
+});

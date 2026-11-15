@@ -8,6 +8,7 @@ const columnLetter = require("../utils/sheetColumns");
 const { ROLES, PROJECT_TYPES, TEAM_STATUSES, MAJOR_PROJECT_MODES } = require("../constants");
 const settingsService = require("./settingsService");
 const { readRange, updateRange } = require("./googleSheetsClient");
+const commitSyncService = require("./commitSyncService");
 
 // Must match the actual tab name in the Group Project MasterSheet.
 const SHEET_NAME = "Dash";
@@ -159,6 +160,7 @@ async function syncOneRow({ row, rowNumber, groupName }) {
       }
     });
     await existing.save();
+    await commitSyncService.creditTeamCommits(existing);
     return "updated";
   }
 
@@ -205,6 +207,9 @@ async function syncOneRow({ row, rowNumber, groupName }) {
     await session.endSession();
   }
 
+  // The primary project may already hold commits captured before the team
+  // existed, all credited to its owner.
+  await commitSyncService.creditTeamCommits(team);
   return "created";
 }
 
