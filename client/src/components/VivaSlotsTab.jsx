@@ -284,18 +284,39 @@ const SCOPE_OPTIONS = [
   { value: "all", label: "All" },
 ];
 
+const PERIOD_OPTIONS = [
+  { value: "upcoming", label: "Upcoming" },
+  { value: "past", label: "Past" },
+];
+
+const PAST_DEFAULT_DAYS = 30;
+
+function daysAgoKey(days) {
+  return todayDateKey(new Date(Date.now() - days * 24 * 60 * 60 * 1000));
+}
+
 function VivaSlotsTab({ isAdmin, currentUserId, campuses, instructors, hasMeetLink, onEvaluate }) {
   const { showToast } = useToast();
   const [slots, setSlots] = useState(null);
   const [error, setError] = useState(null);
   const [campusFilter, setCampusFilter] = useState("");
   const [scope, setScope] = useState(isAdmin ? "all" : "mine");
+  const [period, setPeriod] = useState("upcoming");
+  const [pastFrom, setPastFrom] = useState(() => daysAgoKey(PAST_DEFAULT_DAYS));
+  const [pastTo, setPastTo] = useState(() => todayDateKey());
   const [pending, setPending] = useState(null);
   const [rescheduling, setRescheduling] = useState(null);
 
+  const isPast = period === "past";
+  // Upcoming leaves from/to unset so the server applies its default window.
   const filters = useMemo(
-    () => ({ campusId: campusFilter || undefined, instructorId: scope === "mine" ? currentUserId : undefined }),
-    [campusFilter, scope, currentUserId]
+    () => ({
+      campusId: campusFilter || undefined,
+      instructorId: scope === "mine" ? currentUserId : undefined,
+      from: isPast ? pastFrom : undefined,
+      to: isPast ? pastTo : undefined,
+    }),
+    [campusFilter, scope, currentUserId, isPast, pastFrom, pastTo]
   );
 
   const load = useCallback(() => {
@@ -305,7 +326,9 @@ function VivaSlotsTab({ isAdmin, currentUserId, campuses, instructors, hasMeetLi
       .catch((err) => setError(err.message));
   }, [filters]);
 
+  // Clear the list when the filters change so an old range never shows under a new heading.
   useEffect(() => {
+    setSlots(null);
     load();
   }, [load]);
 
@@ -316,14 +339,20 @@ function VivaSlotsTab({ isAdmin, currentUserId, campuses, instructors, hasMeetLi
       if (!byDay.has(key)) byDay.set(key, { key, label: formatVivaDate(slot.startAt), slots: [] });
       byDay.get(key).slots.push(slot);
     }
-    return [...byDay.values()];
-  }, [slots]);
+    const list = [...byDay.values()];
+    // Past sessions read newest first; upcoming ones soonest first.
+    if (isPast) {
+      list.reverse();
+      for (const day of list) day.slots.reverse();
+    }
+    return list;
+  }, [slots, isPast]);
 
   async function handleExport() {
     try {
       const data = await exportVivaSchedule(filters);
       downloadCsv(
-        `viva-schedule-${todayDateKey()}.csv`,
+        isPast ? `viva-schedule-${pastFrom}-to-${pastTo}.csv` : `viva-schedule-${todayDateKey()}.csv`,
         ["Date", "Time (IST)", "Campus", "Instructor", "Student", "URN", "Email", "Attendance"],
         data.rows.map((row) => [
           formatVivaDate(row.startAt),
@@ -355,10 +384,13 @@ function VivaSlotsTab({ isAdmin, currentUserId, campuses, instructors, hasMeetLi
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-[15px] font-semibold tracking-tight text-ink">Upcoming slots</h3>
-            <p className="text-xs text-ink-muted">Next 14 days</p>
+            <h3 className="text-[15px] font-semibold tracking-tight text-ink">{isPast ? "Past slots" : "Upcoming slots"}</h3>
+            <p className="text-xs text-ink-muted">
+              {isPast ? `${formatVivaDate(`${pastFrom}T12:00:00+05:30`)} – ${formatVivaDate(`${pastTo}T12:00:00+05:30`)}` : "Next 14 days"}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Segmented options={PERIOD_OPTIONS} value={period} onChange={setPeriod} ariaLabel="Upcoming or past slots" size="sm" />
             <Segmented options={SCOPE_OPTIONS} value={scope} onChange={setScope} ariaLabel="Whose slots" size="sm" />
             <label className="sr-only" htmlFor="slotCampusFilter">
               Campus
@@ -387,6 +419,32 @@ function VivaSlotsTab({ isAdmin, currentUserId, campuses, instructors, hasMeetLi
           </div>
         </div>
 
+        {isPast && (
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <label className="block">
+              <span className="text-[11px] font-medium text-ink-muted">From</span>
+              <input
+                type="date"
+                value={pastFrom}
+                max={pastTo}
+                onChange={(event) => event.target.value && setPastFrom(event.target.value)}
+                className="mt-1 block rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-xs text-ink outline-none focus:border-accent"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[11px] font-medium text-ink-muted">To</span>
+              <input
+                type="date"
+                value={pastTo}
+                min={pastFrom}
+                max={todayDateKey()}
+                onChange={(event) => event.target.value && setPastTo(event.target.value)}
+                className="mt-1 block rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-xs text-ink outline-none focus:border-accent"
+              />
+            </label>
+          </div>
+        )}
+
         <div className="mt-4">
           {error && <p className="rounded-2xl bg-danger/5 px-4 py-3 text-sm text-danger">Unable to load viva slots. Please try again.</p>}
           {!error && !slots && <div className="h-40 animate-pulse rounded-2xl bg-surface-light/60" aria-label="Loading viva slots" />}
@@ -395,8 +453,8 @@ function VivaSlotsTab({ isAdmin, currentUserId, campuses, instructors, hasMeetLi
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-light text-primary">
                 <IconCalendar className="h-5 w-5" />
               </span>
-              <p className="mt-3 text-sm font-medium text-ink">No slots in the next 14 days</p>
-              <p className="mt-1 text-xs text-ink-muted">Released slots appear here.</p>
+              <p className="mt-3 text-sm font-medium text-ink">{isPast ? "No slots in this date range" : "No slots in the next 14 days"}</p>
+              <p className="mt-1 text-xs text-ink-muted">{isPast ? "Try a wider date range." : "Released slots appear here."}</p>
             </div>
           )}
           <div className="flex flex-col gap-8">
