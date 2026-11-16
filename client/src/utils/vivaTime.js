@@ -6,7 +6,7 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", { timeZone: TIMEZONE, weekda
 const timeFormat = new Intl.DateTimeFormat("en-IN", { timeZone: TIMEZONE, hour: "numeric", minute: "2-digit", hour12: true });
 const keyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 
-export const VIVA_HOURS = [10, 11, 12, 13, 14, 15, 16, 17];
+export const VIVA_HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 
 export function formatVivaDate(value) {
   return dateFormat.format(new Date(value));

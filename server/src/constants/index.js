@@ -69,7 +69,7 @@ const VIVA = Object.freeze({
   SEAT_MINUTES: 15,
   SEATS_PER_SLOT: 4, // 60 / SEAT_MINUTES
   FIRST_HOUR: 10, // first slot 10-11 AM
-  LAST_HOUR: 17, // last slot 5-6 PM
+  LAST_HOUR: 20, // last slot 8-9 PM
   MAX_DAYS_AHEAD: 60,
   BOOKING_CUTOFF_MINUTES: 60,
   JOIN_EARLY_MINUTES: 2,

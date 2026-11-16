@@ -89,10 +89,15 @@ describe("vivaSlotService", () => {
       ).rejects.toMatchObject({ statusCode: 403 });
     });
 
+    it("accepts the 8-9 PM slot as the last hour", async () => {
+      const result = await service.releaseSlots(teacherA, { date: DATE, hours: [20], campusId: adypu._id }, NOW);
+      expect(result.created).toBe(1);
+    });
+
     it("rejects bad input", async () => {
       const base = { date: DATE, hours: [10], campusId: adypu._id };
       await expect(service.releaseSlots(teacherA, { ...base, hours: [9] }, NOW)).rejects.toMatchObject({ statusCode: 400 });
-      await expect(service.releaseSlots(teacherA, { ...base, hours: [18] }, NOW)).rejects.toMatchObject({ statusCode: 400 });
+      await expect(service.releaseSlots(teacherA, { ...base, hours: [21] }, NOW)).rejects.toMatchObject({ statusCode: 400 });
       await expect(service.releaseSlots(teacherA, { ...base, date: "2026-11-11" }, NOW)).rejects.toMatchObject({ statusCode: 400 });
       await expect(service.releaseSlots(teacherA, { ...base, date: "2027-03-01" }, NOW)).rejects.toMatchObject({ statusCode: 400 });
       await expect(service.releaseSlots(teacherB, base, NOW)).rejects.toMatchObject({ statusCode: 400 }); // no Meet link

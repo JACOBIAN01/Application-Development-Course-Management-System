@@ -539,7 +539,7 @@ Not Evaluated
 Vivas run as scheduled Google Meet calls. All times are IST.
 
 **Slots.** An Administrator or Instructor releases 1-hour slots between
-10 AM and 6 PM on a date, for one chosen campus (default ADYPU). An
+10 AM and 9 PM on a date, for one chosen campus (default ADYPU). An
 Administrator may release on behalf of an instructor. Each hour has four
 15-minute seats. An instructor can't hold two slots in the same hour. A
 slot can be deleted by its instructor or an Administrator only while no

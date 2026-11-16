@@ -102,7 +102,7 @@ function ReleaseForm({ isAdmin, currentUserId, campuses, instructors, hasMeetLin
 
         <fieldset className="mt-5">
           <legend className={labelClass}>Hours (IST)</legend>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
             {VIVA_HOURS.map((hour) => {
               const checked = hours.includes(hour);
               return (

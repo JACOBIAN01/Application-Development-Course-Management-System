@@ -380,7 +380,7 @@ live only in the Viva Marks sheet; `VivaMarkLog` is just the audit trail.
 |---|---|---|
 | `instructor` | ObjectId ref `User` | whose Meet room / agenda |
 | `campus` | ObjectId ref `Campus` | only this campus's students can book it |
-| `startAt` | Date | start of the IST hour (10:00–17:00) |
+| `startAt` | Date | start of the IST hour (10:00–20:00) |
 | `createdBy` | ObjectId ref `User` | differs from `instructor` when an admin released it |
 | `revision` | Number | bumped inside booking transactions so a booking and a concurrent slot delete conflict |
 

@@ -476,7 +476,7 @@ Ownership rules (own slot vs admin) are enforced in `vivaSlotService`.
 | GET | `/api/viva/campuses` | Active campuses + `vivaSheetConfigured`. |
 | GET | `/api/viva/instructors` | admin. For "release on behalf". |
 | GET | `/api/viva/slots` | Query `from`, `to` (YYYY-MM-DD, default today → +14 days), `campusId`, `instructorId`. Seats include booked student + attendance. |
-| POST | `/api/viva/slots` | Body `{ date, hours: [10..17], campusId, instructorId? }` (`instructorId` admin only). `?preview=true` validates and returns counts without writing. Existing hours are skipped. |
+| POST | `/api/viva/slots` | Body `{ date, hours: [10..20], campusId, instructorId? }` (`instructorId` admin only). `?preview=true` validates and returns counts without writing. Existing hours are skipped. |
 | DELETE | `/api/viva/slots/:slotId` | Owner/admin, only with no active booking (409). |
 | GET | `/api/viva/agenda/today` | Caller's seats today with `isNow`/`isNext` and sheet mark. Admin may pass `instructorId`. |
 | GET | `/api/viva/schedule/export` | Same filters as list; flat rows for CSV. |
