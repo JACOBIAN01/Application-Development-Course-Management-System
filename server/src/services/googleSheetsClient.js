@@ -111,6 +111,18 @@ async function readRange(spreadsheetId, range) {
   );
 }
 
+// Several ranges of one spreadsheet in a single read (one quota unit),
+// returned in the same order as `ranges`.
+async function batchReadRanges(spreadsheetId, ranges) {
+  return readLimiter.schedule(() =>
+    withRetry(async () => {
+      const sheets = getSheetsClient();
+      const response = await sheets.spreadsheets.values.batchGet({ spreadsheetId, ranges });
+      return (response.data.valueRanges || []).map((valueRange) => valueRange.values || []);
+    })
+  );
+}
+
 async function updateRange(spreadsheetId, range, values) {
   return writeLimiter.schedule(() =>
     withRetry(async () => {
@@ -217,4 +229,4 @@ async function deleteColumn(spreadsheetId, sheetId, columnIndex) {
   );
 }
 
-module.exports = { readRange, updateRange, appendRow, clearRange, getSheetId, insertColumnBefore, deleteColumn };
+module.exports = { readRange, batchReadRanges, updateRange, appendRow, clearRange, getSheetId, insertColumnBefore, deleteColumn };

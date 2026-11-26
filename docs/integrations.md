@@ -388,6 +388,36 @@ sheet-name-qualified (`'Sheet1'!...`), matching the other two sheet
 integrations, after confirming an unqualified range specifically breaks
 `append`'s table-detection.
 
+### Major Project marks (evaluation + video sheets)
+
+**Service:** `server/src/services/majorProjectMarksService.js` — read-only,
+backs `GET /api/marks/me/major-project` and the staff
+`GET /api/students/:studentId/marks`. Major Project /100 = consistency /30
++ project /30 + video /40, weighted to /15. Three single (not per-campus)
+spreadsheets:
+
+- **`GOOGLE_SHEETS_MAJOR_EVAL_ID`** (Capstone_Evaluation_FINAL), data from
+  row 5, read with one `values.batchGet`:
+  - `Evaluation` — keyed by URN (C): team ID (A), consistency mark (F),
+    consistency remarks for the student (L).
+  - `Consistency Detail` — keyed by URN (B): commits (F), active days (G),
+    date case (M). Back-dated commits = "Yes" only when the date case is
+    `typed dates`.
+  - `Project Breakdown` — keyed by team ID (A): only the columns highlighted
+    green for students (A–D, F–R): repo, description, tech stack, five
+    criterion scores (F–J), total (K), remarks (L), per-criterion feedback
+    (M–Q), combined feedback (R). Branch (E) and internal columns (S onward)
+    are never read.
+- **`GOOGLE_SHEETS_AD_VIDEO_ID`** and **`GOOGLE_SHEETS_ISD_VIDEO_ID`** —
+  `Grades!A2:J`, keyed by URN (A): Q1–Q5 /8 (C–G), total /40 (H),
+  question-wise (I) and detailed (J) feedback. Each student is in exactly
+  one of the two; the internal "Remarks" column (K) is never read.
+
+Parsed sheets are cached in memory for 2 minutes, because every student's
+page load needs all three and the shared read quota is 50/minute. A failed
+read is never cached. A student not in the sheets (or with no URN) gets
+nulls, shown as "Grading in progress"; a Sheets failure is a 502.
+
 ### Group Project MasterSheet (team roster + capstone marks)
 
 **Services:** `server/src/services/teamRosterService.js` (roster sync),

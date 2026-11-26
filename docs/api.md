@@ -516,6 +516,33 @@ Response `200`:
 }
 ```
 
+`marks.isCapstoneTeamed` is `true` for students on a Major Project team;
+their Major Project mark comes from the endpoint below instead.
+
+### `GET /api/marks/me/major-project`
+Requires auth, **student** role. The caller's group Major Project marks,
+read live from the Major Project evaluation sheets (see
+`docs/integrations.md`, cached for up to 2 minutes). Kept separate from
+`/marks/me` so a failure here never hides the other marks. A student not in
+the sheets gets all nulls — not an error. 502 if a sheet is unreachable.
+
+Response `200`:
+```json
+{
+  "majorProject": {
+    "total100": number | null,   // consistency + project + video, once all three are graded
+    "total15": number | null,    // total100 weighted to 15
+    "consistency": { "mark", "commits", "activeDays", "backDated": boolean, "remarks" } | null,
+    "project": { "teamId", "repo", "description", "techStack",
+                 "criteria": [{ "label", "max", "score", "feedback" }],
+                 "total", "remarks", "combinedFeedback" } | null,
+    "video": { "source": "AD" | "ISD Online",
+               "questions": [{ "label", "max", "score" }],
+               "total", "questionFeedback", "detailedFeedback" } | null
+  }
+}
+```
+
 ---
 
 ## Students — `/api/students`

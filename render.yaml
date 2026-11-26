@@ -37,6 +37,12 @@ services:
         sync: false
       - key: GOOGLE_SHEETS_MARKS_PORTAL_ID_SVYASA
         sync: false
+      - key: GOOGLE_SHEETS_MAJOR_EVAL_ID
+        sync: false
+      - key: GOOGLE_SHEETS_AD_VIDEO_ID
+        sync: false
+      - key: GOOGLE_SHEETS_ISD_VIDEO_ID
+        sync: false
       - key: SYNC_TRIGGER_SECRET
         sync: false
 

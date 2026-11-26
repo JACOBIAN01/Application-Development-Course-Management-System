@@ -20,6 +20,10 @@ const SHEET_DEFINITIONS = [
   // marks - all 4 project types are columns in this one per-campus sheet.
   { label: "Marks Portal (Major/Terminal/Desktop/Mobile)", scope: "campus", envPrefix: "GOOGLE_SHEETS_MARKS_PORTAL_ID" },
   { label: "Viva Marks", scope: "campus", envPrefix: "GOOGLE_SHEETS_VIVA_MARKS_ID" },
+  // Major Project (capstone) evaluation: consistency + project + video.
+  { label: "Major Project Evaluation (Capstone_Evaluation_FINAL)", scope: "global", envVar: "GOOGLE_SHEETS_MAJOR_EVAL_ID" },
+  { label: "Major Project Video Grades - AD", scope: "global", envVar: "GOOGLE_SHEETS_AD_VIDEO_ID" },
+  { label: "Major Project Video Grades - ISD Online", scope: "global", envVar: "GOOGLE_SHEETS_ISD_VIDEO_ID" },
 ];
 
 function buildSheetUrl(spreadsheetId) {
