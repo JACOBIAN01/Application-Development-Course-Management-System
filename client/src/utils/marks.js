@@ -7,9 +7,9 @@ export const INDIVIDUAL_PROJECT_MARK_ROWS = [
 ];
 
 export const TEAM_PROJECT_MARK_ROWS = [
-  { key: "isd", label: "Major Project", max: 15 }, // ISD subject score, shown to students as their group Major Project
-  { key: "de", label: "DE", max: 100, pendingLabel: "Grading in progress" },
-  { key: "asd", label: "ASD", max: null, pendingLabel: "Grading in progress" }, // no fixed total in the source rubric — admin sets maxMarks per criterion; shown unbounded, excluded from the grand total
+  // Group Major Project: consistency + project + video out of 100, weighted
+  // to 15. Read from the Major Project evaluation sheets (see withMajorProject).
+  { key: "majorProject15", label: "Major Project", max: 15, pendingLabel: "Grading in progress", expandable: true },
   { key: "terminalProject", label: "Terminal Application", max: 5 },
   { key: "desktopProject", label: "Desktop Application", max: 5 },
   { key: "mobileProject", label: "Mobile Application", max: 5 },
@@ -19,7 +19,7 @@ export const TEAM_PROJECT_MARK_ROWS = [
 export const VIVA_MARK_ROWS = [{ key: "viva", label: "Viva", max: 10 }];
 
 // `pendingLabel` lets a row replace "Not Evaluated" while its grading is
-// still underway (DE, ASD).
+// still underway (the group Major Project).
 export function formatMark(mark, pendingLabel = "Not Evaluated") {
   return mark === null || mark === undefined ? pendingLabel : mark;
 }
@@ -40,4 +40,14 @@ export function computeGrandTotal(marks, viva, projectRows) {
   const values = [...scored.map((row) => marks[row.key]), ...VIVA_MARK_ROWS.map((row) => viva[row.key])];
   const allEvaluated = values.every((value) => value !== null && value !== undefined);
   return allEvaluated ? values.reduce((sum, value) => sum + value, 0) : null;
+}
+
+// Adds the weighted group Major Project mark (GET /marks/me/major-project)
+// to the Marks Portal marks, so the rows and totals above can read it like
+// any other mark.
+export function withMajorProject(marks, majorProject) {
+  if (!marks) {
+    return marks;
+  }
+  return { ...marks, majorProject15: majorProject?.total15 ?? null };
 }

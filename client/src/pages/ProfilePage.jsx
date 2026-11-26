@@ -2,15 +2,10 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { listProjects } from "../api/projects";
-import { getMyMarks } from "../api/marks";
+import { getMyMarks, getMyMajorProjectMarks } from "../api/marks";
 import { getMyVivaMarks } from "../api/viva";
-import {
-  INDIVIDUAL_PROJECT_MARK_ROWS,
-  TEAM_PROJECT_MARK_ROWS,
-  formatMark,
-  grandTotalMax as computeGrandTotalMax,
-  computeGrandTotal,
-} from "../utils/marks";
+import { formatMark } from "../utils/marks";
+import { marksSummary } from "../components/StudentMarksTable";
 import AppHeader from "../components/AppHeader";
 import RoleBadge from "../components/RoleBadge";
 import CampusBadge from "../components/CampusBadge";
@@ -54,6 +49,7 @@ function ProfilePage() {
   const [marks, setMarks] = useState(null);
   const [viva, setViva] = useState(null);
   const [marksError, setMarksError] = useState(null);
+  const [majorProject, setMajorProject] = useState(null);
 
   useEffect(() => {
     if (!isStudent) {
@@ -65,16 +61,20 @@ function ProfilePage() {
       .catch((err) => setProjectsError(err.message));
 
     Promise.all([getMyMarks(), getMyVivaMarks()])
-      .then(([marksData, vivaData]) => {
+      .then(async ([marksData, vivaData]) => {
+        // The group Major Project mark is part of the total for team
+        // students; if it can't be read, the total just stays "—".
+        if (marksData.marks.isCapstoneTeamed) {
+          const majorProjectData = await getMyMajorProjectMarks().catch(() => null);
+          setMajorProject(majorProjectData?.majorProject ?? null);
+        }
         setMarks(marksData.marks);
         setViva(vivaData.viva);
       })
       .catch((err) => setMarksError(err.message));
   }, [isStudent]);
 
-  const projectMarkRows = marks ? (marks.isCapstoneTeamed ? TEAM_PROJECT_MARK_ROWS : INDIVIDUAL_PROJECT_MARK_ROWS) : null;
-  const grandTotal = projectMarkRows ? computeGrandTotal(marks, viva, projectMarkRows) : null;
-  const grandTotalMax = projectMarkRows ? computeGrandTotalMax(projectMarkRows) : null;
+  const { grandTotal, grandTotalMax } = marksSummary(marks, viva, majorProject);
   const totalCommits = projects?.reduce((sum, project) => sum + project.commitCount, 0) ?? 0;
 
   const identityCard = (
