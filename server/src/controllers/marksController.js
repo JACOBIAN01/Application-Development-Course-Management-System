@@ -1,5 +1,7 @@
 const studentMarksService = require("../services/studentMarksService");
 const majorProjectMarksService = require("../services/majorProjectMarksService");
+const projectBreakdownService = require("../services/projectBreakdownService");
+const campusService = require("../services/campusService");
 
 async function getMyMarks(req, res, next) {
   try {
@@ -21,4 +23,16 @@ async function getMyMajorProjectMarks(req, res, next) {
   }
 }
 
-module.exports = { getMyMarks, getMyMajorProjectMarks };
+// Component-wise marks and remarks for Terminal / Desktop / Mobile. Separate
+// for the same reason as above.
+async function getMyProjectBreakdowns(req, res, next) {
+  try {
+    const campusName = await campusService.getCampusNameById(req.user.campus);
+    const breakdowns = await projectBreakdownService.getProjectBreakdowns(req.user.urn, campusName);
+    res.json({ breakdowns });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { getMyMarks, getMyMajorProjectMarks, getMyProjectBreakdowns };

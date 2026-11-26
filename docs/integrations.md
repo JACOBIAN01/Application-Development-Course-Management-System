@@ -388,6 +388,21 @@ sheet-name-qualified (`'Sheet1'!...`), matching the other two sheet
 integrations, after confirming an unqualified range specifically breaks
 `append`'s table-detection.
 
+### Terminal / Desktop / Mobile component marks
+
+**Service:** `server/src/services/projectBreakdownService.js` — read-only,
+backs `GET /api/marks/me/project-breakdowns` and the staff marks view.
+Reads the `Terminal`, `Desktop` and `Mobile` tabs of the campus's Marks
+Portal sheet in one `values.batchGet`, cached 2 minutes. Those tabs copy
+each project's master sheet with `IMPORTRANGE`, so edits belong in the
+master sheets. Columns are found from the header row: URN (A), repo (D),
+every column between the repo and "Total Marks" is a rubric component,
+"Remarks" is the reviewer's note (staff only) and "Remarks (for students)"
+is what students see. Each component's maximum is fixed in the service
+(Terminal 20, Desktop 10, Mobile 10) because the headers don't all state it.
+A campus sheet without these tabs (RU) shows nothing, not an error. The /5
+mark shown on the Marks Portal still comes from `Sheet1`.
+
 ### Major Project marks (evaluation + video sheets)
 
 **Service:** `server/src/services/majorProjectMarksService.js` — read-only,

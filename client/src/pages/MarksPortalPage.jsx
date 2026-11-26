@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getMyMarks, getMyMajorProjectMarks } from "../api/marks";
+import { getMyMarks, getMyMajorProjectMarks, getMyProjectBreakdowns } from "../api/marks";
 import { getMyVivaMarks } from "../api/viva";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
@@ -19,6 +19,9 @@ function MarksPortalPage() {
   // students on a Major Project team - nobody else has these marks.
   const [majorProject, setMajorProject] = useState(undefined);
   const [majorProjectError, setMajorProjectError] = useState(null);
+  // Component-wise Terminal/Desktop/Mobile marks. Optional extra detail: if
+  // it fails to load, those rows simply aren't expandable.
+  const [breakdowns, setBreakdowns] = useState(null);
   const isCapstoneTeamed = Boolean(marks?.isCapstoneTeamed);
 
   useEffect(() => {
@@ -29,6 +32,10 @@ function MarksPortalPage() {
     getMyVivaMarks()
       .then((data) => setViva(data.viva))
       .catch((err) => setVivaError(err.message));
+
+    getMyProjectBreakdowns()
+      .then((data) => setBreakdowns(data.breakdowns))
+      .catch(() => setBreakdowns(null));
   }, []);
 
   useEffect(() => {
@@ -76,6 +83,7 @@ function MarksPortalPage() {
             majorProject={majorProject}
             majorProjectLoading={isCapstoneTeamed && majorProject === undefined && !majorProjectError}
             majorProjectError={majorProjectError}
+            breakdowns={breakdowns}
           />
         </section>
       </main>

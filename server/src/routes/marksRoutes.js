@@ -8,5 +8,6 @@ const router = express.Router();
 
 router.get("/me", requireAuth, requireRole(ROLES.STUDENT), marksController.getMyMarks);
 router.get("/me/major-project", requireAuth, requireRole(ROLES.STUDENT), marksController.getMyMajorProjectMarks);
+router.get("/me/project-breakdowns", requireAuth, requireRole(ROLES.STUDENT), marksController.getMyProjectBreakdowns);
 
 module.exports = router;

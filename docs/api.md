@@ -519,6 +519,27 @@ Response `200`:
 `marks.isCapstoneTeamed` is `true` for students on a Major Project team;
 their Major Project mark comes from the endpoint below instead.
 
+### `GET /api/marks/me/project-breakdowns`
+Requires auth, **student** role. Component-wise marks and feedback for the
+caller's Terminal, Desktop and Mobile projects, from the `Terminal`,
+`Desktop` and `Mobile` tabs of their campus's Marks Portal sheet (cached up
+to 2 minutes). Each project is `null` until graded; a campus sheet without
+these tabs gives all nulls. 502 if the sheet is unreachable.
+
+Response `200`:
+```json
+{
+  "breakdowns": {
+    "terminalProject": { "repo", "components": [{ "label", "max", "score" }], "total", "totalMax", "remarks" } | null,
+    "desktopProject": { ... } | null,
+    "mobileProject": { ... } | null
+  }
+}
+```
+`remarks` comes only from the tab's "Remarks (for students)" column, and is
+`null` when that column doesn't exist; the reviewer's own "Remarks" column
+is never sent to students.
+
 ### `GET /api/marks/me/major-project`
 Requires auth, **student** role. The caller's group Major Project marks,
 read live from the Major Project evaluation sheets (see
@@ -566,9 +587,11 @@ student's marks — the same values the student sees on their Marks Portal.
 fails on its own: its `*Error` field is set and the other parts still return.
 
 Response `200`: `{ student: { id, name, email, urn, campus }, marks, marksError,
-viva, vivaError, majorProject, majorProjectError }` — `marks` as in
+viva, vivaError, majorProject, majorProjectError, breakdowns, breakdownsError }` — `marks` as in
 `GET /api/marks/me`, `viva` as in `GET /api/viva/me`, `majorProject` as in
-`GET /api/marks/me/major-project`.
+`GET /api/marks/me/major-project`, `breakdowns` as in
+`GET /api/marks/me/project-breakdowns` plus `staffRemarks` (the reviewer's
+own "Remarks" column) on each project.
 
 ### `POST /api/students/:studentId/projects/:projectId/clear-repository`
 Requires auth, **admin only** (Phase 25 — not teacher). Fully undoes a

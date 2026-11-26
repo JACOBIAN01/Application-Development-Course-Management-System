@@ -242,6 +242,61 @@ function MajorProjectDetail({ majorProject, loading, error }) {
   );
 }
 
+// Terminal / Desktop / Mobile: one table of rubric components, then the
+// written feedback. Staff also see the reviewer's own remarks.
+function ProjectBreakdownDetail({ breakdown, showStaffRemarks }) {
+  return (
+    <div className="space-y-4">
+      {breakdown.repo && (
+        <p className="text-sm">
+          <span className="text-ink-muted">Repository: </span>
+          <a href={breakdown.repo} target="_blank" rel="noopener noreferrer" className="break-all text-accent hover:underline">
+            {breakdown.repo}
+          </a>
+        </p>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-surface-border text-xs uppercase tracking-wide text-ink-muted">
+            <tr>
+              <th className="py-2 pr-4 font-medium">Component</th>
+              <th className="py-2 text-right font-medium whitespace-nowrap">Marks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {breakdown.components.map((component) => (
+              <tr key={component.label} className="border-b border-surface-border">
+                <td className="py-2 pr-4 text-ink">{component.label}</td>
+                <td className="py-2 text-right font-medium text-ink whitespace-nowrap">
+                  {hasValue(component.score) ? `${component.score} / ${component.max}` : "—"}
+                </td>
+              </tr>
+            ))}
+            <tr>
+              <td className="py-2 pr-4 font-semibold text-ink">Total</td>
+              <td className="py-2 text-right font-semibold text-ink whitespace-nowrap">
+                {hasValue(breakdown.total) ? `${breakdown.total} / ${breakdown.totalMax}` : "—"}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {breakdown.remarks && (
+        <div className="rounded-md bg-surface-subtle p-3">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Feedback</p>
+          <Paragraphs text={breakdown.remarks} />
+        </div>
+      )}
+      {showStaffRemarks && (
+        <div className="rounded-md border border-dashed border-surface-border p-3">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Reviewer remarks (staff only)</p>
+          {breakdown.staffRemarks ? <Paragraphs text={breakdown.staffRemarks} /> : <p className="text-sm text-ink-muted">None.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ChevronIcon({ open }) {
   return (
     <svg
@@ -274,7 +329,17 @@ function MarkCell({ row, majorProjectLoading, majorProjectError }) {
   );
 }
 
-function StudentMarksTable({ marks, marksError, viva, vivaError, majorProject, majorProjectLoading, majorProjectError }) {
+function StudentMarksTable({
+  marks,
+  marksError,
+  viva,
+  vivaError,
+  majorProject,
+  majorProjectLoading,
+  majorProjectError,
+  breakdowns,
+  showStaffRemarks = false,
+}) {
   const [openRow, setOpenRow] = useState(null);
   const { projectRows, grandTotal, grandTotalMax } = marksSummary(marks, viva, majorProject);
   const vivaRows = viva ? VIVA_MARK_ROWS.map((row) => ({ ...row, value: viva[row.key] })) : null;
@@ -290,12 +355,14 @@ function StudentMarksTable({ marks, marksError, viva, vivaError, majorProject, m
       <tbody>
         {projectRows ? (
           projectRows.map((row) => {
+            const breakdown = breakdowns?.[row.key] || null;
+            const canExpand = row.expandable || Boolean(breakdown);
             const isOpen = openRow === row.key;
             const detailId = `marks-detail-${row.key}`;
             return [
               <tr key={row.key} className="border-b border-surface-border last:border-0">
                 <td className="py-3 text-ink">
-                  {row.expandable ? (
+                  {canExpand ? (
                     <button
                       type="button"
                       onClick={() => setOpenRow(isOpen ? null : row.key)}
@@ -315,14 +382,18 @@ function StudentMarksTable({ marks, marksError, viva, vivaError, majorProject, m
                   <MarkCell row={row} majorProjectLoading={majorProjectLoading} majorProjectError={majorProjectError} />
                 </td>
               </tr>,
-              row.expandable && isOpen && (
+              canExpand && isOpen && (
                 <tr key={`${row.key}-detail`} id={detailId} className="border-b border-surface-border">
                   <td colSpan={2} className="bg-surface-subtle/50 px-3 py-4 sm:px-4">
-                    <MajorProjectDetail
-                      majorProject={majorProject}
-                      loading={majorProjectLoading}
-                      error={majorProjectError}
-                    />
+                    {row.expandable ? (
+                      <MajorProjectDetail
+                        majorProject={majorProject}
+                        loading={majorProjectLoading}
+                        error={majorProjectError}
+                      />
+                    ) : (
+                      <ProjectBreakdownDetail breakdown={breakdown} showStaffRemarks={showStaffRemarks} />
+                    )}
                   </td>
                 </tr>
               ),

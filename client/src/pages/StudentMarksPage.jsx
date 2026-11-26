@@ -53,7 +53,7 @@ function StudentMarksPage() {
           <h2 className="text-[15px] font-semibold tracking-tight text-ink">Marks</h2>
           <p className="mt-1 text-xs text-ink-muted">
             Project and viva evaluation marks{grandTotalMax !== null ? `, out of ${grandTotalMax} for continuous assessment.` : "."}
-            {data.marks?.isCapstoneTeamed && " Click Major Project to see the breakdown and feedback."}
+            {" Click a project name to see its component marks and feedback."}
           </p>
           <div className="mt-4">
             <StudentMarksTable
@@ -64,8 +64,13 @@ function StudentMarksPage() {
               majorProject={data.majorProject}
               majorProjectLoading={false}
               majorProjectError={data.majorProjectError}
+              breakdowns={data.breakdowns}
+              showStaffRemarks
             />
           </div>
+          {data.breakdownsError && (
+            <p className="mt-3 text-xs text-danger">Component marks for Terminal, Desktop and Mobile could not be loaded.</p>
+          )}
         </section>
       )}
     </AdminShell>

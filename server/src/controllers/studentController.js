@@ -6,6 +6,7 @@ const studentService = require("../services/studentService");
 const studentMarksService = require("../services/studentMarksService");
 const majorProjectMarksService = require("../services/majorProjectMarksService");
 const vivaService = require("../services/vivaService");
+const projectBreakdownService = require("../services/projectBreakdownService");
 const teamService = require("../services/teamService");
 const Team = require("../models/Team");
 const { TEAM_STATUSES } = require("../constants");
@@ -74,10 +75,13 @@ async function getStudentMarks(req, res, next) {
       throw new AppError("Student not found.", 404);
     }
 
-    const [marksResult, vivaResult, majorProjectResult] = await Promise.allSettled([
+    const campusName = student.campus?.name || null;
+    const [marksResult, vivaResult, majorProjectResult, breakdownsResult] = await Promise.allSettled([
       studentMarksService.getStudentMarks(student),
-      vivaService.getVivaMarks(student.urn, student.campus?.name || null),
+      vivaService.getVivaMarks(student.urn, campusName),
       majorProjectMarksService.getMajorProjectMarks(student.urn),
+      // Staff also get the reviewer's own remarks alongside the student version.
+      projectBreakdownService.getProjectBreakdowns(student.urn, campusName, { includeStaffRemarks: true }),
     ]);
 
     // Only AppError messages are written for users; anything else stays in the logs.
@@ -96,6 +100,8 @@ async function getStudentMarks(req, res, next) {
       vivaError: errorMessage(vivaResult),
       majorProject: majorProjectResult.status === "fulfilled" ? majorProjectResult.value : null,
       majorProjectError: errorMessage(majorProjectResult),
+      breakdowns: breakdownsResult.status === "fulfilled" ? breakdownsResult.value : null,
+      breakdownsError: errorMessage(breakdownsResult),
     });
   } catch (error) {
     next(error);

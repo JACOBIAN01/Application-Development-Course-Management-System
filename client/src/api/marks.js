@@ -7,3 +7,7 @@ export function getMyMarks() {
 export function getMyMajorProjectMarks() {
   return request("/marks/me/major-project");
 }
+
+export function getMyProjectBreakdowns() {
+  return request("/marks/me/project-breakdowns");
+}
