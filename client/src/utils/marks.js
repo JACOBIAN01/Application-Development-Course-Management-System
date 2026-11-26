@@ -7,7 +7,7 @@ export const INDIVIDUAL_PROJECT_MARK_ROWS = [
 ];
 
 export const TEAM_PROJECT_MARK_ROWS = [
-  { key: "isd", label: "ISD", max: 15 },
+  { key: "isd", label: "Major Project", max: 15 }, // ISD subject score, shown to students as their group Major Project
   { key: "de", label: "DE", max: 100 },
   { key: "asd", label: "ASD", max: null }, // no fixed total in the source rubric — admin sets maxMarks per criterion; shown unbounded, excluded from the grand total
   { key: "terminalProject", label: "Terminal Application", max: 5 },
