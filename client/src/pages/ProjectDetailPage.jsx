@@ -18,7 +18,7 @@ const EXECUTABLE_PROJECT_TYPES = ["Desktop Application", "Mobile Application"];
 
 const CAPSTONE_SUBJECTS = [
   { id: "asd", label: "ASD" },
-  { id: "isd", label: "ISD" },
+  { id: "isd", label: "Major Project" }, // the ISD subject, shown everywhere as the group Major Project
   { id: "de", label: "DE" },
 ];
 
@@ -131,11 +131,12 @@ function FlatSubjectMarkRow({ team, member, subject, rubric, mark, canEdit, onSa
 }
 
 function FlatSubjectMarksTable({ team, subject, rubric, members, marks, canEdit, onSaved }) {
+  const subjectLabel = CAPSTONE_SUBJECTS.find((s) => s.id === subject)?.label ?? subject.toUpperCase();
   if (rubric.length === 0) {
-    return <p className="text-sm text-ink-muted">No {subject.toUpperCase()} rubric has been configured yet.</p>;
+    return <p className="text-sm text-ink-muted">No {subjectLabel} rubric has been configured yet.</p>;
   }
   if (members.length === 0) {
-    return <p className="text-sm text-ink-muted">No {subject.toUpperCase()} marks recorded yet.</p>;
+    return <p className="text-sm text-ink-muted">No {subjectLabel} marks recorded yet.</p>;
   }
 
   return (
@@ -676,7 +677,7 @@ function ProjectDetailPage() {
 
             {project.team && teamDetails && capstoneRubrics && (
               <section className="mt-4 rounded-md border border-surface-border bg-white p-5">
-                <h2 className="text-sm font-semibold text-ink">Capstone Marks (ASD / ISD / DE)</h2>
+                <h2 className="text-sm font-semibold text-ink">Capstone Marks (ASD / Major Project / DE)</h2>
                 <p className="mt-1 text-xs text-ink-muted">
                   Each team member is graded individually per subject based on their own contribution.
                 </p>

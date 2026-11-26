@@ -932,7 +932,7 @@ function SettingsPage() {
             <section className="mt-6 rounded-2xl border border-surface-border/70 bg-white p-6 shadow-card">
               <h2 className="text-[15px] font-semibold tracking-tight text-ink">Sync Capstone Marks from Sheet</h2>
               <p className="mt-1 text-xs text-ink-muted">
-                Pulls whatever a teacher typed directly into the ASD/ISD/DE sheet tabs back into
+                Pulls whatever a teacher typed directly into the ASD, ISD (Major Project) and DE sheet tabs back into
                 the app - non-blank cells only overwrite, a blank cell never erases an
                 already-saved value. Manual only, no automatic polling.
               </p>
@@ -975,8 +975,8 @@ function SettingsPage() {
             />
             <CapstoneRubricEditor
               subject="isd"
-              title="ISD Rubric"
-              description="Marking components for the Interactive Systems Development subject."
+              title="Major Project Rubric"
+              description="Marking components for the group Major Project (the ISD tab in the sheet)."
               canEdit={canEditDeadlines}
             />
             <CapstoneRubricEditor
