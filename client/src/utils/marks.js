@@ -3,6 +3,7 @@ export const INDIVIDUAL_PROJECT_MARK_ROWS = [
   { key: "terminalProject", label: "Terminal Application", max: 5 },
   { key: "desktopProject", label: "Desktop Application", max: 5 },
   { key: "mobileProject", label: "Mobile Application", max: 5 },
+  { key: "contest", label: "Contest", max: 10 },
 ];
 
 export const TEAM_PROJECT_MARK_ROWS = [
@@ -12,6 +13,7 @@ export const TEAM_PROJECT_MARK_ROWS = [
   { key: "terminalProject", label: "Terminal Application", max: 5 },
   { key: "desktopProject", label: "Desktop Application", max: 5 },
   { key: "mobileProject", label: "Mobile Application", max: 5 },
+  { key: "contest", label: "Contest", max: 10 },
 ];
 
 export const VIVA_MARK_ROWS = [{ key: "viva", label: "Viva", max: 10 }];

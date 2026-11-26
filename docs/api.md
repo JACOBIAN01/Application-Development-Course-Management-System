@@ -510,6 +510,7 @@ Response `200`:
     "terminalProject": number | null,
     "desktopProject": number | null,
     "mobileProject": number | null,
+    "contest": number | null,
     "total": number | null
   }
 }

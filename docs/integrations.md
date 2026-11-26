@@ -330,11 +330,11 @@ URN (there's no email column to join on in this sheet).
 
 **Service:** `server/src/services/marksPortalService.js`
 **Sheet (per campus):** `'Sheet1'!A2:N` — columns: URN, name, email, 4
-repo links (major/terminal/desktop/mobile), 4 project marks, 2 columns the
-app never writes/reads (labeled "Viva 1/2 Marks" on the live sheet for
+repo links (major/terminal/desktop/mobile), 4 project marks, one column
+the app never writes/reads (L, labeled "Viva Marks" on the live sheet for
 faculty's own reference — the dedicated Viva Marks sheet above remains
-the sole authoritative viva source, never combined into one total here),
-total marks. **Separate spreadsheets** from Problem Statements and Viva
+the sole authoritative viva source), contest marks (M, out of 10, read
+as `contest`), total marks. **Separate spreadsheets** from Problem Statements and Viva
 Marks, one per campus (see "Per-campus sheets" above), also keyed by URN.
 
 Unlike Viva Marks and Problem Statements, this one is also **written to**

@@ -23,8 +23,9 @@ const APPEND_RANGE = `'${SHEET_NAME}'!A:C`;
 // range-width-must-match-values-width rule as APPEND_RANGE above.
 const FULL_APPEND_RANGE = `'${SHEET_NAME}'!A:N`;
 
-// Columns L and M (originally Viva 1/Viva 2) are intentionally unused -
-// viva marks stay solely on the dedicated Viva Marks sheet (Phase 12).
+// Column L (originally Viva 1) is intentionally unused - viva marks stay
+// solely on the dedicated Viva Marks sheet (Phase 12). Column M (originally
+// Viva 2) now holds contest marks.
 const COLUMN = {
   URN: 0,
   NAME: 1,
@@ -37,6 +38,7 @@ const COLUMN = {
   TERMINAL_MARKS: 8,
   DESKTOP_MARKS: 9,
   MOBILE_MARKS: 10,
+  CONTEST_MARKS: 12,
   TOTAL_MARKS: 13,
 };
 
@@ -239,7 +241,7 @@ async function moveRosterRow({ urn, name, email, fromCampusName, toCampusName })
 // the write helpers above, does propagate - this is the primary thing the
 // caller asked for, not a side-effect of something else.
 async function getMarksForUrn(urn, campusName) {
-  const empty = { majorProject: null, terminalProject: null, desktopProject: null, mobileProject: null, total: null };
+  const empty = { majorProject: null, terminalProject: null, desktopProject: null, mobileProject: null, contest: null, total: null };
 
   const spreadsheetId = getSpreadsheetId(ENV_PREFIX, campusName);
   if (!urn || !spreadsheetId) {
@@ -263,6 +265,7 @@ async function getMarksForUrn(urn, campusName) {
     terminalProject: parseMarkCell(row[COLUMN.TERMINAL_MARKS]),
     desktopProject: parseMarkCell(row[COLUMN.DESKTOP_MARKS]),
     mobileProject: parseMarkCell(row[COLUMN.MOBILE_MARKS]),
+    contest: parseMarkCell(row[COLUMN.CONTEST_MARKS]),
     total: parseMarkCell(row[COLUMN.TOTAL_MARKS]),
   };
 }
