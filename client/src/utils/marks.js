@@ -8,8 +8,8 @@ export const INDIVIDUAL_PROJECT_MARK_ROWS = [
 
 export const TEAM_PROJECT_MARK_ROWS = [
   { key: "isd", label: "Major Project", max: 15 }, // ISD subject score, shown to students as their group Major Project
-  { key: "de", label: "DE", max: 100 },
-  { key: "asd", label: "ASD", max: null }, // no fixed total in the source rubric — admin sets maxMarks per criterion; shown unbounded, excluded from the grand total
+  { key: "de", label: "DE", max: 100, pendingLabel: "Grading in progress" },
+  { key: "asd", label: "ASD", max: null, pendingLabel: "Grading in progress" }, // no fixed total in the source rubric — admin sets maxMarks per criterion; shown unbounded, excluded from the grand total
   { key: "terminalProject", label: "Terminal Application", max: 5 },
   { key: "desktopProject", label: "Desktop Application", max: 5 },
   { key: "mobileProject", label: "Mobile Application", max: 5 },
@@ -18,8 +18,10 @@ export const TEAM_PROJECT_MARK_ROWS = [
 
 export const VIVA_MARK_ROWS = [{ key: "viva", label: "Viva", max: 10 }];
 
-export function formatMark(mark) {
-  return mark === null || mark === undefined ? "Not Evaluated" : mark;
+// `pendingLabel` lets a row replace "Not Evaluated" while its grading is
+// still underway (DE, ASD).
+export function formatMark(mark, pendingLabel = "Not Evaluated") {
+  return mark === null || mark === undefined ? pendingLabel : mark;
 }
 
 // Total possible marks for a given project row set (skips rows with

@@ -82,7 +82,7 @@ function MarksPortalPage() {
                   <tr key={row.key} className="border-b border-surface-border last:border-0">
                     <td className="py-3 text-ink">{row.label}</td>
                     <td className="py-3 text-right font-medium text-ink">
-                      {formatMark(row.value)}
+                      {formatMark(row.value, row.pendingLabel)}
                       {row.value !== null && row.value !== undefined && row.max !== null ? ` / ${row.max}` : ""}
                     </td>
                   </tr>
