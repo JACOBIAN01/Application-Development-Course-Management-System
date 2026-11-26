@@ -16,6 +16,7 @@ import ProfilePage from "./pages/ProfilePage";
 // their animation library stays out of the main bundle.
 const VivaPage = lazy(() => import("./pages/VivaPage"));
 const StudentProjectsPage = lazy(() => import("./pages/StudentProjectsPage"));
+const StudentMarksPage = lazy(() => import("./pages/StudentMarksPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const AdminAnalyticsPage = lazy(() => import("./pages/AdminAnalyticsPage"));
 const UserListPage = lazy(() => import("./pages/UserListPage"));
@@ -51,6 +52,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <StudentProjectsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/students/:studentId/marks"
+              element={
+                <ProtectedRoute roles={[ROLES.TEACHER, ROLES.ADMIN]}>
+                  <StudentMarksPage />
                 </ProtectedRoute>
               }
             />

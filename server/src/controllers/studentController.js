@@ -3,6 +3,9 @@ const User = require("../models/User");
 const Project = require("../models/Project");
 const projectService = require("../services/projectService");
 const studentService = require("../services/studentService");
+const studentMarksService = require("../services/studentMarksService");
+const majorProjectMarksService = require("../services/majorProjectMarksService");
+const vivaService = require("../services/vivaService");
 const teamService = require("../services/teamService");
 const Team = require("../models/Team");
 const { TEAM_STATUSES } = require("../constants");
@@ -50,6 +53,50 @@ async function getStudentProjects(req, res, next) {
     );
 
     res.json({ student: toPublicStudent(student), projects });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Read-only staff view of one student's marks: the same numbers the
+// student sees on their Marks Portal. Each sheet-backed part fails on its
+// own, so one unreachable sheet never hides the rest.
+async function getStudentMarks(req, res, next) {
+  try {
+    const { studentId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(studentId)) {
+      throw new AppError("Student not found.", 404);
+    }
+
+    const student = await User.findOne({ _id: studentId, role: ROLES.STUDENT }).populate("campus", "name");
+    if (!student) {
+      throw new AppError("Student not found.", 404);
+    }
+
+    const [marksResult, vivaResult, majorProjectResult] = await Promise.allSettled([
+      studentMarksService.getStudentMarks(student),
+      vivaService.getVivaMarks(student.urn, student.campus?.name || null),
+      majorProjectMarksService.getMajorProjectMarks(student.urn),
+    ]);
+
+    // Only AppError messages are written for users; anything else stays in the logs.
+    const errorMessage = (result) => {
+      if (result.status !== "rejected") return null;
+      if (result.reason instanceof AppError) return result.reason.message;
+      console.error("Student marks lookup failed:", result.reason);
+      return "Unable to load marks. Please try again.";
+    };
+
+    res.json({
+      student: toPublicStudent(student),
+      marks: marksResult.status === "fulfilled" ? marksResult.value.marks : null,
+      marksError: errorMessage(marksResult),
+      viva: vivaResult.status === "fulfilled" ? vivaResult.value : null,
+      vivaError: errorMessage(vivaResult),
+      majorProject: majorProjectResult.status === "fulfilled" ? majorProjectResult.value : null,
+      majorProjectError: errorMessage(majorProjectResult),
+    });
   } catch (error) {
     next(error);
   }
@@ -176,6 +223,7 @@ async function resetPassword(req, res, next) {
 module.exports = {
   listStudents,
   getStudentProjects,
+  getStudentMarks,
   clearProjectRepository,
   resetProject,
   removeStudent,

@@ -155,6 +155,13 @@ function StudentListPage() {
                                 Projects
                                 <IconArrowRight className="h-3.5 w-3.5" />
                               </Link>
+                              <Link
+                                to={`/students/${student.id}/marks`}
+                                className="inline-flex items-center gap-1 rounded-md bg-accent/[0.07] px-2 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent hover:text-white"
+                              >
+                                Marks
+                                <IconArrowRight className="h-3.5 w-3.5" />
+                              </Link>
                             </div>
                           </td>
                         </m.tr>

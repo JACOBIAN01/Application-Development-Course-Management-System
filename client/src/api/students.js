@@ -8,6 +8,10 @@ export function getStudentProjects(studentId) {
   return request(`/students/${studentId}/projects`);
 }
 
+export function getStudentMarks(studentId) {
+  return request(`/students/${studentId}/marks`);
+}
+
 export function clearProjectRepository(studentId, projectId) {
   return request(`/students/${studentId}/projects/${projectId}/clear-repository`, { method: "POST" });
 }

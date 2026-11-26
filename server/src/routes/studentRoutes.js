@@ -13,6 +13,12 @@ router.get(
   requireRole(ROLES.TEACHER, ROLES.ADMIN),
   studentController.getStudentProjects
 );
+router.get(
+  "/:studentId/marks",
+  requireAuth,
+  requireRole(ROLES.TEACHER, ROLES.ADMIN),
+  studentController.getStudentMarks
+);
 
 // Destructive admin-only cleanup actions (Phase 25) - teachers never get
 // these, only the read-only routes above.

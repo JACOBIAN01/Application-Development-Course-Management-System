@@ -559,6 +559,17 @@ Requires auth, **teacher or admin** role. Same `project` shape as
 
 Response `200`: `{ student: { id, name, email, urn }, projects: [project, ...] }`
 
+### `GET /api/students/:studentId/marks`
+Requires auth, **teacher or admin** role. Read-only staff view of one
+student's marks — the same values the student sees on their Marks Portal.
+404 if `:studentId` isn't a real student account. Each sheet-backed part
+fails on its own: its `*Error` field is set and the other parts still return.
+
+Response `200`: `{ student: { id, name, email, urn, campus }, marks, marksError,
+viva, vivaError, majorProject, majorProjectError }` — `marks` as in
+`GET /api/marks/me`, `viva` as in `GET /api/viva/me`, `majorProject` as in
+`GET /api/marks/me/major-project`.
+
 ### `POST /api/students/:studentId/projects/:projectId/clear-repository`
 Requires auth, **admin only** (Phase 25 — not teacher). Fully undoes a
 repository submission for the named student's project: clears
