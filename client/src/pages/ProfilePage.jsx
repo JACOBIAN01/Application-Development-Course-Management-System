@@ -62,12 +62,10 @@ function ProfilePage() {
 
     Promise.all([getMyMarks(), getMyVivaMarks()])
       .then(async ([marksData, vivaData]) => {
-        // The group Major Project mark is part of the total for team
-        // students; if it can't be read, the total just stays "—".
-        if (marksData.marks.isCapstoneTeamed) {
-          const majorProjectData = await getMyMajorProjectMarks().catch(() => null);
-          setMajorProject(majorProjectData?.majorProject ?? null);
-        }
+        // The group Major Project mark is part of the total for students
+        // in the evaluation sheets; if it can't be read, the total stays "—".
+        const majorProjectData = await getMyMajorProjectMarks().catch(() => null);
+        setMajorProject(majorProjectData?.majorProject ?? null);
         setMarks(marksData.marks);
         setViva(vivaData.viva);
       })

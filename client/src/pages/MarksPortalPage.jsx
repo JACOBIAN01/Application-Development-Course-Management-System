@@ -15,14 +15,14 @@ function MarksPortalPage() {
   const [viva, setViva] = useState(null);
   const [vivaError, setVivaError] = useState(null);
 
-  // undefined = not loaded yet; null/object = loaded. Only fetched for
-  // students on a Major Project team - nobody else has these marks.
+  // undefined = not loaded yet; null/object = loaded. Fetched for every
+  // student: being listed in the evaluation sheets is what decides whether
+  // the group Major Project row is shown (see isGroupMajorProject).
   const [majorProject, setMajorProject] = useState(undefined);
   const [majorProjectError, setMajorProjectError] = useState(null);
   // Component-wise Terminal/Desktop/Mobile marks. Optional extra detail: if
   // it fails to load, those rows simply aren't expandable.
   const [breakdowns, setBreakdowns] = useState(null);
-  const isCapstoneTeamed = Boolean(marks?.isCapstoneTeamed);
 
   useEffect(() => {
     getMyMarks()
@@ -36,16 +36,11 @@ function MarksPortalPage() {
     getMyProjectBreakdowns()
       .then((data) => setBreakdowns(data.breakdowns))
       .catch(() => setBreakdowns(null));
-  }, []);
 
-  useEffect(() => {
-    if (!isCapstoneTeamed) {
-      return;
-    }
     getMyMajorProjectMarks()
       .then((data) => setMajorProject(data.majorProject))
       .catch((err) => setMajorProjectError(err.message));
-  }, [isCapstoneTeamed]);
+  }, []);
 
   const { grandTotalMax } = marksSummary(marks, viva, majorProject);
 
@@ -81,7 +76,7 @@ function MarksPortalPage() {
             viva={viva}
             vivaError={vivaError}
             majorProject={majorProject}
-            majorProjectLoading={isCapstoneTeamed && majorProject === undefined && !majorProjectError}
+            majorProjectLoading={majorProject === undefined && !majorProjectError}
             majorProjectError={majorProjectError}
             breakdowns={breakdowns}
           />

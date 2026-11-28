@@ -13,11 +13,20 @@ import {
 // staff "Marks" view of a student. CSS only (no Framer Motion), since
 // students load it on the main bundle.
 
+// A student is graded on the group Major Project if the portal links their
+// Major Project to a team, or if the Major Project evaluation sheets list
+// them - some graded teams were never set up as teams in the portal.
+export function isGroupMajorProject(marks, majorProject) {
+  return Boolean(
+    marks?.isCapstoneTeamed || majorProject?.consistency || majorProject?.project || majorProject?.video
+  );
+}
+
 export function marksSummary(marks, viva, majorProject) {
   if (!marks) {
     return { projectRows: null, grandTotal: null, grandTotalMax: null };
   }
-  const projectRows = marks.isCapstoneTeamed ? TEAM_PROJECT_MARK_ROWS : INDIVIDUAL_PROJECT_MARK_ROWS;
+  const projectRows = isGroupMajorProject(marks, majorProject) ? TEAM_PROJECT_MARK_ROWS : INDIVIDUAL_PROJECT_MARK_ROWS;
   const merged = withMajorProject(marks, majorProject);
   return {
     projectRows: projectRows.map((row) => ({ ...row, value: merged[row.key] })),

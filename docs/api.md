@@ -516,8 +516,10 @@ Response `200`:
 }
 ```
 
-`marks.isCapstoneTeamed` is `true` for students on a Major Project team;
-their Major Project mark comes from the endpoint below instead.
+`marks.isCapstoneTeamed` is `true` for students on a Major Project team.
+The Marks Portal shows the group Major Project row (from the endpoint below)
+for those students and for anyone the Major Project evaluation sheets list,
+even if their team was never set up in the portal.
 
 ### `GET /api/marks/me/project-breakdowns`
 Requires auth, **student** role. Component-wise marks and feedback for the
