@@ -257,17 +257,28 @@ async function submitExecutable(req, res, next) {
 
 async function downloadExecutable(req, res, next) {
   try {
-    if (!req.project.executable?.gridFsId) {
+    if (!req.project.executable?.assetId) {
       throw new AppError("No executable has been submitted yet.", 404);
     }
+
+    // Open the stream before setting headers, so a storage failure still
+    // returns a normal JSON error instead of a broken attachment.
+    const stream = await fileUploadService.openDownloadStream(req.project.executable.assetId);
 
     res.set({
       "Content-Type": req.project.executable.contentType || "application/octet-stream",
       "Content-Disposition": `attachment; filename="${req.project.executable.filename}"`,
     });
+    if (req.project.executable.size) {
+      res.set("Content-Length", String(req.project.executable.size));
+    }
 
-    const stream = fileUploadService.openDownloadStream(req.project.executable.gridFsId);
-    stream.on("error", () => next(new AppError("Unable to download the file.", 500)));
+    // Headers are already sent by the time a mid-download error can occur,
+    // so the only safe response is to end the connection.
+    stream.on("error", (error) => {
+      console.error("Build download interrupted:", error.message);
+      res.destroy();
+    });
     stream.pipe(res);
   } catch (error) {
     next(error);

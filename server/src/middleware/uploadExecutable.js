@@ -4,7 +4,7 @@ const AppError = require("../utils/AppError");
 const MAX_EXECUTABLE_SIZE_BYTES = 50 * 1024 * 1024;
 
 // Memory storage - Render has no persistent disk, so the file is buffered
-// in-process and streamed straight into GridFS (fileUploadService),
+// in-process and sent straight to build storage (fileUploadService),
 // never written to local disk.
 const uploadExecutable = multer({
   storage: multer.memoryStorage(),

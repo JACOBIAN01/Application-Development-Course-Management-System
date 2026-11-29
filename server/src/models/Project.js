@@ -83,15 +83,15 @@ const projectSchema = new mongoose.Schema(
       submittedAt: { type: Date, default: null },
     },
     // Desktop Application / Mobile Application only: the submitted
-    // executable (.dmg / .apk), stored in MongoDB via GridFS. Unlike
-    // repository/problemStatement, resubmission is unlimited (no
-    // changedAt) - it's a single current deliverable, not evaluation
-    // evidence with a change-tracking rule attached.
+    // executable (.dmg / .apk), stored as a GitHub release asset (see
+    // fileUploadService). Unlike repository/problemStatement, resubmission
+    // is unlimited (no changedAt) - it's a single current deliverable, not
+    // evaluation evidence with a change-tracking rule attached.
     executable: {
       filename: { type: String, default: null },
       contentType: { type: String, default: null },
       size: { type: Number, default: null },
-      gridFsId: { type: mongoose.Schema.Types.ObjectId, default: null },
+      assetId: { type: Number, default: null },
       submittedAt: { type: Date, default: null },
     },
     // Desktop Application / Mobile Application only: an optional link to the

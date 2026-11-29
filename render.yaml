@@ -19,6 +19,12 @@ services:
         sync: false
       - key: GITHUB_TOKEN
         sync: false
+      - key: GITHUB_BUILDS_REPO
+        sync: false
+      - key: GITHUB_BUILDS_RELEASE_ID
+        sync: false
+      - key: GITHUB_BUILDS_TOKEN
+        sync: false
       - key: GOOGLE_SHEETS_CLIENT_EMAIL
         sync: false
       - key: GOOGLE_SHEETS_PRIVATE_KEY

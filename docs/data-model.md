@@ -100,7 +100,7 @@ Sheet (Phase 12) — the sheet has no email column to join on, only URN.
 | `executable.filename` | String \| null | original filename of the submitted executable (`Desktop Application`/`Mobile Application` only) |
 | `executable.contentType` | String \| null | as reported by the upload, not verified beyond the filename extension check |
 | `executable.size` | Number \| null | bytes |
-| `executable.gridFsId` | ObjectId \| null | id of the file in the `executables` GridFS bucket; never exposed to clients |
+| `executable.assetId` | Number \| null | id of the GitHub release asset holding the file (private builds repo, see `fileUploadService`); never exposed to clients |
 | `executable.submittedAt` | Date \| null | |
 | `buildLink.url` | String \| null | optional link to the build hosted elsewhere, e.g. Google Drive (`Desktop Application`/`Mobile Application` only); validated only as a generic `http`/`https` URL, unlimited resubmission (`projectService.submitBuildLink`) |
 | `buildLink.submittedAt` | Date \| null | |
@@ -172,9 +172,12 @@ limit — a student may resubmit it as often as needed
 is additional to, not a replacement for, the repository requirement** —
 these two project types still need a GitHub repository like every other
 type; the executable (`.dmg`/`.apk` respectively) is an extra required
-deliverable evaluated separately. The file itself is stored in MongoDB via
-GridFS (`server/src/config/gridfs.js`, bucket `executables`), not on local
-disk, since the deployment target has no persistent disk. Like
+deliverable evaluated separately. The file itself is stored as an asset on one release of a private GitHub
+repository (`server/src/services/fileUploadService.js`, configured by
+`GITHUB_BUILDS_REPO` / `GITHUB_BUILDS_RELEASE_ID` / `GITHUB_BUILDS_TOKEN`),
+not in MongoDB (builds exhausted the database storage quota) and not on
+local disk (the deployment target has none). Downloads are proxied through
+the backend, so access control is unchanged. Like
 `aiChatHistoryLink`, resubmission is unlimited (no `changedAt` lock) — a
 student may replace their uploaded file as often as needed before
 evaluation (`projectService.submitExecutable`). The expected extension is

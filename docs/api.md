@@ -203,7 +203,8 @@ file is provided.
 
 Unlike repository, **resubmission is unlimited** — a student may replace
 their uploaded file as often as needed; there is no `changedAt` lock. The
-file is stored in MongoDB via GridFS, not on local disk.
+file is stored as a release asset in a private GitHub repository, not in
+MongoDB or on local disk. Empty files are rejected (400).
 
 Response `200`: `{ project }`
 

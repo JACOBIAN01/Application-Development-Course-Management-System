@@ -332,8 +332,8 @@ async function submitExecutable(project, file) {
     throw new AppError(`Only ${expectedExt} files are accepted for ${project.type} projects.`, 400);
   }
 
-  const previousGridFsId = project.executable?.gridFsId || null;
-  const gridFsId = await fileUploadService.storeFile({
+  const previousAssetId = project.executable?.assetId || null;
+  const assetId = await fileUploadService.storeFile({
     buffer: file.buffer,
     filename: file.originalname,
     contentType: file.mimetype,
@@ -343,15 +343,15 @@ async function submitExecutable(project, file) {
     filename: file.originalname,
     contentType: file.mimetype,
     size: file.size,
-    gridFsId,
+    assetId,
     submittedAt: new Date(),
   };
   await project.save();
 
   // Delete the superseded file only after the new one is safely stored,
   // so a mid-operation failure never leaves the student with nothing.
-  if (previousGridFsId) {
-    await fileUploadService.deleteFile(previousGridFsId);
+  if (previousAssetId) {
+    await fileUploadService.deleteFile(previousAssetId);
   }
 
   return recalculateStatus(project);
@@ -405,7 +405,7 @@ async function resetProject(project, student) {
   const previousSheetId = project.problemStatement?.sheetId || null;
   const previousCampusId = project.problemStatement?.campus || null;
   const previousWasShared = Boolean(project.problemStatement?.shared);
-  const previousExecutableGridFsId = project.executable?.gridFsId || null;
+  const previousExecutableAssetId = project.executable?.assetId || null;
   let deletedCount = 0;
 
   const session = await mongoose.startSession();
@@ -424,7 +424,7 @@ async function resetProject(project, student) {
         selectedBy: null,
         changedAt: null,
       };
-      project.executable = { filename: null, contentType: null, size: null, gridFsId: null, submittedAt: null };
+      project.executable = { filename: null, contentType: null, size: null, assetId: null, submittedAt: null };
       project.buildLink = { url: null, submittedAt: null };
       project.submissionLink = { url: null, submittedAt: null };
       project.lastSyncedAt = null;
@@ -445,8 +445,8 @@ async function resetProject(project, student) {
       await campusService.getCampusNameById(previousCampusId)
     );
   }
-  if (previousExecutableGridFsId) {
-    await fileUploadService.deleteFile(previousExecutableGridFsId);
+  if (previousExecutableAssetId) {
+    await fileUploadService.deleteFile(previousExecutableAssetId);
   }
   if (student.urn) {
     await marksPortalService.clearRepositoryLink({
