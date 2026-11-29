@@ -45,6 +45,22 @@ describe("projectBreakdownService.getProjectBreakdowns", () => {
     expect(result.desktopProject.components).toHaveLength(6);
   });
 
+  it("reads the Mobile tab with 5-point components out of 30", async () => {
+    batchReadRanges.mockResolvedValue([
+      terminalTab,
+      desktopTab,
+      [
+        ["URN", "NAME", "EMAIL", "Mobile Project Repo", "UI (5M)", "Nav (5M)", "Data (5M)", "UX (5M)", "Device (5M)", "Notif (5M)", "Total Marks (30)", "Final Marks (5)", "Remarks (for students)"],
+        ["E25B001", "Alice", "a@x", "https://github.com/a/m", "4", "1", "2", "3", "1", "1", "12", "2", "• Total 12/30"],
+      ],
+    ]);
+    const result = await getProjectBreakdowns("E25B001", "ADYPU");
+
+    expect(result.mobileProject.components).toHaveLength(6);
+    expect(result.mobileProject.components[0]).toMatchObject({ score: 4, max: 5 });
+    expect(result.mobileProject).toMatchObject({ total: 12, totalMax: 30, remarks: "• Total 12/30" });
+  });
+
   it("shows students only the 'Remarks (for students)' column", async () => {
     const result = await getProjectBreakdowns("E25B001", "ADYPU");
 

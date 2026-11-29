@@ -15,7 +15,7 @@ const ENV_PREFIX = "GOOGLE_SHEETS_MARKS_PORTAL_ID";
 const TABS = [
   { key: "terminalProject", tab: "Terminal", componentMax: 20 },
   { key: "desktopProject", tab: "Desktop", componentMax: 10 },
-  { key: "mobileProject", tab: "Mobile", componentMax: 10 },
+  { key: "mobileProject", tab: "Mobile", componentMax: 5 },
 ];
 
 // Columns are found by header text, so adding or moving a column in the
