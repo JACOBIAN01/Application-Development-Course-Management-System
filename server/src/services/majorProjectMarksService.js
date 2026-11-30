@@ -4,14 +4,15 @@ const AppError = require("../utils/AppError");
 const parseMarkCell = require("../utils/parseMarkCell");
 
 // Major Project (capstone) marks, out of 100 and weighted to 15:
-// consistency /30 (individual) + project /30 (team) + video /40 (individual).
+// consistency /30 (individual) + project /30 (team mark, unless the instructor
+// set a different one for a member) + video /40 (individual).
 // Read-only - teachers enter everything directly in these sheets.
 //
 // Evaluation workbook (GOOGLE_SHEETS_MAJOR_EVAL_ID): rows 1-4 are a title,
 // a note and the header, so data starts at row 5 on every tab used here.
 const EVAL_ENV = "GOOGLE_SHEETS_MAJOR_EVAL_ID";
 const EVAL_RANGES = ["'Evaluation'!A5:O", "'Consistency Detail'!A5:Q", "'Project Breakdown'!A5:R"];
-const EVALUATION = { TEAM_ID: 0, URN: 2, CONSISTENCY: 5, CONSISTENCY_REMARKS: 11 };
+const EVALUATION = { TEAM_ID: 0, URN: 2, CONSISTENCY: 5, PROJECT: 6, CONSISTENCY_REMARKS: 11, PROJECT_REMARKS: 12 };
 const CONSISTENCY_DETAIL = { URN: 1, COMMITS: 5, ACTIVE_DAYS: 6, DATE_CASE: 12 };
 // Only the columns highlighted green in the sheet (meant for students).
 const PROJECT = {
@@ -109,10 +110,18 @@ function buildConsistency(evaluationRow, detailRow) {
   };
 }
 
-function buildProject(projectRow) {
+// The student's own project mark is the one on the Evaluation tab: it normally
+// repeats the team total, but the instructor can override it for one member
+// (e.g. 0 for someone who did not contribute). An overridden student gets
+// their own remarks too, since the team's describe work that isn't theirs.
+function buildProject(projectRow, evaluationRow) {
   if (!projectRow) {
     return null;
   }
+  const teamTotal = parseMarkCell(projectRow[PROJECT.TOTAL]);
+  const total = parseMarkCell(evaluationRow[EVALUATION.PROJECT]) ?? teamTotal;
+  const teamRemarks = text(projectRow[PROJECT.REMARKS]);
+  const remarks = total === teamTotal ? teamRemarks : text(evaluationRow[EVALUATION.PROJECT_REMARKS]);
   return {
     teamId: text(projectRow[PROJECT.TEAM_ID]),
     repo: text(projectRow[PROJECT.REPO]),
@@ -124,8 +133,9 @@ function buildProject(projectRow) {
       score: parseMarkCell(projectRow[criterion.scoreColumn]),
       feedback: text(projectRow[criterion.feedbackColumn]),
     })),
-    total: parseMarkCell(projectRow[PROJECT.TOTAL]),
-    remarks: text(projectRow[PROJECT.REMARKS]),
+    teamTotal,
+    total,
+    remarks,
     combinedFeedback: text(projectRow[PROJECT.COMBINED_FEEDBACK]),
   };
 }
@@ -191,7 +201,7 @@ async function getMajorProjectMarks(urn) {
       : null;
 
     const consistency = buildConsistency(evaluationRow, detailRow);
-    const project = buildProject(projectRow);
+    const project = buildProject(projectRow, evaluationRow);
     const video = await findVideo(urn);
 
     return { ...computeTotals(consistency, project, video), consistency, project, video };

@@ -12,9 +12,9 @@ const ENV = {
   GOOGLE_SHEETS_ISD_VIDEO_ID: "isd-sheet",
 };
 
-// Evaluation: A team, B instructor, C URN, D name, E ISD?, F consistency, ... L remarks
-function evaluationRow(team, urn, consistency, remarks = "Keep going") {
-  return [team, "", urn, "Name", "No", consistency, "", "", "", "", "", remarks];
+// Evaluation: A team, B instructor, C URN, D name, E ISD?, F consistency, G project, ... L remarks, M project remarks
+function evaluationRow(team, urn, consistency, remarks = "Keep going", project = "", projectRemarks = "") {
+  return [team, "", urn, "Name", "No", consistency, project, "", "", "", "", remarks, projectRemarks];
 }
 // Consistency Detail: B URN, F commits, G active days, M date case
 function detailRow(urn, commits, activeDays, dateCase = "") {
@@ -70,6 +70,26 @@ describe("majorProjectMarksService.getMajorProjectMarks", () => {
     expect(result.video.source).toBe("AD");
     expect(result.video.total).toBe(35.5);
     expect(result.video).not.toHaveProperty("remarks");
+  });
+
+  it("uses a member's own project mark and remarks when the instructor overrides the team's", async () => {
+    mockSheets({
+      evaluation: [
+        evaluationRow("Group 1", "E25B001", "10", "Keep going", "19", "Own copy"),
+        evaluationRow("Group 1", "E25B002", "0", "No commits", "0", "Your project mark is 0."),
+      ],
+      detail: [],
+      projects: [projectRow("Group 1", ["7", "4", "4", "3", "1"], "19")],
+      ad: [videoRow("E25B001", "36"), videoRow("E25B002", "20")],
+    });
+
+    const teammate = await getMajorProjectMarks("E25B001");
+    expect(teammate.project).toMatchObject({ total: 19, teamTotal: 19, remarks: "Good work" });
+    expect(teammate).toMatchObject({ total100: 65, total15: 9.75 });
+
+    const overridden = await getMajorProjectMarks("E25B002");
+    expect(overridden.project).toMatchObject({ total: 0, teamTotal: 19, remarks: "Your project mark is 0." });
+    expect(overridden).toMatchObject({ total100: 20, total15: 3 });
   });
 
   it("finds the video in the ISD Online sheet and matches URNs regardless of case", async () => {

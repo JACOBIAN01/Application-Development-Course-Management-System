@@ -559,7 +559,9 @@ Response `200`:
     "consistency": { "mark", "commits", "activeDays", "backDated": boolean, "remarks" } | null,
     "project": { "teamId", "repo", "description", "techStack",
                  "criteria": [{ "label", "max", "score", "feedback" }],
-                 "total", "remarks", "combinedFeedback" } | null,
+                 "teamTotal",   // the team's mark; criteria add up to this
+                 "total",       // this student's mark; differs only if the instructor overrode it
+                 "remarks", "combinedFeedback" } | null,
     "video": { "source": "AD" | "ISD Online",
                "questions": [{ "label", "max", "score" }],
                "total", "questionFeedback", "detailedFeedback" } | null

@@ -110,9 +110,12 @@ function ConsistencyDetail({ consistency }) {
 }
 
 function ProjectDetail({ project }) {
+  // The instructor can give one member a different mark from the team's; the
+  // criteria below are always the team's, so label both totals in that case.
+  const hasOwnMark = hasValue(project?.teamTotal) && project.total !== project.teamTotal;
   return (
     <section>
-      <DetailHeading title="Project (team, same for all members)" value={project?.total} max={30} />
+      <DetailHeading title={hasOwnMark ? "Project (individual mark)" : "Project (team mark)"} value={project?.total} max={30} />
       {!project ? (
         <Pending>Project marks have not been published yet.</Pending>
       ) : (
@@ -155,8 +158,19 @@ function ProjectDetail({ project }) {
                     <td className="py-2 whitespace-pre-line text-ink">{criterion.feedback || "—"}</td>
                   </tr>
                 ))}
+                {hasOwnMark && (
+                  <tr className="border-b border-surface-border">
+                    <td className="py-2 pr-4 text-ink">Team Total</td>
+                    <td className="py-2 pr-4 font-medium text-ink whitespace-nowrap">
+                      <Score value={project.teamTotal} max={30} />
+                    </td>
+                    <td />
+                  </tr>
+                )}
                 <tr>
-                  <td className="py-2 pr-4 font-semibold text-ink">Project Total</td>
+                  <td className="py-2 pr-4 font-semibold text-ink">
+                    {hasOwnMark ? "Individual Project Mark" : "Project Total"}
+                  </td>
                   <td className="py-2 pr-4 font-semibold text-ink whitespace-nowrap">
                     <Score value={project.total} max={30} />
                   </td>

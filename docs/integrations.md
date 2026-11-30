@@ -414,13 +414,16 @@ spreadsheets:
 - **`GOOGLE_SHEETS_MAJOR_EVAL_ID`** (Capstone_Evaluation_FINAL), data from
   row 5, read with one `values.batchGet`:
   - `Evaluation` — keyed by URN (C): team ID (A), consistency mark (F),
-    consistency remarks for the student (L).
+    project mark (G), consistency remarks (L) and project remarks (M) for the
+    student. G is the student's project mark; it normally equals the team
+    total, but the instructor can override it for one member, who then sees
+    M instead of the team's remarks. A blank G falls back to the team total.
   - `Consistency Detail` — keyed by URN (B): commits (F), active days (G),
     date case (M). Back-dated commits = "Yes" only when the date case is
     `typed dates`.
   - `Project Breakdown` — keyed by team ID (A): only the columns highlighted
     green for students (A–D, F–R): repo, description, tech stack, five
-    criterion scores (F–J), total (K), remarks (L), per-criterion feedback
+    criterion scores (F–J), team total (K), remarks (L), per-criterion feedback
     (M–Q), combined feedback (R). Branch (E) and internal columns (S onward)
     are never read.
 - **`GOOGLE_SHEETS_AD_VIDEO_ID`** and **`GOOGLE_SHEETS_ISD_VIDEO_ID`** —
