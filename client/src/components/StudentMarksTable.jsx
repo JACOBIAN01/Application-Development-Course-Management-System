@@ -324,10 +324,14 @@ function ChevronIcon({ open }) {
 }
 
 function MarkCell({ row, majorProjectLoading, majorProjectError }) {
-  if (row.expandable && majorProjectLoading) {
+  // Without a portal team, only the evaluation sheets can say whether a
+  // student has a group mark. Until they load, a blank individual mark is
+  // unknown, not "Not Evaluated".
+  const needsMajorProject = row.expandable || (row.key === "majorProject" && !hasValue(row.value));
+  if (needsMajorProject && majorProjectLoading) {
     return "Loading...";
   }
-  if (row.expandable && majorProjectError) {
+  if (needsMajorProject && majorProjectError) {
     return "Unavailable";
   }
   return (
