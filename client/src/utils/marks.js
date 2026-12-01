@@ -39,7 +39,12 @@ export function computeGrandTotal(marks, viva, projectRows) {
   const scored = projectRows.filter((row) => row.max !== null);
   const values = [...scored.map((row) => marks[row.key]), ...VIVA_MARK_ROWS.map((row) => viva[row.key])];
   const allEvaluated = values.every((value) => value !== null && value !== undefined);
-  return allEvaluated ? values.reduce((sum, value) => sum + value, 0) : null;
+  if (!allEvaluated) {
+    return null;
+  }
+  // Adding decimal marks can leave floating-point noise (31.580000000000002).
+  const total = values.reduce((sum, value) => sum + value, 0);
+  return Math.round(total * 100) / 100;
 }
 
 // Adds the weighted group Major Project mark (GET /marks/me/major-project)
